@@ -5,6 +5,10 @@
 > 기능 인벤토리 전수 검증, UI 화면 감사, 데이터 출처 표시, 릴리스(태그·tar.gz·SHA256SUMS·install/upgrade/rollback/doctor),
 > HackNyang Design System 1.0.0과 Atlas 브랜드를 넣었다. 세부 기준은 `docs/QUALITY_GATES.md`, 브랜드는 `docs/BRAND.md`.
 
+> **2026-12-16 개정 (사용자 확정, 아래 본문보다 우선)**: 직원은 계정·로그인·이메일 없이 요청을 접수하고 요청번호+확인코드로 조회한다.
+> 로그인 계정은 IT 담당자·팀장·관리자만 가지며 직원 대장(`employees`)과 분리한다. 본문의 "직원 로그인", "4개 역할", "직원 계정"은
+> "로그인하지 않은 직원", "IT팀 3개 역할", "로그인 없는 접근"으로 읽는다. 설계는 `docs/DESIGN.md` 4.1절, 이유는 `docs/DECISIONS.md`.
+
 ---
 
 ## 0. 당신의 역할

@@ -72,14 +72,14 @@ Keep a Changelog 형식, SemVer. 개발 중 버전은 `0.x.0`, Phase 7에서 `1.
 | 01 | SAST | Semgrep(typescript, react, nodejs 규칙), eslint-plugin-security | 경고 0 또는 각 경고에 오탐/의도 판단 기록 |
 | 02 | SCA (의존성) | `pnpm audit --prod`, OSV-Scanner(lockfile) | Critical·High 0 |
 | 03 | 비밀정보 | Gitleaks (전체 이력 + 배포 트리, `--redact`) | 0건 |
-| 04 | DAST | OWASP ZAP — 로그인 전 + **역할별 인증 스캔**(직원·담당자·관리자) | High 0, Medium은 판단 기록 |
+| 04 | DAST | OWASP ZAP — 로그인 전 + **역할별 인증 스캔**(담당자·팀장·관리자)과 로그인 없는 접수 API | High 0, Medium은 판단 기록 |
 | 05 | 악성코드 | ClamAV (배포 트리·첨부 저장소) | 감염 0 |
 | 06 | 네트워크 | Playwright 요청 수집 + `ss`/tshark | 외부 출처 요청 0, CSP 위반 0 |
 | 07 | 서비스 격리·행위 | `systemd-analyze security itoc-api`, strace(선택) | 노출 점수 기록, root 아님, 쓰기 경로 제한 |
 | 08 | 무결성 | `sha256sum` SHA256SUMS | 배포 트리 불일치 0 |
 | 09 | 입력 검증 | Vitest (Zod 경계, SQL/경로 조작, 대용량, 유니코드) | 전부 거부·정상 처리 |
-| 10 | 접근 통제 | Vitest 권한 매트릭스 + 무인증 접근 목록 | 로그인 없이 열리는 API 목록 명시(login·health·trust만) |
-| 11 | 행 단위 격리 | Vitest: 직원 A가 B의 요청·첨부·댓글 id를 추측해 접근 | 전부 404 |
+| 10 | 접근 통제 | Vitest 권한 매트릭스 + 무인증 접근 목록 | 로그인 없이 열리는 API 목록 명시(login·health·trust와 접수 `/api/intake/*`만) |
+| 11 | 행 단위 격리 | Vitest: 확인코드로 연 요청 A의 세션으로 요청 B의 번호·첨부 id를 추측해 접근, 배정되지 않은 담당자가 민감 요청에 접근 | 전부 404 |
 | 12 | 파일 업로드 | Vitest: MIME 위조, 경로 조작 파일명, 크기 초과, 실행 파일 | 거부, 저장 경로는 uuid |
 | 13 | 세션·CSRF·무차별 대입 | Vitest + ZAP | 쿠키 속성, CSRF 거부, 5회 실패 잠금, 사용자명 추측(응답 시간) 차단 |
 | 14 | 감사 로그 무결성 | Vitest: 앱 계정으로 UPDATE/DELETE 시도 | DB가 거부 |
@@ -103,7 +103,7 @@ Keep a Changelog 형식, SemVer. 개발 중 버전은 `0.x.0`, Phase 7에서 `1.
 
 | ID | 기능 | 역할 | 화면 경로 | API | 자동 테스트 | 실측 판정 | 날짜·커밋 | 비고 |
 |---|---|---|---|---|---|---|---|---|
-| F-REQ-01 | 요청 등록(첨부 포함) | 직원 | /my/requests/new | POST /api/tickets | e2e/s01.spec.ts | PASS | 2026-12-20 · abc1234 | |
+| F-REQ-01 | 요청 등록(첨부 포함) | 직원 | / | POST /api/intake/tickets | e2e/s01.spec.ts | PASS | 2026-12-20 · abc1234 | |
 
 - 실측 = 실제 앱에서 직접 조작해 확인 (자동 테스트와 별도 칸).
 - 결함을 찾으면 `D-번호 · 심각도 · 수정 커밋`으로 같은 문서 하단에 기록.
@@ -123,7 +123,7 @@ Keep a Changelog 형식, SemVer. 개발 중 버전은 `0.x.0`, Phase 7에서 `1.
 
 ## 6. 성능 (docs/PERF.md)
 
-- k6: 10 VU 10분(목표), 30 VU 5분(여유). 시나리오 = 로그인 → 내 요청 목록 → 요청 생성 → 담당자 목록·검색 → 대시보드.
+- k6: 10 VU 10분(목표), 30 VU 5분(여유). 시나리오 = 접수 화면 → 요청 접수 → 내 요청 조회, 담당자 로그인 → 목록·검색 → 대시보드.
 - 기준: p95 < 500ms, 오류율 < 1%. 함께 `pidstat`·`vmstat`·`df`로 CPU·RAM·디스크 실측.
 - 기록: 날짜·커밋·VM 사양·데이터 규모(seed 여부)·원본 결과 파일 경로.
 

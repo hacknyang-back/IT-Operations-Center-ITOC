@@ -10,7 +10,7 @@
 |---|---|
 | 서버 | Ubuntu 22.04 LTS (VMware VM) 1대, 웹+API+DB 동거 |
 | 클라이언트 | Windows PC의 Edge/Chrome, 설치 없음, HTTPS 접속 |
-| 사용자 | 직원 약 200명, IT 담당자 4명, IT 팀장 1명, 관리자 1명 이상 |
+| 사용자 | IT팀 계정: 담당자 4명, 팀장 1명, 관리자 1명 이상. 직원 약 200명은 **계정 없이** 요청을 접수·조회한다 |
 | 동시 사용자 | 약 10명 (부하 시험은 10명 기준 + 30명 여유 확인) |
 | 네트워크 | 사내망 전용 → **외부 CDN·외부 폰트·외부 API에 의존하지 않는다** |
 | 언어·시간대 | 한국어 UI, Asia/Seoul (DB는 `timestamptz`, 표시는 KST) |
@@ -28,7 +28,7 @@
 | ORM/마이그레이션 | **Drizzle ORM + drizzle-kit** | SQL에 가까워 집계 쿼리 작성이 쉽고, `inet`/`cidr` 지원. EXCLUDE·트리거는 커스텀 SQL 마이그레이션으로 추가. |
 | 인증 | 자체 계정 + **DB 세션 테이블** (랜덤 토큰, DB엔 SHA-256 해시 저장), **argon2id** 비밀번호 | 계정 비활성화 시 즉시 세션 폐기 가능. AD 연동은 `AuthProvider` 인터페이스로 확장 지점만 둔다. |
 | 프론트엔드 | **React 19 + Vite + TypeScript** | SPA로 충분(SEO 불필요). 빌드 산출물을 nginx가 정적 서빙. |
-| 라우팅/데이터 | **TanStack Router + TanStack Query + TanStack Table** | 타입 안전 라우팅, 캐시·낙관적 갱신, 대량 표(자산·IP) 정렬·필터. |
+| 라우팅/데이터 | **TanStack Router + TanStack Query** | 타입 안전 라우팅, 캐시. 표의 정렬·필터·페이지는 서버가 처리하므로 표 라이브러리는 쓰지 않는다. |
 | UI | **HackNyang Design System 1.0.0**(LAC 원본 패키지) + Tailwind(토큰 매핑). 대화상자는 네이티브 `<dialog>`. 부족하면 shadcn/ui를 토큰에 연결해 추가 | 제품군 통일감, 라이트/다크·교육형 컴포넌트 기본 제공. 폰트는 Pretendard·JetBrains Mono **자체 호스팅**. |
 | i18n | **react-i18next** (ko/en) | 서버 오류는 코드 + 두 언어 메시지(`packages/shared/errors.ts`). |
 | 보안 점검 | Semgrep, eslint-plugin-security, pnpm audit, OSV-Scanner, Gitleaks, OWASP ZAP, ClamAV, systemd-analyze security, sslscan | 세부 기준은 `QUALITY_GATES.md` 3절. Phase 6. |
@@ -82,21 +82,25 @@ itoc/
 └─ perf/            k6 스크립트, 결과 원본
 ```
 
-API 모듈(도메인): `auth`, `users`, `departments`, `tickets`(요청+자체업무), `worklogs`, `attachments`, `assets`, `network`(vlan/subnet/ip), `dashboard`, `reports`, `audit`, `ai`(선택).
+API 모듈(도메인): `auth`, `intake`(로그인 없는 직원 접수), `tickets`(요청+자체업무+작업시간+첨부), `notifications`, `employees`(직원 대장), `users`, `assets`, `network`(vlan/subnet/ip), `dashboard`, `reports`, `audit`, `ai`(선택).
 
 ---
 
 ## 4. 역할과 권한 매트릭스
 
-역할: `EMPLOYEE`(직원), `AGENT`(IT 담당자), `LEAD`(IT 팀장), `ADMIN`(IT 관리자). 한 사용자에 역할 하나. ADMIN은 AGENT 기능을 포함한다.
+역할: `AGENT`(IT 담당자), `LEAD`(IT 팀장), `ADMIN`(IT 관리자). 한 계정에 역할 하나. ADMIN은 AGENT 기능을 포함한다.
+**직원은 역할이 아니다.** 직원 대장(`employees`)은 업무 정보이고 로그인 계정(`users`)은 IT팀만 가진다. 아래 "직원" 열은 로그인하지 않고 접수 화면을 쓰는 사람이다.
 
 | 기능 | 직원 | 담당자 | 팀장 | 관리자 |
 |---|---|---|---|---|
-| 본인 요청 등록·조회·댓글·완료확인·재오픈 | ✅ | ✅ | ✅ | ✅ |
-| 타인 요청 조회 | ❌(404) | ✅ (민감 요청은 배정자·팀장·관리자만) | ✅ | ✅ |
+| 요청 접수 | ✅ | ✅ (전화·구두 대리 등록) | ✅ | ✅ |
+| 내 요청 조회·답글·완료확인·재오픈 | ✅ (확인코드로 연 요청만) | — | — | — |
+| 다른 요청 조회 | ❌(404) | ✅ (민감 요청은 배정자·팀장·관리자만) | ✅ | ✅ |
 | 배정·상태변경·작업시간 기록 | ❌ | ✅ | ✅ | ✅ |
 | 내부 메모(비공개 댓글) 열람 | ❌ | ✅ | ✅ | ✅ |
 | 자체 업무 등록 | ❌ | ✅ | ✅ | ✅ |
+| 본인 확인 기록·확인코드 재발급 | ❌ | ✅ | ✅ | ✅ |
+| 직원 대장 | ❌ | ✅ (조회) | ✅ (조회) | ✅ CRUD |
 | 대시보드 | ❌ | ✅ (팀 현황) | ✅ | ✅ |
 | 보고서 생성·다운로드 | ❌ | 본인 실적만 | ✅ | ✅ |
 | 자산 대장 조회 | ❌ | ✅ (조회, 요청 연결) | ✅ (조회) | ✅ CRUD |
@@ -107,9 +111,23 @@ API 모듈(도메인): `auth`, `users`, `departments`, `tickets`(요청+자체�
 > 과제안내서는 "장비/IP 대장 = 관리자 전용"이라고 하지만, 통합 시나리오에서 담당자가 노트북 IP를 조회해야 하므로 **담당자·팀장에게는 읽기 전용**, 수정은 관리자만으로 해석한다. (DECISIONS.md에 기록)
 
 **강제 방식**
-- 서버: 모든 라우트가 `config.access`(`public`/`authenticated`/권한 이름)를 선언하고(없으면 기동 실패) 공통 훅이 검사 + 서비스 계층의 **행 단위 범위 필터** (`EMPLOYEE`는 `requester_id = me` 조건이 쿼리에 항상 포함). 권한 없는 단건 조회는 존재 여부를 숨기기 위해 **404**, 역할 자체가 없는 목록·관리 API는 **403**.
+- 서버: 모든 라우트가 `config.access`(`public`/`requester`/`authenticated`/권한 이름)를 선언하고(없으면 기동 실패) 공통 훅이 검사 + 서비스 계층의 **행 단위 범위 필터** (직원은 이 브라우저에서 확인코드로 연 요청만, 담당자는 배정되지 않은 민감 요청 제외). 권한 없는 단건 조회는 존재 여부를 숨기기 위해 **404**, 역할 자체가 없는 목록·관리 API는 **403**.
 - 프론트: 같은 매트릭스(`packages/shared/permissions.ts`)로 메뉴·버튼 숨김. 단, 보안 근거는 오직 서버.
 - 테스트: 매트릭스의 모든 칸을 API 통합 테스트로 자동 검증 (`test/authz.matrix.test.ts`).
+
+### 4.1 직원 접수와 확인코드
+
+로그인이 없으므로 **사번·이름·접속 IP는 본인 인증이 아니다.** 편의를 위해 쓰되, 그것만으로 볼 수 있는 정보와 할 수 있는 일을 제한한다.
+
+| 항목 | 설계 |
+|---|---|
+| 접수자 찾기 | 접속 IP가 IP 대장에서 특정 직원이 쓰는 PC로 등록돼 있으면 그 직원을 제시, 아니면 사번 입력, 사번이 없으면 이름+부서. 응답에는 이름을 가려서(`김*원`) 부서·장비만 준다 |
+| 확인코드 | 요청마다 12자(60비트). DB에는 SHA-256만 저장하고 접수 직후 한 번만 보여 준다. 잃어버리면 담당자가 재발급하며, 이전 코드와 열려 있던 브라우저는 모두 끊긴다 |
+| 이 브라우저에서 다시 보기 | 서버 세션 + HttpOnly·SameSite=Strict 쿠키. "기억하기"를 켜면 90일, 끄면 브라우저를 닫거나 2시간까지. 한 건씩 또는 모두 지울 수 있다. 요청 내용이나 코드는 브라우저 저장소에 남기지 않는다 |
+| 다른 PC | 요청번호 + 확인코드. 번호만으로는 존재 여부도 알 수 없다(404 / 같은 오류 문구) |
+| 중복·대량 접수 | 서버가 서명한 일회성 양식 토큰(2초 미만 제출 거부, 24시간 만료, 재전송은 같은 요청으로 처리), 같은 사람의 30분 내 같은 내용은 확인 후에만 접수, **같은 IP + 같은 요청자** 10분 5건. IP 전체 제한은 여러 직원이 한 IP를 쓰는 환경을 고려해 느슨하게 둔다 |
+| 위조 요청(CSRF) | 변경 요청은 `x-itoc-client` 헤더 필수(다른 사이트의 양식으로는 보낼 수 없음) + SameSite=Strict |
+| 민감 업무 | 분류가 계정·권한(`requires_identity_check`)이면 담당자가 본인 확인 방법(대장 번호로 회신 / 대면 / 부서장 확인)을 기록해야 처리·해결로 넘어간다 |
 
 ---
 
@@ -126,7 +144,7 @@ NEW ─배정─▶ ASSIGNED ─착수─▶ IN_PROGRESS ⇄ ON_HOLD(사유 필�
                          재오픈(사유 필수, reopen_count+1) ─▶ IN_PROGRESS
 ```
 - 자체 업무(`kind=INTERNAL`)는 요청자 확인 단계 없이 `RESOLVED → CLOSED`를 담당자/팀장이 처리.
-- 직원은 **본인 요청에 한해** 취소·완료 확인·재오픈만 할 수 있다(4장의 "상태변경"은 그 외 전이). 전이표는 `이전→이후`와 함께 **허용 행위자**도 정의한다.
+- 직원은 **확인코드로 연 요청에 한해** 취소·완료 확인·재오픈만 할 수 있다(4장의 "상태변경"은 그 외 전이). 전화로 받은 재오픈은 담당자도 처리할 수 있지만, 요청의 종결은 요청자와 시스템만 한다. 전이표는 `이전→이후`와 함께 **허용 행위자**도 정의한다.
 - 재오픈하면 `resolved_at`을 NULL로 되돌린다. 다시 해결되면 새 시각을 기록한다.
 - 허용 전이는 `packages/shared/ticketTransitions.ts` 한 곳에 표로 정의하고, 서버는 표에 없는 전이를 409로 거부.
 - 모든 전이는 `ticket_events`에 기록 (누가·언제·이전→이후·사유).
@@ -144,7 +162,7 @@ CREATE EXTENSION IF NOT EXISTS btree_gist;   -- 서브넷 겹침 EXCLUDE
 CREATE EXTENSION IF NOT EXISTS pg_trgm;      -- 유사 요청/자산 검색
 CREATE EXTENSION IF NOT EXISTS citext;       -- 대소문자 무시 로그인 ID
 
-CREATE TYPE user_role       AS ENUM ('EMPLOYEE','AGENT','LEAD','ADMIN');
+CREATE TYPE user_role       AS ENUM ('AGENT','LEAD','ADMIN');        -- 직원은 계정이 없다
 CREATE TYPE ticket_kind     AS ENUM ('REQUEST','INTERNAL');
 CREATE TYPE ticket_status   AS ENUM ('NEW','ASSIGNED','IN_PROGRESS','ON_HOLD','RESOLVED','CLOSED','CANCELED');
 CREATE TYPE ticket_priority AS ENUM ('P1','P2','P3','P4');   -- 긴급/높음/보통/낮음
@@ -154,7 +172,7 @@ CREATE TYPE asset_status    AS ENUM ('IN_USE','SPARE','REPAIR','RETIRED','LOST')
 CREATE TYPE ip_status       AS ENUM ('ASSIGNED','RESERVED','DHCP_POOL','DEPRECATED');
 ```
 
-### 6.2 조직·사용자·세션
+### 6.2 조직·직원 대장·IT팀 계정·세션
 
 ```sql
 CREATE TABLE departments (
@@ -170,16 +188,24 @@ CREATE TABLE locations (               -- 설치 위치 (건물/층/실)
   UNIQUE NULLS NOT DISTINCT (building, floor, room)   -- 층·실이 NULL이어도 중복 금지
 );
 
-CREATE TABLE users (
+CREATE TABLE employees (               -- 직원 대장. 요청·장비·IP를 사람에 연결하는 업무 정보이며 로그인과 무관
   id            serial PRIMARY KEY,
-  employee_no   text UNIQUE NOT NULL,
-  login_id      citext UNIQUE NOT NULL,
+  employee_no   citext UNIQUE NOT NULL,
   name          text NOT NULL,
-  email         citext UNIQUE,
-  phone         text,
+  phone         text,                               -- 본인 확인 때 회신할 번호
   department_id int REFERENCES departments(id),
   location_id   int REFERENCES locations(id),
-  role          user_role NOT NULL DEFAULT 'EMPLOYEE',
+  is_active     boolean NOT NULL DEFAULT true,
+  version int NOT NULL DEFAULT 1,
+  created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE TABLE users (                   -- IT팀 로그인 계정만
+  id            serial PRIMARY KEY,
+  login_id      citext UNIQUE NOT NULL,
+  name          text NOT NULL,
+  employee_id   int UNIQUE REFERENCES employees(id),
+  role          user_role NOT NULL,
   password_hash text NOT NULL,                     -- argon2id
   must_change_password boolean NOT NULL DEFAULT true,
   is_active     boolean NOT NULL DEFAULT true,
@@ -198,6 +224,19 @@ CREATE TABLE sessions (
   created_at  timestamptz NOT NULL DEFAULT now()
 );
 CREATE INDEX ON sessions (user_id);
+
+CREATE TABLE requester_sessions (      -- 로그인 없는 직원 브라우저. 확인코드로 연 요청만 기억한다
+  id          text PRIMARY KEY,                     -- sha256(token)
+  remember    boolean NOT NULL,                     -- true 90일, false 2시간
+  expires_at  timestamptz NOT NULL,
+  created_at  timestamptz NOT NULL DEFAULT now()
+);
+CREATE TABLE requester_session_tickets (
+  session_id text   REFERENCES requester_sessions(id) ON DELETE CASCADE,
+  ticket_id  bigint REFERENCES tickets(id) ON DELETE CASCADE,
+  seen_at    timestamptz NOT NULL DEFAULT now(),    -- 이후의 답변·상태 변경을 "새 소식"으로 표시
+  PRIMARY KEY (session_id, ticket_id)
+);
 ```
 
 ### 6.3 요청·자체 업무 (하나의 `tickets` 테이블)
@@ -210,6 +249,7 @@ CREATE TABLE categories (               -- PC, 네트워크, SW설치, 프린터
   name text NOT NULL,
   default_priority ticket_priority NOT NULL DEFAULT 'P3',
   keywords text[] NOT NULL DEFAULT '{}',   -- 규칙 기반 자동 분류용
+  requires_identity_check boolean NOT NULL DEFAULT false,  -- 계정·권한: 본인 확인 기록 없이는 처리 불가
   sort_order int NOT NULL DEFAULT 0,
   is_active boolean NOT NULL DEFAULT true
 );
@@ -235,9 +275,15 @@ CREATE TABLE tickets (
   category_id   int NOT NULL REFERENCES categories(id),
   priority      ticket_priority NOT NULL,
   status        ticket_status NOT NULL DEFAULT 'NEW',
-  requester_id  int REFERENCES users(id),               -- INTERNAL이면 NULL
+  channel       ticket_channel,                          -- PORTAL / PHONE / IN_PERSON. INTERNAL이면 NULL
+  requester_id  int REFERENCES employees(id),            -- 대장에서 찾지 못했으면 NULL(나중에 연결)
+  requester_name text,                                   -- 접수 시점 이름. REQUEST면 필수
   requester_department_id int REFERENCES departments(id), -- 접수 시점 부서 스냅샷(보고서 정확성)
-  created_by    int NOT NULL REFERENCES users(id),
+  created_by    int REFERENCES users(id),                -- NULL = 직원이 직접 접수
+  client_ip     inet,                                    -- 직접 접수한 주소(참고용)
+  submission_id uuid UNIQUE,                             -- 양식 토큰 ID. 재전송해도 한 건
+  access_code_hash text,                                 -- 확인코드의 SHA-256
+  identity_method identity_method, identity_verified_by int REFERENCES users(id), identity_verified_at timestamptz,
   assignee_id   int REFERENCES users(id),
   is_sensitive  boolean NOT NULL DEFAULT false,
   contact_phone text, location_text text,
@@ -251,7 +297,7 @@ CREATE TABLE tickets (
   ai_suggestion jsonb,                                   -- 제안만 저장(확정값 아님)
   version int NOT NULL DEFAULT 1,
   created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now(),
-  CHECK ((kind = 'REQUEST') = (requester_id IS NOT NULL)),
+  CHECK ((kind = 'REQUEST') = (requester_name IS NOT NULL)),  -- 그 외 채널·등록자·본인 확인 세트 검사
   CHECK (status NOT IN ('RESOLVED','CLOSED') OR resolution_summary IS NOT NULL)
 );
 CREATE INDEX ON tickets (status, assignee_id);
@@ -263,7 +309,7 @@ CREATE INDEX tickets_search_trgm ON tickets USING gin ((title || ' ' || descript
 CREATE TABLE ticket_comments (
   id bigserial PRIMARY KEY,
   ticket_id bigint NOT NULL REFERENCES tickets(id) ON DELETE CASCADE,
-  author_id int NOT NULL REFERENCES users(id),
+  author_id int REFERENCES users(id),                    -- NULL = 요청자
   body text NOT NULL,
   is_internal boolean NOT NULL DEFAULT false,            -- 직원에게 비공개
   created_at timestamptz NOT NULL DEFAULT now()
@@ -272,8 +318,9 @@ CREATE TABLE ticket_comments (
 CREATE TABLE ticket_events (           -- 타임라인 + 상태/담당자/우선순위 변경 이력
   id bigserial PRIMARY KEY,
   ticket_id bigint NOT NULL REFERENCES tickets(id) ON DELETE CASCADE,
-  actor_id int REFERENCES users(id),                     -- NULL = 시스템(7일 무응답 자동 종결 등)
-  type text NOT NULL,      -- CREATED, STATUS, ASSIGNEE, PRIORITY, CATEGORY, ASSET_LINK, ASSET_UNLINK, REOPEN, ATTACHMENT
+  actor_id int REFERENCES users(id),                     -- NULL이면 요청자(by_requester) 또는 시스템
+  by_requester boolean NOT NULL DEFAULT false,
+  type text NOT NULL,      -- CREATED, STATUS, ASSIGNEE, PRIORITY, CATEGORY, ASSET_LINK, ASSET_UNLINK, REOPEN, ATTACHMENT, REQUESTER, IDENTITY, ACCESS_CODE
   from_value text, to_value text, reason text,
   created_at timestamptz NOT NULL DEFAULT now()
 );
@@ -297,7 +344,7 @@ CREATE TABLE attachments (
   ticket_id bigint NOT NULL REFERENCES tickets(id) ON DELETE CASCADE,
   comment_id bigint REFERENCES ticket_comments(id),
   work_log_id bigint REFERENCES work_logs(id),          -- 작업 증빙
-  uploader_id int NOT NULL REFERENCES users(id),
+  uploader_id int REFERENCES users(id),                  -- NULL = 요청자
   original_name text NOT NULL,
   storage_key text UNIQUE NOT NULL,                     -- uuid, 디스크 경로
   mime_type text NOT NULL, size_bytes bigint NOT NULL CHECK (size_bytes <= 20*1024*1024),
@@ -309,7 +356,7 @@ CREATE TABLE attachments (
 CREATE TABLE ticket_assets (            -- 요청 ↔ 장비 연결 (통합 시나리오의 핵심)
   ticket_id bigint REFERENCES tickets(id) ON DELETE CASCADE,
   asset_id  int REFERENCES assets(id),
-  linked_by int NOT NULL REFERENCES users(id),
+  linked_by int REFERENCES users(id),                    -- NULL = 요청자
   linked_at timestamptz NOT NULL DEFAULT now(),
   PRIMARY KEY (ticket_id, asset_id)
 );
@@ -327,7 +374,7 @@ CREATE TABLE assets (
   serial_no     text,
   hostname      text,
   status        asset_status NOT NULL DEFAULT 'SPARE',
-  current_user_id int REFERENCES users(id),            -- 현재 사용자(지급 이력의 캐시)
+  current_employee_id int REFERENCES employees(id),    -- 현재 사용자(지급 이력의 캐시)
   department_id int REFERENCES departments(id),
   location_id   int REFERENCES locations(id),
   acquired_on   date, warranty_until date, retired_on date,
@@ -349,7 +396,7 @@ CREATE TABLE network_device_details (   -- 스위치·AP·방화벽·NAC 전용 
 CREATE TABLE asset_assignments (        -- 지급·반납 이력
   id serial PRIMARY KEY,
   asset_id int NOT NULL REFERENCES assets(id),
-  user_id int REFERENCES users(id),
+  employee_id int REFERENCES employees(id),
   department_id int REFERENCES departments(id),
   location_id int REFERENCES locations(id),
   assigned_at timestamptz NOT NULL, returned_at timestamptz,
@@ -390,7 +437,7 @@ CREATE TABLE ip_addresses (             -- "등록된" 주소만 저장. 미할�
   hostname text,
   mac_address macaddr,
   asset_id int REFERENCES assets(id),
-  owner_user_id int REFERENCES users(id),               -- 담당자/사용자
+  owner_employee_id int REFERENCES employees(id),       -- 사용자
   purpose text,                                          -- 'MGMT','USER','SERVER','PRINTER'...
   note text,
   version int NOT NULL DEFAULT 1,
@@ -420,7 +467,7 @@ CREATE TABLE ip_events (                -- 할당·반납·변경 이력
 ```sql
 CREATE TABLE audit_logs (               -- append-only
   id bigserial PRIMARY KEY,
-  actor_id int REFERENCES users(id), actor_role user_role,
+  actor_id int, actor_role text,                        -- 계정이 사라지거나 역할 목록이 바뀌어도 기록은 그대로(FK·enum 없음)
   action text NOT NULL,                                 -- LOGIN, LOGIN_FAIL, USER_ROLE_CHANGE, ASSET_UPDATE, IP_ASSIGN, EXPORT_REPORT ...
   entity_type text, entity_id text,
   before jsonb, after jsonb,
@@ -471,13 +518,13 @@ ALTER TABLE users ADD COLUMN theme  text NOT NULL DEFAULT 'system' CHECK (theme 
 ### 6.7 관계 요약 (통합 시나리오 경로)
 
 ```
-users(직원) ─requester─▶ tickets ◀─ticket_assets─▶ assets ◀─asset_id─ ip_addresses ─▶ subnets ─▶ vlans
+employees(직원) ─requester─▶ tickets ◀─ticket_assets─▶ assets ◀─asset_id─ ip_addresses ─▶ subnets ─▶ vlans
                            │  └─assignee─▶ users(담당자)            └─asset_assignments(지급 이력)
                            ├─ work_logs (작업시간)  ─────▶ 대시보드·보고서 집계
                            ├─ ticket_events (이력)
                            └─ ticket_comments / attachments
 ```
-요청 상세 화면에서 한 번의 API(`GET /api/tickets/:id?include=assets.ips`)로 "요청 → 노트북 → IP/VLAN"이 보여야 한다. 요청 등록 시 직원 본인에게 지급된 자산(`asset_assignments` 열린 행)을 선택지로 자동 제시한다.
+요청 상세 화면에서 한 번의 API(`GET /api/tickets/:id`)로 "요청 → 노트북 → IP/VLAN"이 보여야 한다. 요청 등록 시 그 직원에게 지급된 자산(`assets.current_employee_id`)과 같은 위치의 프린터를 선택지로 자동 제시한다.
 
 ### 6.8 DB 계정 분리
 
@@ -516,11 +563,11 @@ users(직원) ─requester─▶ tickets ◀─ticket_assets─▶ assets ◀─
 
 | 역할 | 화면 |
 |---|---|
-| 직원 | 내 요청 홈(진행 중 카드 + 새 요청 버튼) · 요청 등록 마법사(유형 아이콘 → 증상 → 내 장비 자동 선택 → 첨부) · 요청 상세(타임라인, 답변, 완료 확인/재오픈) |
-| 담당자 | 운영 콘솔: 접수함(미배정·내 업무·지연 탭, 키보드 단축키), 요청 상세 우측 패널에 연결 자산·IP·과거 장애 이력, 작업 시간 타이머/수기 입력, 자체 업무 등록 |
+| 직원(로그인 없음) | 요청 접수 `/`(사번 → 증상 한 줄 → 유형·장비 자동 선택 → 첨부, 같은 화면에 이 브라우저가 기억하는 요청) · 진행 조회 `/lookup`(요청번호 + 확인코드) · 요청 상세(단계 표시, 답글, 완료 확인/재오픈) |
+| 담당자 | 운영 콘솔: 접수함(미배정·내 업무·지연 탭, 키보드 단축키), 요청 상세 우측 패널에 연결 자산·IP·과거 장애 이력, 작업 시간 입력, 전화·구두 요청 대리 등록, 자체 업무 등록 |
 | 팀장 | 대시보드(오늘/주간 KPI, 담당자 4명 레인, 지연 목록, 유형 분포, 반복 장애, 자산·IP 요약, 중복 IP 경고) · 보고서 빌더(기간/담당자/부서/유형 → 미리보기 → xlsx/csv/pdf) |
 | 관리자 | 자산 대장(필터·일괄 가져오기 CSV·지급/반납·이력 탭) · 네트워크(서브넷 트리 → IP 그리드 맵, 빈 IP 추천, 할당 폼) · 사용자/권한 · 감사 로그 · 보안 검증(Security & Trust) |
-| 공개(로그인 전) | 로그인 · `/trust`(Security & Trust 요약, 민감 정보 없음) |
+| 공개(로그인 전) | 직원 접수 화면 · IT팀 로그인 · `/trust`(Security & Trust 요약, 민감 정보 없음) |
 
 공통: 전역 검색(요청번호·자산번호·IP·호스트명·사람 이름), 라이트/다크·한국어/English 필수, 1440/768/390 폭에서 깨지지 않을 것. 1366×768 노트북 화면에서도 표가 깨지지 않을 것.
 
@@ -532,7 +579,7 @@ users(직원) ─requester─▶ tickets ◀─ticket_assets─▶ assets ◀─
 - 수정 요청은 `version`을 함께 보내고 불일치 시 **409 CONFLICT** (다른 사용자가 먼저 수정).
 - 오류 형식: `{ error: { code, message, details? } }`. 서버의 message는 한국어이고, 화면은 같은 표(`packages/shared/errors.ts`)에서 코드로 현재 언어 문구를 고른다.
 - `GET /api/health` 응답에 `version`, `commit`, `dataMode` 포함(Security & Trust 빌드 불일치 경고, 예시 데이터 배지용).
-- 로그인 없이 열리는 API는 `POST /api/auth/login`, `GET /api/health`뿐이고 Phase 6에서 `trust`만 추가한다. `authz.matrix.test.ts`가 이 목록을 고정한다. 로그아웃과 `GET /api/auth/me`(세션 조회)는 로그인이 필요하며 세션이 없으면 401이다.
+- 로그인 없이 열리는 API는 `POST /api/auth/login`, `GET /api/health`와 직원 접수 `/api/intake/*`(`config.access: 'requester'`)뿐이고 Phase 6에서 `trust`만 추가한다. 접수 API 중 요청 내용을 주는 것은 확인코드로 연 세션이 있어야 하며, 없으면 404다. `authz.matrix.test.ts`가 이 목록을 고정한다. 로그아웃과 `GET /api/auth/me`(세션 조회)는 로그인이 필요하며 세션이 없으면 401이다.
 - 상태 변경은 전용 엔드포인트: `POST /api/tickets/:id/transitions { to, reason, version }`.
 - 첨부 다운로드는 `GET /api/attachments/:id` → 권한 확인 후 `X-Accel-Redirect`. nginx가 없는 개발 환경에서는 API가 직접 스트리밍한다.
 - 보안: 세션 쿠키 `HttpOnly; Secure; SameSite=Lax`(`Secure`는 개발용 HTTP 접속에서만 환경변수로 끄고 운영은 항상 켠다), 변경 요청은 CSRF 토큰 헤더, 로그인 5회 실패 시 10분 잠금(잠금·없는 ID·비활성은 같은 401 응답), 세션 12시간 절대 만료, `@fastify/rate-limit`, `@fastify/helmet`, 업로드 MIME 허용목록 + 크기 제한.
@@ -574,15 +621,16 @@ users(직원) ─requester─▶ tickets ◀─ticket_assets─▶ assets ◀─
 
 ## 12. 샘플 데이터 (seed)
 
-- 부서 10개, 직원 200명, IT 담당자 4명(A: PC·계정, B: 네트워크·VPN, C: 서버·백업, D: 소프트웨어), 팀장 1, 관리자 1
+- 부서 10개, 직원 대장 206명(직원 200 + IT팀 6), 로그인 계정 6개: IT 담당자 4명(A: PC·계정, B: 네트워크·VPN, C: 서버·백업, D: 소프트웨어), 팀장 1, 관리자 1
 - 자산 약 260대(데스크톱·노트북·모니터·프린터·서버·스위치·AP·방화벽·NAC), VLAN 5개, 서브넷 6개, 등록 IP 약 300개
 - 최근 90일 요청 약 1,200건 + 자체 업무 약 150건, 작업 로그·재오픈·지연 포함
-- 고정 시드(`SEED=42`)로 재현 가능. 시연용 계정 4개는 `docs/OPERATIONS.md`에 명시(비밀번호는 저장소에 적지 않고 `.env`의 `SEED_PASSWORD`).
+- 고정 시드(`SEED=42`)로 재현 가능. 시연용 계정은 README에 명시(비밀번호는 저장소에 적지 않고 `.env`의 `SEED_PASSWORD`).
 - 분류(`categories`)와 목표시간(`sla_targets`)은 샘플이 아니라 기준 데이터이므로 마이그레이션에 포함한다.
 
 ---
 
 ## 변경 기록
+- v1.5 (2026-12-16): **직원 간편 접수 + IT팀 전용 관리**로 확정(사용자 지시) — `employees`/`users` 분리, 직원 로그인 폐지, 4.1절 확인코드·세션·중복 방지·본인 확인, 표 라이브러리 제외. 마이그레이션 0004·0005는 기존 데이터를 보존하며 옮긴다
 - v1.4 (2026-12-16): Phase 1.5 반영 — shadcn 컴포넌트 제거, 공용 오류 표, `PATCH /api/auth/me`(언어·테마)
 - v1.3 (2026-12-16): HackNyang Design System·브랜드·i18n·데이터 출처·Security & Trust 반영(v3 패치 적용. 패치 문서의 "v1.1"은 이미 쓴 번호라 v1.3으로 기록). `app_settings`, `users.locale/theme` 추가
 - v1.2 (2026-12-16): Phase 1 구현 반영 — 라우트 `config.access` 강제, 기준 데이터 마이그레이션 포함, 시드 위치·비밀번호, 로그인 실패 응답 통일, `vlans`·`maintenance_plans`에 `version` 추가

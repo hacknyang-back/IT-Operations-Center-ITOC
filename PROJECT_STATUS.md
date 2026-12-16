@@ -1,6 +1,6 @@
 # 프로젝트 상태 — 2026-12-16 · 버전 0.1.0-dev
 
-## 현재 Phase: 2 (요청 흐름) — 진행 중
+## 현재 Phase: 3 (자산 대장) — 진행 중
 
 Phase 1.5~5는 멈추지 않고 이어서 개발하고, E2E·UI 감사·보안 점검·VERIFICATION은 Phase 5 뒤에 한 번에 한다. 그때까지 E2E 결과(63be5bd 기준)는 `RETEST NEEDED`, 새 화면의 UI 감사는 `NOT TESTED`다.
 
@@ -8,8 +8,9 @@ Phase 1.5~5는 멈추지 않고 이어서 개발하고, E2E·UI 감사·보안 �
 - [x] 0. 뼈대 — 2026-12-16
 - [x] 1. 데이터·인증 — 2026-12-16
 - [x] 1.5 디자인 시스템·브랜드·i18n — 2026-12-16 (UI 감사는 일괄 검증에서)
-- [ ] 2. 요청 흐름 (기능 1·2·3)
-- [ ] 3. 자산 대장 (기능 7)
+- [x] 설계 변경: 직원 간편 접수 + IT팀 전용 관리(`employees`/`users` 분리) — 2026-12-16
+- [x] 2. 요청 흐름 (기능 1·2·3) — 2026-12-16 (E2E·UI 감사는 일괄 검증에서)
+- [ ] 3. 자산 대장 (기능 7) + 직원 대장 관리
 - [ ] 4. IP 대장 (기능 8)
 - [ ] 5. 대시보드·보고서 (기능 4·5)
 - [ ] 일괄 검증 — E2E ①~⑧, UI 감사, 보안 점검, 기록
@@ -28,7 +29,7 @@ Phase 1.5~5는 멈추지 않고 이어서 개발하고, E2E·UI 감사·보안 �
 | ⑤ | 서브넷/VLAN/IP 등록·중복 차단·자산 연결 | NOT TESTED |
 | ⑥ | 요청 → 장비 → IP 관계 확인 | NOT TESTED |
 | ⑦ | 팀장 담당자별·기간별 확인, Excel/PDF | NOT TESTED |
-| ⑧ | 직원 계정 관리 URL·API 접근 거부 | NOT TESTED |
+| ⑧ | 로그인하지 않은 직원의 관리 URL·API 접근 거부 | NOT TESTED |
 | ⑨ | 재부팅 후 자동 기동, 백업 실제 복원 | NOT TESTED |
 | ⑩ | 동시 10명 부하 시험 실측 | NOT TESTED |
 
@@ -37,12 +38,14 @@ Phase 1.5~5는 멈추지 않고 이어서 개발하고, E2E·UI 감사·보안 �
 
 ### 개발 메모
 - API 앱은 `buildApp(databaseUrl)`(`apps/api/src/app.ts`)로 만들고 테스트는 `app.inject`를 쓴다. 테스트 DB는 실행마다 초기화되며 앱은 `itoc_app` 권한으로 접속한다.
-- 테스트 파일은 순차로 돌며 `itoc_test`를 공유한다. 사용자는 `createUser`, 로그인은 `sessionHeaders`(`apps/api/test/helpers.ts`)로 만든다. `seed.test.ts`가 DB를 초기화하므로 다른 파일의 데이터가 남아 있다고 가정하지 말 것.
+- 테스트 파일은 순차로 돌며 `itoc_test`를 공유한다. IT팀 계정은 `createUser`, 직원은 `createEmployee`, 로그인은 `sessionHeaders`(`apps/api/test/helpers.ts`)로 만든다. `seed.test.ts`가 DB를 초기화하므로 다른 파일의 데이터가 남아 있다고 가정하지 말 것.
 - E2E도 `itoc_test`를 쓰므로 `pnpm test`와 동시에 실행하지 말 것. `pnpm dev`와는 함께 실행할 수 있다.
 - 새 라우트는 `config.access`를 선언한다. 권한을 추가하면 `packages/shared/permissions.ts`와 `authz.matrix.test.ts`의 기대값을 함께 고친다.
 - 감사 로그는 변경과 같은 트랜잭션에서 `writeAudit(tx, req, …)`로 남긴다.
 - `ticket_events`: 담당자 변경의 값은 사용자 id 문자열, 재오픈은 `REOPEN`(RESOLVED→IN_PROGRESS)으로 기록한다(시드와 같은 규칙).
-- 시연 계정: `emp001`(직원), `agent01`~`agent04`, `lead`, `admin`. 비밀번호는 `.env`의 `SEED_PASSWORD`. 나머지 직원(`emp002`~)은 첫 로그인에서 비밀번호를 바꿔야 한다.
+- 시연 계정: `agent01`~`agent04`, `lead`, `admin`. 비밀번호는 `.env`의 `SEED_PASSWORD`. `agent04`만 첫 로그인에서 비밀번호를 바꿔야 한다. 직원은 계정이 없고 샘플 사번은 `E001`~`E200`.
+- 직원 접수는 `modules/intake`(`config.access: 'requester'`), IT팀 화면은 `modules/tickets`. 등록·전이·댓글·첨부의 실제 처리는 `tickets/service.ts`를 함께 쓰고 행위자는 `Actor = User | 'REQUESTER'`로 구분한다.
+- 테이블 하나만 조회하는 drizzle select의 `sql` 하위 쿼리에서는 바깥 열이 테이블 이름 없이 출력된다(`users.id` → `id`). 하위 쿼리 대신 조인을 쓴다.
 - 새 라우트는 `apps/api/src/modules/<도메인>/routes.ts`에 두고 `app.ts`에서 `/api` 접두사로 등록한다. 오류는 공통 핸들러가 `{ error: { code, message, details? } }`로 바꾼다.
 - `app_settings`는 마이그레이션이 만든 한 행만 있다. 목표시간은 여기가 아니라 `sla_targets`에 있다.
 

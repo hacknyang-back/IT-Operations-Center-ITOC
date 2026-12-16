@@ -1,6 +1,6 @@
 # HackNyang ITOC · Atlas (IT Operations Center)
 
-사내 IT 요청·업무·자산·IP 통합 운영 시스템. 직원 200명 / IT 담당자 4명 + 팀장 / 동시 약 10명.
+사내 IT 요청·업무·자산·IP 통합 운영 시스템. IT팀(담당자 4명 + 팀장 + 관리자)만 로그인하고, 직원 200명은 계정 없이 접수·조회한다. 동시 약 10명.
 Ubuntu 22.04 VM 한 대(`guru`, `~/itoc`)가 개발 서버이자 운영 서버. Windows 브라우저로 HTTPS 접속.
 원격 저장소: `origin` = https://github.com/hacknyang-back/itoc (main)
 
@@ -10,10 +10,10 @@ Ubuntu 22.04 VM 한 대(`guru`, `~/itoc`)가 개발 서버이자 운영 서버. 
 3. Phase 1.5~5는 승인된 계획 하나로 멈추지 않고 이어서 진행한다(아래 "Phase 종료 시"). Phase 6부터는 새 계획을 세운다.
 
 ## 고정된 기술 결정 (변경 시 DESIGN.md·DECISIONS.md 먼저 수정)
-- Node 26 LTS, pnpm workspaces: `apps/api`(Fastify 5 + Zod), `apps/web`(React 19 + Vite + TanStack Router/Query/Table), `packages/shared`(enum·Zod·상태전이표·권한매트릭스), `packages/hacknyang-design-system`(LAC 원본 그대로, 수정 금지)
+- Node 26 LTS, pnpm workspaces: `apps/api`(Fastify 5 + Zod), `apps/web`(React 19 + Vite + TanStack Router/Query), `packages/shared`(enum·Zod·상태전이표·권한매트릭스), `packages/hacknyang-design-system`(LAC 원본 그대로, 수정 금지)
 - UI: HackNyang Design System 1.0.0의 `.hn-*` 클래스 + Tailwind(색·글자 크기는 `--hn-*` 토큰만 연결), 브랜드 인디고 `#5B5FEF`, 라이트/다크, 한국어/English(react-i18next), 밀도 comfortable(직원)/compact(IT)
 - PostgreSQL 18 + Drizzle ORM. EXCLUDE·트리거·확장은 `db/migrations`의 커스텀 SQL
-- 인증: DB 세션 테이블 + argon2id. 보고서: ExcelJS, PDF는 Playwright HTML→PDF
+- 인증: IT팀만 DB 세션 테이블 + argon2id. 직원은 요청번호 + 확인코드(`apps/api/src/modules/intake`). 사번·접속 IP는 본인 인증이 아니다. 이메일 기능 없음. 보고서: ExcelJS, PDF는 Playwright HTML→PDF
 - 테스트: Vitest(실제 PG `itoc_test`), Playwright E2E·UI 감사, k6 부하
 - 운영: systemd + nginx(HTTPS) + ufw. Docker 사용 안 함
 - 외부 CDN·웹폰트·외부 API 의존 금지 (사내망)
@@ -39,7 +39,7 @@ pnpm build               # 타입 검사 + 웹 빌드 (API는 빌드 없이 Node
 - Node가 TS를 직접 실행하므로 상대 import에 `.ts` 확장자를 쓰고 `enum`·`namespace`·매개변수 속성은 쓰지 않는다.
 - PostgreSQL 메시지는 한국어로 나온다. DB 오류는 메시지가 아니라 SQLSTATE(`err.code`)로 구분한다.
 - 상태 전이·권한·지표는 각각 한 곳에만 정의: `packages/shared/ticketTransitions.ts`, `packages/shared/permissions.ts`, `apps/api/src/modules/reports/metrics.ts`.
-- 권한은 서버에서 강제: 모든 라우트에 `config.access`(`public`/`authenticated`/권한 이름) 선언 필수 + 서비스 쿼리 범위 필터. 직원의 타인 데이터 단건 조회는 404.
+- 권한은 서버에서 강제: 모든 라우트에 `config.access`(`public`/`requester`/`authenticated`/권한 이름) 선언 필수 + 서비스 쿼리 범위 필터. 볼 수 없는 단건 조회는 404. 직원 대장(`employees`)과 계정(`users`)을 섞지 않는다.
 - 수정 API는 `version`을 받아 불일치 시 409. 오류 문구와 HTTP 상태는 `packages/shared/errors.ts` 한 곳(한/영)에만 두고 `new AppError('코드')`로 던진다. DB 제약 위반도 이 코드로 변환.
 - 시간은 DB `timestamptz`, 화면은 Asia/Seoul.
 - 화면 문구는 하드코딩 금지 → `apps/web/src/i18n/{ko,en}/*.json` 키(둘 다). 색은 디자인 시스템 토큰만. ITOC 전용 값은 `apps/web/src/styles/`에만. 사람 이름처럼 번역하지 않는 데이터에는 `translate="no"`.
