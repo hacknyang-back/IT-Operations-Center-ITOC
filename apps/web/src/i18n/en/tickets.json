@@ -21,7 +21,8 @@
     "assignee": "Assignee",
     "any": "Any",
     "reset": "Clear filters",
-    "active": "Active filters"
+    "active": "Active filters",
+    "noDepartment": "No department"
   },
   "filterName": {
     "requester": "Requester",

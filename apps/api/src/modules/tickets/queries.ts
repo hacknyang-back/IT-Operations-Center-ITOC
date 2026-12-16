@@ -57,7 +57,7 @@ const listColumns = {
   resolvedAt: tickets.resolvedAt,
 };
 
-export async function listTickets(db: Db, user: User, query: TicketListQuery) {
+export async function listTickets(db: Pick<Db, 'select'>, user: User, query: TicketListQuery) {
   const where = and(visibleTickets(user), ticketConditions(query, user.id));
   const order = {
     newest: [desc(tickets.createdAt)],

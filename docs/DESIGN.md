@@ -35,7 +35,7 @@
 | UI 감사 | **Playwright + axe-core** | 1440/768/390 × 라이트/다크 × ko/en. Phase 1.5부터. |
 | 차트 | **Recharts** | 대시보드 위젯 수준에 충분, 클릭 시 드릴다운 구현 쉬움. |
 | Excel | **ExcelJS** | 다중 시트, 서식, 합계 행. |
-| PDF | **Playwright(Chromium) HTML→PDF** + `fonts-noto-cjk` | 한글 표·차트가 깨지지 않는 가장 안정적인 방법. 보고서 HTML 템플릿 하나로 미리보기와 PDF 공유. |
+| PDF | **Playwright(Chromium) HTML→PDF** + `fonts-noto-cjk` | 한글 표·차트가 깨지지 않는 가장 안정적인 방법. 미리보기(React)와 PDF(서버 HTML)는 같은 `buildReport` 결과를 쓴다. |
 | 테스트 | **Vitest**(단위·API 통합, 실제 PostgreSQL 테스트 DB) + **Playwright**(E2E·권한) + **k6**(부하) | 시연 시나리오 10개를 그대로 E2E로 자동화. |
 | 운영 | **systemd** (서비스·백업 타이머) + **nginx** (HTTPS 종단, 정적 파일, 리버스 프록시) + **ufw** | 과제 요구(재시작·로그·백업/복원)를 리눅스 표준 도구로 증명. Docker는 쓰지 않는다(평가 시 리눅스 운영 역량을 직접 보여주기 위함). |
 | AI(선택) | `AiProvider` 인터페이스 + 기본값 **규칙 기반**(키워드 분류, pg_trgm 유사 요청 검색) | 사내망·비용 문제로 외부 LLM은 기본 OFF. 키가 설정될 때만 제안 표시, 담당자가 확인 후 적용. |

@@ -14,7 +14,9 @@
     "portal": "Employee portal",
     "assets": "Assets",
     "employees": "Employees",
-    "network": "IP ledger"
+    "network": "IP ledger",
+    "dashboard": "Dashboard",
+    "reports": "Reports"
   },
   "theme": {
     "toDark": "Switch to dark mode",

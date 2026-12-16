@@ -144,8 +144,11 @@ function Inbox() {
           <FilterSelect
             label={t('filter.department')}
             value={filter.departmentId}
-            onChange={(v) => set({ departmentId: v ? Number(v) : undefined })}
-            options={departments.map((d) => [d.id, d.name])}
+            onChange={(v) => set({ departmentId: v === 'none' ? v : v ? Number(v) : undefined })}
+            options={[
+              ['none', t('filter.noDepartment')],
+              ...departments.map((d) => [d.id, d.name] as const),
+            ]}
             isName
           />
           <FilterSelect

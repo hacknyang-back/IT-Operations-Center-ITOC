@@ -26,7 +26,8 @@ export const ticketFilter = z.object({
   status: z.enum(['OPEN', ...TICKET_STATUSES]).optional(),
   priority: z.enum(TICKET_PRIORITIES).optional(),
   categoryId: id.optional(),
-  departmentId: id.optional(),
+  /** none: 부서 정보가 없는 업무 */
+  departmentId: z.union([z.literal('none'), id]).optional(),
   assignee: z.union([z.enum(['me', 'none']), id]).optional(),
   /** 직원 대장의 직원 */
   requester: id.optional(),

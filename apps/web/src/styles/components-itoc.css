@@ -203,3 +203,28 @@ dialog.itoc-drawer .hn-side {
 dialog.itoc-dialog::backdrop {
   background: var(--hn-overlay);
 }
+
+/* 숫자 출처(ⓘ). 누른 버튼 옆에 뜨고, 위치 지정을 모르는 브라우저에서는 화면 가운데에 뜬다. */
+.itoc-source {
+  width: min(340px, calc(100vw - 24px));
+  padding: 14px 16px;
+  color: var(--hn-text);
+  background: var(--hn-bg-panel);
+  border: 1px solid var(--hn-line-strong);
+  border-radius: var(--hn-r-panel);
+  box-shadow: var(--hn-shadow-3);
+  font-size: var(--hn-fs-sm);
+  font-weight: 400;
+  text-align: left;
+  white-space: normal;
+}
+@supports (position-area: bottom) {
+  .itoc-source {
+    margin: 6px 0;
+    position-area: bottom span-right;
+    position-try-fallbacks:
+      flip-inline,
+      flip-block,
+      flip-inline flip-block;
+  }
+}

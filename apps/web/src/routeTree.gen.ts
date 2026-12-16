@@ -13,8 +13,10 @@ import { Route as AppRouteImport } from './routes/_app'
 import { Route as PortalRouteImport } from './routes/_portal'
 import { Route as ChangePasswordRouteImport } from './routes/change-password'
 import { Route as LoginRouteImport } from './routes/login'
+import { Route as AppDashboardRouteImport } from './routes/_app/dashboard'
 import { Route as AppEmployeesRouteImport } from './routes/_app/employees'
 import { Route as AppNotificationsRouteImport } from './routes/_app/notifications'
+import { Route as AppReportsRouteImport } from './routes/_app/reports'
 import { Route as PortalIndexRouteImport } from './routes/_portal/index'
 import { Route as PortalLookupRouteImport } from './routes/_portal/lookup'
 import { Route as AppAssetsIndexRouteImport } from './routes/_app/assets.index'
@@ -22,6 +24,7 @@ import { Route as AppAssetsIdRouteImport } from './routes/_app/assets.$id'
 import { Route as AppAssetsNewRouteImport } from './routes/_app/assets.new'
 import { Route as AppNetworkIndexRouteImport } from './routes/_app/network.index'
 import { Route as AppNetworkIdRouteImport } from './routes/_app/network.$id'
+import { Route as AppNetworkDuplicatesRouteImport } from './routes/_app/network.duplicates'
 import { Route as AppNetworkIpsRouteImport } from './routes/_app/network.ips'
 import { Route as AppTicketsIndexRouteImport } from './routes/_app/tickets.index'
 import { Route as AppTicketsIdRouteImport } from './routes/_app/tickets.$id'
@@ -46,6 +49,11 @@ const LoginRoute = LoginRouteImport.update({
   path: '/login',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AppDashboardRoute = AppDashboardRouteImport.update({
+  id: '/dashboard',
+  path: '/dashboard',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppEmployeesRoute = AppEmployeesRouteImport.update({
   id: '/employees',
   path: '/employees',
@@ -54,6 +62,11 @@ const AppEmployeesRoute = AppEmployeesRouteImport.update({
 const AppNotificationsRoute = AppNotificationsRouteImport.update({
   id: '/notifications',
   path: '/notifications',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppReportsRoute = AppReportsRouteImport.update({
+  id: '/reports',
+  path: '/reports',
   getParentRoute: () => AppRoute,
 } as any)
 const PortalIndexRoute = PortalIndexRouteImport.update({
@@ -91,6 +104,11 @@ const AppNetworkIdRoute = AppNetworkIdRouteImport.update({
   path: '/network/$id',
   getParentRoute: () => AppRoute,
 } as any)
+const AppNetworkDuplicatesRoute = AppNetworkDuplicatesRouteImport.update({
+  id: '/network/duplicates',
+  path: '/network/duplicates',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppNetworkIpsRoute = AppNetworkIpsRouteImport.update({
   id: '/network/ips',
   path: '/network/ips',
@@ -121,12 +139,15 @@ export interface FileRoutesByFullPath {
   '/': typeof PortalIndexRoute
   '/change-password': typeof ChangePasswordRoute
   '/login': typeof LoginRoute
+  '/dashboard': typeof AppDashboardRoute
   '/employees': typeof AppEmployeesRoute
   '/notifications': typeof AppNotificationsRoute
+  '/reports': typeof AppReportsRoute
   '/lookup': typeof PortalLookupRoute
   '/assets/$id': typeof AppAssetsIdRoute
   '/assets/new': typeof AppAssetsNewRoute
   '/network/$id': typeof AppNetworkIdRoute
+  '/network/duplicates': typeof AppNetworkDuplicatesRoute
   '/network/ips': typeof AppNetworkIpsRoute
   '/tickets/$id': typeof AppTicketsIdRoute
   '/tickets/new': typeof AppTicketsNewRoute
@@ -139,12 +160,15 @@ export interface FileRoutesByTo {
   '/': typeof PortalIndexRoute
   '/change-password': typeof ChangePasswordRoute
   '/login': typeof LoginRoute
+  '/dashboard': typeof AppDashboardRoute
   '/employees': typeof AppEmployeesRoute
   '/notifications': typeof AppNotificationsRoute
+  '/reports': typeof AppReportsRoute
   '/lookup': typeof PortalLookupRoute
   '/assets/$id': typeof AppAssetsIdRoute
   '/assets/new': typeof AppAssetsNewRoute
   '/network/$id': typeof AppNetworkIdRoute
+  '/network/duplicates': typeof AppNetworkDuplicatesRoute
   '/network/ips': typeof AppNetworkIpsRoute
   '/tickets/$id': typeof AppTicketsIdRoute
   '/tickets/new': typeof AppTicketsNewRoute
@@ -159,13 +183,16 @@ export interface FileRoutesById {
   '/_portal': typeof PortalRouteWithChildren
   '/change-password': typeof ChangePasswordRoute
   '/login': typeof LoginRoute
+  '/_app/dashboard': typeof AppDashboardRoute
   '/_app/employees': typeof AppEmployeesRoute
   '/_app/notifications': typeof AppNotificationsRoute
+  '/_app/reports': typeof AppReportsRoute
   '/_portal/lookup': typeof PortalLookupRoute
   '/_portal/': typeof PortalIndexRoute
   '/_app/assets/$id': typeof AppAssetsIdRoute
   '/_app/assets/new': typeof AppAssetsNewRoute
   '/_app/network/$id': typeof AppNetworkIdRoute
+  '/_app/network/duplicates': typeof AppNetworkDuplicatesRoute
   '/_app/network/ips': typeof AppNetworkIpsRoute
   '/_app/tickets/$id': typeof AppTicketsIdRoute
   '/_app/tickets/new': typeof AppTicketsNewRoute
@@ -180,12 +207,15 @@ export interface FileRouteTypes {
     | '/'
     | '/change-password'
     | '/login'
+    | '/dashboard'
     | '/employees'
     | '/notifications'
+    | '/reports'
     | '/lookup'
     | '/assets/$id'
     | '/assets/new'
     | '/network/$id'
+    | '/network/duplicates'
     | '/network/ips'
     | '/tickets/$id'
     | '/tickets/new'
@@ -198,12 +228,15 @@ export interface FileRouteTypes {
     | '/'
     | '/change-password'
     | '/login'
+    | '/dashboard'
     | '/employees'
     | '/notifications'
+    | '/reports'
     | '/lookup'
     | '/assets/$id'
     | '/assets/new'
     | '/network/$id'
+    | '/network/duplicates'
     | '/network/ips'
     | '/tickets/$id'
     | '/tickets/new'
@@ -217,13 +250,16 @@ export interface FileRouteTypes {
     | '/_portal'
     | '/change-password'
     | '/login'
+    | '/_app/dashboard'
     | '/_app/employees'
     | '/_app/notifications'
+    | '/_app/reports'
     | '/_portal/lookup'
     | '/_portal/'
     | '/_app/assets/$id'
     | '/_app/assets/new'
     | '/_app/network/$id'
+    | '/_app/network/duplicates'
     | '/_app/network/ips'
     | '/_app/tickets/$id'
     | '/_app/tickets/new'
@@ -270,6 +306,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LoginRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/_app/dashboard': {
+      id: '/_app/dashboard'
+      path: '/dashboard'
+      fullPath: '/dashboard'
+      preLoaderRoute: typeof AppDashboardRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/employees': {
       id: '/_app/employees'
       path: '/employees'
@@ -282,6 +325,13 @@ declare module '@tanstack/react-router' {
       path: '/notifications'
       fullPath: '/notifications'
       preLoaderRoute: typeof AppNotificationsRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/reports': {
+      id: '/_app/reports'
+      path: '/reports'
+      fullPath: '/reports'
+      preLoaderRoute: typeof AppReportsRouteImport
       parentRoute: typeof AppRoute
     }
     '/_portal/': {
@@ -333,6 +383,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppNetworkIdRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/network/duplicates': {
+      id: '/_app/network/duplicates'
+      path: '/network/duplicates'
+      fullPath: '/network/duplicates'
+      preLoaderRoute: typeof AppNetworkDuplicatesRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/network/ips': {
       id: '/_app/network/ips'
       path: '/network/ips'
@@ -372,11 +429,14 @@ declare module '@tanstack/react-router' {
 }
 
 interface AppRouteChildren {
+  AppDashboardRoute: typeof AppDashboardRoute
   AppEmployeesRoute: typeof AppEmployeesRoute
   AppNotificationsRoute: typeof AppNotificationsRoute
+  AppReportsRoute: typeof AppReportsRoute
   AppAssetsIdRoute: typeof AppAssetsIdRoute
   AppAssetsNewRoute: typeof AppAssetsNewRoute
   AppNetworkIdRoute: typeof AppNetworkIdRoute
+  AppNetworkDuplicatesRoute: typeof AppNetworkDuplicatesRoute
   AppNetworkIpsRoute: typeof AppNetworkIpsRoute
   AppTicketsIdRoute: typeof AppTicketsIdRoute
   AppTicketsNewRoute: typeof AppTicketsNewRoute
@@ -386,11 +446,14 @@ interface AppRouteChildren {
 }
 
 const AppRouteChildren: AppRouteChildren = {
+  AppDashboardRoute: AppDashboardRoute,
   AppEmployeesRoute: AppEmployeesRoute,
   AppNotificationsRoute: AppNotificationsRoute,
+  AppReportsRoute: AppReportsRoute,
   AppAssetsIdRoute: AppAssetsIdRoute,
   AppAssetsNewRoute: AppAssetsNewRoute,
   AppNetworkIdRoute: AppNetworkIdRoute,
+  AppNetworkDuplicatesRoute: AppNetworkDuplicatesRoute,
   AppNetworkIpsRoute: AppNetworkIpsRoute,
   AppTicketsIdRoute: AppTicketsIdRoute,
   AppTicketsNewRoute: AppTicketsNewRoute,

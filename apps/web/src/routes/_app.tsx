@@ -11,10 +11,12 @@ import {
 import {
   Bell,
   ExternalLink,
+  FileChartColumn,
   FilePlus2,
   Inbox,
   KeyRound,
   Laptop,
+  LayoutDashboard,
   LogOut,
   type LucideIcon,
   Menu,
@@ -44,10 +46,23 @@ export const Route = createFileRoute('/_app')({
 
 const NAV: {
   link: LinkProps;
-  label: 'nav.tickets' | 'nav.register' | 'nav.assets' | 'nav.network' | 'nav.employees';
+  label:
+    | 'nav.dashboard'
+    | 'nav.reports'
+    | 'nav.tickets'
+    | 'nav.register'
+    | 'nav.assets'
+    | 'nav.network'
+    | 'nav.employees';
   icon: LucideIcon;
   permission: Permission;
 }[] = [
+  {
+    link: { to: '/dashboard' },
+    label: 'nav.dashboard',
+    icon: LayoutDashboard,
+    permission: 'dashboard.read',
+  },
   {
     link: { to: '/tickets', search: { status: 'OPEN' } },
     label: 'nav.tickets',
@@ -59,6 +74,12 @@ const NAV: {
     label: 'nav.register',
     icon: FilePlus2,
     permission: 'ticket.work',
+  },
+  {
+    link: { to: '/reports' },
+    label: 'nav.reports',
+    icon: FileChartColumn,
+    permission: 'report.create',
   },
   { link: { to: '/assets' }, label: 'nav.assets', icon: Laptop, permission: 'asset.read' },
   { link: { to: '/network' }, label: 'nav.network', icon: Network, permission: 'network.read' },
@@ -141,7 +162,7 @@ function Sidebar() {
 
   return (
     <>
-      <Link to="/tickets" search={{ status: 'OPEN' }} className="hn-brand">
+      <Link to="/dashboard" className="hn-brand">
         <img src="/brand/atlas-mark.svg" alt="" />
         <Wordmark />
       </Link>

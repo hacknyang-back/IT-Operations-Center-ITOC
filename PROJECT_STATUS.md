@@ -1,8 +1,8 @@
 # 프로젝트 상태 — 2026-12-16 · 버전 0.1.0-dev
 
-## 현재 Phase: 5 (대시보드·보고서) — 진행 중
+## 현재 Phase: 일괄 검증 (Phase 1.5~5) — 진행 중
 
-Phase 1.5~5는 멈추지 않고 이어서 개발하고, E2E·UI 감사·보안 점검·VERIFICATION은 Phase 5 뒤에 한 번에 한다. 그때까지 E2E 결과(63be5bd 기준)는 `RETEST NEEDED`, 새 화면의 UI 감사는 `NOT TESTED`다.
+Phase 1.5~5의 기능은 개발을 마쳤고 E2E·UI 감사·보안 점검을 한 번에 한다. 끝날 때까지 E2E 결과(63be5bd 기준)는 `RETEST NEEDED`, 새 화면의 UI 감사는 `NOT TESTED`다.
 
 ## 완료 / 진행 중 / 남은 일
 - [x] 0. 뼈대 — 2026-12-16
@@ -12,7 +12,7 @@ Phase 1.5~5는 멈추지 않고 이어서 개발하고, E2E·UI 감사·보안 �
 - [x] 2. 요청 흐름 (기능 1·2·3) — 2026-12-16 (E2E·UI 감사는 일괄 검증에서)
 - [x] 3. 자산 대장 (기능 7) + 직원 대장 관리 — 2026-12-16 (E2E·UI 감사는 일괄 검증에서)
 - [x] 4. IP 대장 (기능 8) — 2026-12-16 (E2E·UI 감사는 일괄 검증에서)
-- [ ] 5. 대시보드·보고서 (기능 4·5)
+- [x] 5. 대시보드·보고서 (기능 4·5) — 2026-12-16 (E2E·UI 감사는 일괄 검증에서)
 - [ ] 일괄 검증 — E2E ①~⑧, UI 감사, 보안 점검, 기록
 - [ ] 6. 보안·운영 (기능 6, Security & Trust, 배포)
 - [ ] 7. 검증·릴리스
@@ -48,6 +48,7 @@ Phase 1.5~5는 멈추지 않고 이어서 개발하고, E2E·UI 감사·보안 �
 - 테이블 하나만 조회하는 drizzle select의 `sql` 하위 쿼리에서는 바깥 열이 테이블 이름 없이 출력된다(`users.id` → `id`). 하위 쿼리 대신 조인을 쓴다.
 - 새 라우트는 `apps/api/src/modules/<도메인>/routes.ts`에 두고 `app.ts`에서 `/api` 접두사로 등록한다. 오류는 공통 핸들러가 `{ error: { code, message, details? } }`로 바꾼다.
 - DB 제약 이름 → 오류 코드는 `lib/db-errors.ts`의 `CONSTRAINT_ERRORS` 한 곳. 변경 이력은 `lib/history.ts`의 `diff`·`changesOf`, CSV는 `lib/csv.ts`와 `modules/directory/import.ts`를 함께 쓴다.
+- 지표는 `reports/metrics.ts`에만 둔다. 조건은 목록 화면의 검색 조건과 같은 값을 쓰고 `sourceListUrl`로 그 목록을 연다. `reports.test.ts`가 숫자와 목록 건수를 대조한다.
 - `app_settings`는 마이그레이션이 만든 한 행만 있다. 목표시간은 여기가 아니라 `sla_targets`에 있다.
 
 ## 사람이 해야 할 일 (sudo 등)

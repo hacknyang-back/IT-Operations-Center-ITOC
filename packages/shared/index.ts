@@ -10,3 +10,4 @@ export * from './labels.ts';
 export * from './assets.ts';
 export * from './employees.ts';
 export * from './network.ts';
+export * from './reports.ts';

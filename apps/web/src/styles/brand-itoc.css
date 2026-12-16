@@ -7,6 +7,8 @@
   --hn-brand-soft: #ebecfe;
   --hn-brand-text: #4347d9;
   --hn-brand-ring: rgba(91, 95, 239, 0.32);
+  /* 원본의 2번 색은 밝은 배경에서 2.64:1, 어두운 배경에서는 지나치게 밝다. 같은 색상에서 3:1 이상으로 맞췄다. */
+  --hn-chart-2: #158aa3;
 }
 [data-theme='dark'] {
   --hn-brand: #7478ff;
@@ -14,6 +16,7 @@
   --hn-brand-soft: #1b1c3d;
   --hn-brand-text: #8f92ff;
   --hn-brand-ring: rgba(116, 120, 255, 0.38);
+  --hn-chart-2: #0ea0b7;
 }
 
 /* compact(IT 콘솔·대장)는 디자인 시스템 기본값 그대로다. comfortable(직원 포털)만 크기를 키운다. */

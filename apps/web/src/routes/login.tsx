@@ -21,7 +21,7 @@ export const Route = createFileRoute('/login')({
   validateSearch: search,
   beforeLoad: async ({ context }) => {
     if (await context.queryClient.ensureQueryData(sessionQuery))
-      throw redirect({ to: '/tickets', search: { status: 'OPEN' } });
+      throw redirect({ to: '/dashboard' });
   },
   component: Login,
 });
@@ -36,7 +36,7 @@ function Login() {
     onSuccess: (session) => {
       startSession(session);
       queryClient.setQueryData(sessionQuery.queryKey, session);
-      router.history.push(target ?? '/tickets?status=OPEN');
+      router.history.push(target ?? '/dashboard');
     },
   });
 

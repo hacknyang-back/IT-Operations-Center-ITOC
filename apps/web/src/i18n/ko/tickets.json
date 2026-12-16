@@ -21,7 +21,8 @@
     "assignee": "담당자",
     "any": "전체",
     "reset": "조건 지우기",
-    "active": "적용된 조건"
+    "active": "적용된 조건",
+    "noDepartment": "부서 없음"
   },
   "filterName": {
     "requester": "요청자",

@@ -50,7 +50,11 @@ export function ticketConditions(f: TicketFilter, me: number): SQL | undefined {
     f.status && (f.status === 'OPEN' ? isOpenTicket() : eq(tickets.status, f.status)),
     f.priority && eq(tickets.priority, f.priority),
     f.categoryId ? eq(tickets.categoryId, f.categoryId) : undefined,
-    f.departmentId ? eq(tickets.requesterDepartmentId, f.departmentId) : undefined,
+    f.departmentId === 'none'
+      ? isNull(tickets.requesterDepartmentId)
+      : f.departmentId
+        ? eq(tickets.requesterDepartmentId, f.departmentId)
+        : undefined,
     f.assignee === 'none' ? isNull(tickets.assigneeId) : undefined,
     f.assignee && f.assignee !== 'none'
       ? eq(tickets.assigneeId, f.assignee === 'me' ? me : f.assignee)
