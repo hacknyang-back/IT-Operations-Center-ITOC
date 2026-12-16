@@ -3,3 +3,10 @@ packages:
   - packages/*
 allowBuilds:
   esbuild: true
+
+# 알려진 취약점이 있는 하위 의존성을 고친 버전으로 올린다(GHSA-2756-j7rr-9464, GHSA-w5hq-g745-h8pq, GHSA-c6wh-w8c3-cv3g, GHSA-67mh-4wv8-2f99).
+overrides:
+  'exceljs>unzipper': ^0.12.5
+  'exceljs>uuid': ^11.1.1
+  'archiver-utils>glob': ^14.0.6
+  '@esbuild-kit/core-utils>esbuild': ^0.25.0

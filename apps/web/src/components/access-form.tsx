@@ -46,7 +46,7 @@ export function AccessForm({
         label={t('done.code')}
         name="accessCode"
         placeholder="XXXX-XXXX-XXXX"
-        className="font-mono"
+        className="[&_input]:font-mono"
         autoComplete="off"
         spellCheck={false}
         maxLength={40}

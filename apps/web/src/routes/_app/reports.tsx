@@ -145,7 +145,10 @@ function Reports() {
         </p>
       )}
       <FormError error={preview.error} />
-      <div className="hn-grid" aria-busy={preview.isFetching}>
+      <div
+        className={`hn-grid ${preview.isPlaceholderData ? 'opacity-50' : ''}`}
+        aria-busy={preview.isPlaceholderData}
+      >
         {valid && preview.data && <Preview report={preview.data} />}
         <ExportHistory />
       </div>

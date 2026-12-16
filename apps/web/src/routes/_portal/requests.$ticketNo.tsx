@@ -10,7 +10,7 @@ import { FailedFiles, FileField } from '@/components/file-field';
 import { Field, FormError } from '@/components/form';
 import { Facts, Panel } from '@/components/panel';
 import { Steps, Time } from '@/components/ticket-bits';
-import { ApiError, apiSend } from '@/lib/api';
+import { apiSend } from '@/lib/api';
 import { uploadFiles } from '@/lib/files';
 import { formatBytes } from '@/lib/format';
 import { myTicketQuery } from '@/lib/intake';
@@ -21,13 +21,10 @@ export const Route = createFileRoute('/_portal/requests/$ticketNo')({ component:
 function RequestPage() {
   const { t } = useTranslation('portal');
   const { ticketNo } = Route.useParams();
-  const { data, error } = useQuery({
-    ...myTicketQuery(ticketNo),
-    retry: (n, err) => n < 1 && !(err instanceof ApiError && err.code === 'NOT_FOUND'),
-  });
+  const { data, error } = useQuery(myTicketQuery(ticketNo));
 
   // 기억에 없는 요청은 있는지조차 알려주지 않고 확인코드를 묻는다.
-  if (!data && error instanceof ApiError && error.code === 'NOT_FOUND') {
+  if (data === null) {
     return (
       <div className="mx-auto max-w-[480px]">
         <h1 className="hn-h1">{t('lookup.title')}</h1>
