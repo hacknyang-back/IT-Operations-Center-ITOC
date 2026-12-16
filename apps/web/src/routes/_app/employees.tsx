@@ -162,7 +162,7 @@ function Employees() {
                         aria-label={`${e.name} ${t('employees.edit')}`}
                         onClick={() => setEditing(e)}
                       >
-                        {t('assets.edit')}
+                        {t('employees.edit')}
                       </button>
                     )}
                   </td>

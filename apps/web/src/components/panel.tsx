@@ -45,3 +45,6 @@ export function Facts({ items }: { items: readonly (readonly [string, ReactNode]
     </dl>
   );
 }
+
+/** 번역 문구의 <n> 자리에 들어가는 이름. 브라우저 자동 번역이 사람 이름을 바꾸지 않게 한다. */
+export const NAME = { n: <span translate="no" /> };

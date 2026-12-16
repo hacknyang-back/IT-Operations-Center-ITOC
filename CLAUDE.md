@@ -30,9 +30,10 @@ pnpm db:seed             # SEED=42 고정 샘플 데이터. 비밀번호는 .env
 pnpm db:reset            # 개발 DB 초기화+마이그레이션+시드 (개발 DB만)
 pnpm build               # 타입 검사 + 웹 빌드 (API는 빌드 없이 Node가 TS를 직접 실행)
 ./scripts/check-env.sh   # 환경 점검
-# 아직 없음: pnpm ui:audit [--routes ...] (Phase 1.5), ./scripts/security/run-all.sh (Phase 6)
+pnpm ui:audit            # 모든 라우트 × 역할 × 폭 3 × 테마 2 × 언어 2 화면 감사(20분 안팎). 일부만: pnpm ui:audit -g /reports
+# 아직 없음: ./scripts/security/run-all.sh (Phase 6)
 ```
-`pnpm test`와 `pnpm test:e2e`는 같은 `itoc_test`를 쓰므로 동시에 실행하지 않는다. 명령이 바뀌면 이 목록을 갱신한다.
+`pnpm test`, `pnpm test:e2e`, `pnpm ui:audit`는 같은 `itoc_test`를 쓰므로 동시에 실행하지 않는다. 새 라우트는 `scripts/ui-audit.ts`의 `ROUTES`에 등록한다(빠지면 감사 실패). 명령이 바뀌면 이 목록을 갱신한다.
 
 ## 코드 규칙
 - TypeScript strict. `any` 금지(불가피하면 주석으로 이유).

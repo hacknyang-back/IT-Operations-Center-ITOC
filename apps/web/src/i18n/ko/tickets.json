@@ -106,7 +106,7 @@
     "contactPhone": "요청에 적힌 번호",
     "location": "위치",
     "channel": "접수 경로",
-    "registeredBy": "{{channel}} · {{name}} 등록",
+    "registeredBy": "{{channel}} · <n>{{name}}</n> 등록",
     "clientIp": "접속 주소",
     "notAuth": "요청자 정보는 본인이 입력한 값이며 본인 인증이 아닙니다.",
     "unlinked": "직원 대장과 연결되지 않은 요청입니다. 누구인지 확인한 뒤 연결하세요.",
@@ -145,7 +145,7 @@
     "required": "계정·권한 업무는 본인 확인을 기록해야 처리할 수 있습니다. 요청에 적힌 번호가 아니라 직원 대장의 번호로 확인하세요.",
     "method": "확인 방법",
     "save": "확인 기록",
-    "done": "{{name}} · {{method}} · {{date}}"
+    "done": "<n>{{name}}</n> · {{method}} · {{date}}"
   },
   "conversation": {
     "title": "대화",

@@ -32,7 +32,12 @@ export function TrendChart({
     <div className="grid gap-2">
       <div className="h-56" aria-hidden>
         <ResponsiveContainer>
-          <LineChart data={data} margin={{ top: 8, right: 12, bottom: 0, left: -20 }}>
+          {/* 같은 값이 아래 표에 있어 낭독기에서는 숨기고, 초점도 받지 않게 한다. */}
+          <LineChart
+            data={data}
+            margin={{ top: 8, right: 12, bottom: 0, left: 0 }}
+            accessibilityLayer={false}
+          >
             <CartesianGrid vertical={false} stroke="var(--hn-chart-grid)" />
             <XAxis
               dataKey="day"
@@ -42,7 +47,7 @@ export function TrendChart({
               axisLine={{ stroke: 'var(--hn-chart-grid)' }}
               minTickGap={24}
             />
-            <YAxis allowDecimals={false} tick={tick} tickLine={false} axisLine={false} />
+            <YAxis width={32} allowDecimals={false} tick={tick} tickLine={false} axisLine={false} />
             <Tooltip
               itemSorter={() => 0}
               cursor={{ stroke: 'var(--hn-line-strong)' }}

@@ -35,6 +35,7 @@ export const Route = createFileRoute('/_app/reports')({
   component: Reports,
 });
 
+const FORMAT_NAMES = { xlsx: 'Excel', csv: 'CSV', pdf: 'PDF' };
 const PRESETS: readonly Preset[] = ['today', 'thisWeek', 'lastWeek', 'thisMonth', 'lastMonth'];
 
 function Reports() {
@@ -64,11 +65,11 @@ function Reports() {
                 key={format}
                 href={`/api/reports/export?${toQuery({ ...filter, format })}`}
                 className="hn-btn"
-                aria-label={`${t('report.download')} ${format.toUpperCase()}`}
+                aria-label={`${t('report.download')} ${FORMAT_NAMES[format]}`}
                 download
               >
                 <Download className="hn-i sm" aria-hidden />
-                {format === 'xlsx' ? 'Excel' : format.toUpperCase()}
+                {FORMAT_NAMES[format]}
               </a>
             ))}
           </div>

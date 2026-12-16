@@ -10,7 +10,7 @@ import { useMutation, useQuery } from '@tanstack/react-query';
 import { createFileRoute, Link, notFound } from '@tanstack/react-router';
 import { ArrowLeftRight, Info, Network, Ticket, Users } from 'lucide-react';
 import { useState } from 'react';
-import { useTranslation } from 'react-i18next';
+import { Trans, useTranslation } from 'react-i18next';
 import type { z } from 'zod';
 import { AssetStatusBadge } from '@/components/asset-badge';
 import { AssetForm } from '@/components/asset-form';
@@ -18,7 +18,7 @@ import { AddressLink } from '@/components/address-link';
 import { Changes } from '@/components/changes';
 import { Dialog } from '@/components/dialog';
 import { Field, FormError } from '@/components/form';
-import { Facts, Panel } from '@/components/panel';
+import { Facts, NAME, Panel } from '@/components/panel';
 import { DepartmentField, LocationField, selectedId } from '@/components/place-fields';
 import { type Option, SearchSelect } from '@/components/search-select';
 import { StatusBadge, Time } from '@/components/ticket-bits';
@@ -186,7 +186,14 @@ function Assignment({ asset, writable }: { asset: AssetDetail; writable: boolean
       <p className="text-sm">
         {open ? (
           open.employeeName ? (
-            <b>{t('detail.assignedTo', { name: open.employeeName })}</b>
+            <b>
+              <Trans
+                t={t}
+                i18nKey="detail.assignedTo"
+                values={{ name: open.employeeName }}
+                components={NAME}
+              />
+            </b>
           ) : (
             <b>{t('detail.installed')}</b>
           )
@@ -324,9 +331,23 @@ function Assignments({ asset }: { asset: AssetDetail }) {
               ) : (
                 <span className="hn-badge ok">{t('detail.inUse')}</span>
               )}
-              <span>{t('detail.assignedBy', { name: a.assignedByName })}</span>
+              <span>
+                <Trans
+                  t={t}
+                  i18nKey="detail.assignedBy"
+                  values={{ name: a.assignedByName }}
+                  components={NAME}
+                />
+              </span>
               {a.returnedByName && (
-                <span>{t('detail.returnedBy', { name: a.returnedByName })}</span>
+                <span>
+                  <Trans
+                    t={t}
+                    i18nKey="detail.returnedBy"
+                    values={{ name: a.returnedByName }}
+                    components={NAME}
+                  />
+                </span>
               )}
             </p>
             {a.note && <p translate="no">{a.note}</p>}

@@ -45,6 +45,7 @@ export function PreferenceControls() {
             key={locale}
             type="button"
             lang={locale}
+            translate="no"
             aria-pressed={preferences.locale === locale}
             onClick={() => save.mutate({ locale })}
           >

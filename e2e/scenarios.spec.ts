@@ -365,7 +365,7 @@ test('⑦ 팀장이 담당자별 실적을 보고 Excel·CSV·PDF로 내려받�
     return readFile(await file.path());
   };
   const book = new ExcelJS.Workbook();
-  await book.xlsx.load(await download('XLSX'));
+  await book.xlsx.load(await download('Excel'));
   const cells: string[] = [];
   book.eachSheet((sheet) => sheet.eachRow((row) => row.eachCell((cell) => cells.push(cell.text))));
   expect(cells).toContain(completed);

@@ -22,14 +22,14 @@ import {
   Wrench,
 } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
-import { useTranslation } from 'react-i18next';
+import { Trans, useTranslation } from 'react-i18next';
 import { z } from 'zod';
 import { AccessCode } from '@/components/access-code';
 import { AddressLink } from '@/components/address-link';
 import { Dialog } from '@/components/dialog';
 import { FailedFiles, FileField } from '@/components/file-field';
 import { Field, FormError } from '@/components/form';
-import { Facts, Panel } from '@/components/panel';
+import { Facts, NAME, Panel } from '@/components/panel';
 import { type Option, SearchSelect } from '@/components/search-select';
 import { Due, PriorityBadge, StatusBadge, Time, type Transition } from '@/components/ticket-bits';
 import { apiSend } from '@/lib/api';
@@ -347,11 +347,16 @@ function Identity({ ticket }: { ticket: TicketDetail }) {
     <Panel title={t('identity.title')} icon={ShieldCheck}>
       {ticket.identityMethod && ticket.identityVerifiedAt ? (
         <p className="text-sm">
-          {t('identity.done', {
-            name: ticket.identityVerifiedByName,
-            method: t(`identityMethod.${ticket.identityMethod}`, { ns: 'enums' }),
-            date: formatDateTime(ticket.identityVerifiedAt),
-          })}
+          <Trans
+            t={t}
+            i18nKey="identity.done"
+            values={{
+              name: ticket.identityVerifiedByName,
+              method: t(`identityMethod.${ticket.identityMethod}`, { ns: 'enums' }),
+              date: formatDateTime(ticket.identityVerifiedAt),
+            }}
+            components={NAME}
+          />
         </p>
       ) : (
         <form
@@ -430,9 +435,17 @@ function Requester({ ticket }: { ticket: TicketDetail }) {
             [t('detail.location'), name(ticket.locationText)],
             [
               t('detail.channel'),
-              ticket.createdByName
-                ? t('detail.registeredBy', { channel, name: ticket.createdByName })
-                : channel,
+              ticket.createdByName ? (
+                <Trans
+                  key="ch"
+                  t={t}
+                  i18nKey="detail.registeredBy"
+                  values={{ channel, name: ticket.createdByName }}
+                  components={NAME}
+                />
+              ) : (
+                channel
+              ),
             ],
             [t('detail.clientIp'), name(ticket.clientIp)],
             [t('detail.created'), <Time key="c" value={ticket.createdAt} />],

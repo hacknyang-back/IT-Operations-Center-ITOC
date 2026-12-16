@@ -106,7 +106,7 @@
     "contactPhone": "Number given in request",
     "location": "Location",
     "channel": "Received by",
-    "registeredBy": "{{channel}} · by {{name}}",
+    "registeredBy": "{{channel}} · by <n>{{name}}</n>",
     "clientIp": "Network address",
     "notAuth": "Requester details were typed in by the sender and are not verified.",
     "unlinked": "This request is not linked to an employee. Confirm who it is, then link it.",
@@ -145,7 +145,7 @@
     "required": "Record an identity check before working on this. Call the number on record, not the one typed in the request.",
     "method": "Method",
     "save": "Record check",
-    "done": "{{name}} · {{method}} · {{date}}"
+    "done": "<n>{{name}}</n> · {{method}} · {{date}}"
   },
   "conversation": {
     "title": "Conversation",
