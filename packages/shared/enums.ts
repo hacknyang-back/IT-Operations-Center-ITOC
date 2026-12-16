@@ -1,5 +1,6 @@
 // DB enum, API 검증, 화면 표시가 모두 이 목록을 쓴다.
-export const USER_ROLES = ['EMPLOYEE', 'AGENT', 'LEAD', 'ADMIN'] as const;
+/** 로그인 계정은 IT팀뿐이다. 직원은 계정 없이 요청을 접수한다. */
+export const USER_ROLES = ['AGENT', 'LEAD', 'ADMIN'] as const;
 export type UserRole = (typeof USER_ROLES)[number];
 
 export const TICKET_KINDS = ['REQUEST', 'INTERNAL'] as const;
@@ -29,7 +30,21 @@ export const TICKET_EVENT_TYPES = [
   'ASSET_UNLINK',
   'REOPEN',
   'ATTACHMENT',
+  /** 요청자를 직원 대장과 연결 */
+  'REQUESTER',
+  /** 본인 확인 기록 */
+  'IDENTITY',
+  /** 확인코드 재발급 */
+  'ACCESS_CODE',
 ] as const;
+
+/** 요청이 들어온 경로. 자체 업무에는 없다. */
+export const TICKET_CHANNELS = ['PORTAL', 'PHONE', 'IN_PERSON'] as const;
+export type TicketChannel = (typeof TICKET_CHANNELS)[number];
+
+/** 계정·권한 업무를 처리하기 전의 본인 확인 방법 */
+export const IDENTITY_METHODS = ['CALLBACK', 'IN_PERSON', 'MANAGER'] as const;
+export type IdentityMethod = (typeof IDENTITY_METHODS)[number];
 
 export const ASSET_TYPES = [
   'DESKTOP',

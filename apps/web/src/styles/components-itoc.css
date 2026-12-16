@@ -15,6 +15,145 @@ textarea.hn-input {
 .hn-input[aria-invalid='true'] {
   border-color: var(--hn-err);
 }
+/* 원본은 패널 제목을 h3로만 꾸민다. 화면의 제목 단계(h1 → h2)를 건너뛰지 않도록 h2도 같게 한다. */
+.hn-panel-head h2 {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: var(--hn-fs-lg);
+  font-weight: 650;
+  letter-spacing: -0.01em;
+}
+.hn-panel-head h2 .hn-i {
+  color: var(--hn-text-3);
+}
+.hn-badge.brand {
+  color: var(--hn-brand-text);
+  background: var(--hn-brand-soft);
+  border-color: var(--hn-brand-ring);
+}
+select.hn-input {
+  padding-right: 6px;
+}
+.hn-tabs a,
+.hn-seg a {
+  text-decoration: none;
+}
+.hn-seg button {
+  white-space: nowrap;
+}
+.hn-seg a {
+  display: inline-flex;
+  align-items: center;
+  height: 28px;
+  padding: 0 10px;
+  border-radius: var(--hn-r-chip);
+  color: var(--hn-text-2);
+  font-size: 12.5px;
+  white-space: nowrap;
+}
+.hn-seg a[aria-current] {
+  background: var(--hn-bg-surface);
+  color: var(--hn-text);
+  font-weight: 650;
+  box-shadow:
+    var(--hn-shadow-1),
+    0 0 0 1px var(--hn-line);
+}
+
+/* 고르는 칩: 라디오·체크박스를 라벨 전체로 누를 수 있게 한다. */
+.itoc-choice {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: var(--hn-h-control);
+  padding: 4px 12px;
+  border: 1px solid var(--hn-line-strong);
+  border-radius: var(--hn-r-btn);
+  background: var(--hn-bg-surface);
+  font-size: var(--hn-fs-sm);
+  cursor: pointer;
+}
+.itoc-choice:hover {
+  background: var(--hn-bg-hover);
+}
+.itoc-choice:has(input:checked) {
+  border-color: var(--hn-brand);
+  box-shadow: inset 0 0 0 1px var(--hn-brand);
+  font-weight: 620;
+}
+.itoc-choice:has(input:focus-visible) {
+  outline: 2px solid var(--hn-brand);
+  outline-offset: 2px;
+}
+.itoc-choice input {
+  accent-color: var(--hn-brand);
+  width: 16px;
+  height: 16px;
+  margin: 0;
+}
+
+/* 진행 단계(택배 조회처럼). 색만이 아니라 번호·체크 표시로도 구분한다. */
+.itoc-steps {
+  display: flex;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.itoc-steps li {
+  flex: 1;
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  min-width: 0;
+  text-align: center;
+  font-size: var(--hn-fs-xs);
+  color: var(--hn-text-2);
+}
+.itoc-steps li::before {
+  content: '';
+  position: absolute;
+  top: 13px;
+  right: 50%;
+  width: 100%;
+  height: 2px;
+  background: var(--hn-line);
+}
+.itoc-steps li:first-child::before {
+  display: none;
+}
+.itoc-steps .mark {
+  position: relative;
+  z-index: 1; /* 다음 단계의 연결선이 번호 위를 지나지 않게 */
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 2px solid var(--hn-line-strong);
+  background: var(--hn-bg-panel);
+  font-weight: 700;
+}
+.itoc-steps [data-state='done']::before,
+.itoc-steps [data-state='current']::before {
+  background: var(--hn-brand);
+}
+.itoc-steps [data-state='done'] .mark {
+  border-color: var(--hn-brand);
+  color: var(--hn-brand-text);
+}
+.itoc-steps [data-state='current'] {
+  color: var(--hn-text);
+  font-weight: 650;
+}
+.itoc-steps [data-state='current'] .mark {
+  border-color: var(--hn-brand);
+  background: var(--hn-brand-soft);
+  color: var(--hn-brand-text);
+}
+
 .hn-btn.danger {
   background: var(--hn-bg-surface);
 }

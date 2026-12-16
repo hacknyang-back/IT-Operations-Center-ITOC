@@ -87,6 +87,32 @@ export const ERRORS = {
     ko: '현재 비밀번호와 다른 비밀번호를 입력해 주세요.',
     en: 'Choose a password different from the current one.',
   },
+  // 직원 접수
+  EMPLOYEE_NOT_FOUND: {
+    status: 404,
+    ko: '직원 대장에서 찾을 수 없는 사번입니다. 사번을 확인하거나 이름으로 접수해 주세요.',
+    en: 'This employee number is not on record. Check it or submit with your name instead.',
+  },
+  INVALID_ACCESS_CODE: {
+    status: 403,
+    ko: '요청번호 또는 확인코드가 올바르지 않습니다.',
+    en: 'The request number or access code is incorrect.',
+  },
+  FORM_EXPIRED: {
+    status: 400,
+    ko: '접수 화면이 오래되었습니다. 다시 시도해 주세요.',
+    en: 'This form has expired. Please try again.',
+  },
+  DUPLICATE_REQUEST: {
+    status: 409,
+    ko: '방금 같은 내용의 요청이 접수되었습니다. 그래도 새로 접수하려면 한 번 더 확인해 주세요.',
+    en: 'The same request was just submitted. Confirm if you still want to submit a new one.',
+  },
+  IDENTITY_CHECK_REQUIRED: {
+    status: 409,
+    ko: '계정·권한 업무는 본인 확인을 기록한 뒤 처리할 수 있습니다.',
+    en: 'Record an identity check before working on account or access requests.',
+  },
   // 요청·업무
   INVALID_REFERENCE: {
     status: 400,

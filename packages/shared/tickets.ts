@@ -1,14 +1,17 @@
 import { z } from 'zod';
-import { day, flag, id, line, optionalLine, paging, person, timestamp, version } from './common.ts';
+import { day, flag, id, line, optionalLine, paging, timestamp, version } from './common.ts';
 import {
   ASSET_STATUSES,
   ASSET_TYPES,
+  IDENTITY_METHODS,
   IP_STATUSES,
+  TICKET_CHANNELS,
   TICKET_EVENT_TYPES,
   TICKET_KINDS,
   TICKET_PRIORITIES,
   TICKET_STATUSES,
   type TicketStatus,
+  USER_ROLES,
 } from './enums.ts';
 
 /** 미완료(현재). 목록 필터와 지표가 함께 쓴다. */
@@ -18,14 +21,17 @@ export const isOpen = (status: TicketStatus) =>
 
 /** 화면 주소의 검색 조건과 API 쿼리가 같다. 대시보드의 숫자는 이 조건으로 근거 목록을 연다. */
 export const ticketFilter = z.object({
-  q: z.string().trim().max(100).optional(),
+  q: z.coerce.string().trim().max(100).optional(),
   kind: z.enum(TICKET_KINDS).optional(),
   status: z.enum(['OPEN', ...TICKET_STATUSES]).optional(),
   priority: z.enum(TICKET_PRIORITIES).optional(),
   categoryId: id.optional(),
   departmentId: id.optional(),
   assignee: z.union([z.enum(['me', 'none']), id]).optional(),
-  requester: z.union([z.literal('me'), id]).optional(),
+  /** 직원 대장의 직원 */
+  requester: id.optional(),
+  /** 직원 대장과 연결되지 않은 요청 */
+  unlinked: flag.optional(),
   assetId: id.optional(),
   overdue: flag.optional(),
   reopened: flag.optional(),
@@ -52,6 +58,7 @@ export const category = z.object({
   name: z.string(),
   defaultPriority: z.enum(TICKET_PRIORITIES),
   keywords: z.array(z.string()),
+  requiresIdentityCheck: z.boolean(),
 });
 export type Category = z.infer<typeof category>;
 
@@ -67,17 +74,25 @@ export function suggestCategory(text: string, categories: readonly Category[]) {
   return best;
 }
 
-export const createTicketRequest = z.object({
+/** 직원 접수와 IT팀의 대리 등록이 함께 쓰는 항목. 제목 한 줄이면 접수할 수 있다. */
+export const requestFields = z.object({
   title: line(),
-  description: line(10_000),
+  description: z.string().trim().max(10_000).default(''),
   categoryId: id,
   isSensitive: z.boolean().default(false),
   contactPhone: optionalLine(50),
   locationText: optionalLine(),
   assetIds: z.array(id).max(10).default([]),
-  /** 전화 등으로 받은 요청을 IT팀이 대신 등록할 때만 */
-  requesterId: id.optional(),
 });
+/** 전화·구두로 받은 요청을 IT팀이 대신 등록한다. 직원을 고르거나, 대장에 없으면 이름을 적는다. */
+export const createTicketRequest = requestFields
+  .extend({
+    channel: z.enum(['PHONE', 'IN_PERSON']),
+    employeeId: id.optional(),
+    requesterName: line(50).optional(),
+    departmentId: id.optional(),
+  })
+  .refine((v) => (v.employeeId === undefined) !== (v.requesterName === undefined));
 export type CreateTicketRequest = z.input<typeof createTicketRequest>;
 
 export const createInternalRequest = z.object({
@@ -115,7 +130,13 @@ export const workLogRequest = z.object({
   activity: line(2000),
 });
 
+export const identityRequest = z.object({ method: z.enum(IDENTITY_METHODS), version });
+export const linkRequesterRequest = z.object({ employeeId: id, version });
+export const accessCodeResponse = z.object({ accessCode: z.string() });
+
 export const createdTicket = z.object({ id: z.int(), ticketNo: z.string() });
+/** 확인코드 원본은 이때 한 번만 보낸다. 서버에는 해시만 있다. */
+export const createdRequest = createdTicket.extend({ accessCode: z.string() });
 
 export const ticketListItem = z.object({
   id: z.int(),
@@ -138,42 +159,41 @@ export const ticketListItem = z.object({
 });
 export type TicketListItem = z.infer<typeof ticketListItem>;
 
-/** IP와 과거 이력은 IT팀에게만 보낸다. */
-export const ticketAsset = z.object({
+/** 요청자에게도 보여 주는 장비 정보 */
+export const basicAsset = z.object({
   id: z.int(),
   assetTag: z.string(),
   type: z.enum(ASSET_TYPES),
   manufacturer: z.string(),
   model: z.string(),
-  staff: z
-    .object({
-      status: z.enum(ASSET_STATUSES),
-      hostname: z.string().nullable(),
-      userName: z.string().nullable(),
-      location: z.string().nullable(),
-      ips: z.array(
-        z.object({
-          id: z.int(),
-          address: z.string(),
-          status: z.enum(IP_STATUSES),
-          subnetId: z.int(),
-          subnetCidr: z.string(),
-          subnetName: z.string(),
-          vlanNo: z.int().nullable(),
-          vlanName: z.string().nullable(),
-        }),
-      ),
-      history: z.array(
-        z.object({
-          id: z.int(),
-          ticketNo: z.string(),
-          title: z.string(),
-          status: z.enum(TICKET_STATUSES),
-          createdAt: timestamp,
-        }),
-      ),
-    })
-    .optional(),
+});
+
+export const ticketAsset = basicAsset.extend({
+  status: z.enum(ASSET_STATUSES),
+  hostname: z.string().nullable(),
+  userName: z.string().nullable(),
+  location: z.string().nullable(),
+  ips: z.array(
+    z.object({
+      id: z.int(),
+      address: z.string(),
+      status: z.enum(IP_STATUSES),
+      subnetId: z.int(),
+      subnetCidr: z.string(),
+      subnetName: z.string(),
+      vlanNo: z.int().nullable(),
+      vlanName: z.string().nullable(),
+    }),
+  ),
+  history: z.array(
+    z.object({
+      id: z.int(),
+      ticketNo: z.string(),
+      title: z.string(),
+      status: z.enum(TICKET_STATUSES),
+      createdAt: timestamp,
+    }),
+  ),
 });
 export type TicketAsset = z.infer<typeof ticketAsset>;
 
@@ -192,7 +212,17 @@ export const ticketDetail = ticketListItem.extend({
   description: z.string(),
   categoryId: z.int(),
   requesterId: z.int().nullable(),
-  createdByName: z.string(),
+  requesterEmployeeNo: z.string().nullable(),
+  /** 직원 대장의 번호. 본인 확인 전화는 요청에 적힌 번호가 아니라 이 번호로 한다. */
+  requesterPhone: z.string().nullable(),
+  /** null = 직원이 직접 접수 */
+  createdByName: z.string().nullable(),
+  channel: z.enum(TICKET_CHANNELS).nullable(),
+  clientIp: z.string().nullable(),
+  requiresIdentityCheck: z.boolean(),
+  identityMethod: z.enum(IDENTITY_METHODS).nullable(),
+  identityVerifiedAt: timestamp.nullable(),
+  identityVerifiedByName: z.string().nullable(),
   contactPhone: z.string().nullable(),
   locationText: z.string().nullable(),
   scheduledFor: z.string().nullable(),
@@ -203,7 +233,7 @@ export const ticketDetail = ticketListItem.extend({
     z.object({
       id: z.int(),
       authorName: z.string(),
-      authorIsStaff: z.boolean(),
+      byRequester: z.boolean(),
       body: z.string(),
       isInternal: z.boolean(),
       createdAt: timestamp,
@@ -212,8 +242,9 @@ export const ticketDetail = ticketListItem.extend({
   events: z.array(
     z.object({
       id: z.int(),
-      /** null = 시스템 */
       actorName: z.string().nullable(),
+      /** actorName이 없고 이 값도 false면 시스템 */
+      byRequester: z.boolean(),
       type: z.enum(TICKET_EVENT_TYPES),
       fromValue: z.string().nullable(),
       toValue: z.string().nullable(),
@@ -252,15 +283,15 @@ export const similarTicket = z.object({
   resolvedAt: timestamp.nullable(),
 });
 
-export const agent = person.extend({ openCount: z.int() });
+export const agent = z.object({
+  id: z.int(),
+  name: z.string(),
+  role: z.enum(USER_ROLES),
+  openCount: z.int(),
+});
 export type Agent = z.infer<typeof agent>;
 
-export const myAsset = z.object({
-  id: z.int(),
-  assetTag: z.string(),
-  type: z.enum(ASSET_TYPES),
-  manufacturer: z.string(),
-  model: z.string(),
+export const myAsset = basicAsset.extend({
   /** 본인에게 지급된 것이 아니라 같은 위치에서 함께 쓰는 프린터 */
   shared: z.boolean(),
 });

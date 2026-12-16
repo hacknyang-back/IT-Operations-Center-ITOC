@@ -1,0 +1,340 @@
+import { type intakeRequest, maskName } from '@itoc/shared';
+import { and, count, desc, eq, gt, inArray, max, ne, sql } from 'drizzle-orm';
+import type { FastifyRequest } from 'fastify';
+import type { z } from 'zod';
+import type { Db } from '../../db/client.ts';
+import {
+  assets,
+  attachments,
+  categories,
+  departments,
+  employees,
+  ipAddresses,
+  requesterSessions,
+  requesterSessionTickets,
+  ticketAssets,
+  ticketComments,
+  ticketEvents,
+  tickets,
+  users,
+} from '../../db/schema.ts';
+import { accessCodeFor } from '../../lib/access-code.ts';
+import { dbError } from '../../lib/db-errors.ts';
+import { AppError } from '../../lib/errors.ts';
+import { isOpenTicket } from '../tickets/filter.ts';
+import { transitionsFor } from '../tickets/queries.ts';
+import { employeeAssets, insertRequest, type Tx } from '../tickets/service.ts';
+import { inMySessions, myTicketId, readFormToken } from './access.ts';
+
+const basicAsset = {
+  id: assets.id,
+  assetTag: assets.assetTag,
+  type: assets.type,
+  manufacturer: assets.manufacturer,
+  model: assets.model,
+};
+
+/** IPv4로 들어온 주소가 ::ffff:10.0.0.1 꼴로 보일 수 있다. */
+const clientIp = (req: FastifyRequest) => req.ip.replace(/^::ffff:/, '');
+
+/** 접속 IP가 대장에 할당된 장비라면 그 장비와 사용자. 공용 PC나 옮긴 자리일 수 있으므로 추정일 뿐이다. */
+export async function deviceByIp(db: Db | Tx, req: FastifyRequest) {
+  const [device] = await db
+    .select({ ...basicAsset, employeeId: employees.id })
+    .from(ipAddresses)
+    .innerJoin(assets, eq(assets.id, ipAddresses.assetId))
+    .leftJoin(
+      employees,
+      and(eq(employees.id, assets.currentEmployeeId), eq(employees.isActive, true)),
+    )
+    .where(
+      and(
+        sql`${ipAddresses.address} = ${clientIp(req)}::inet`,
+        eq(ipAddresses.status, 'ASSIGNED'),
+        eq(assets.status, 'IN_USE'),
+        inArray(assets.type, ['DESKTOP', 'LAPTOP']),
+      ),
+    );
+  return device ?? null;
+}
+
+export const employeeDevices = (db: Db, employeeId: number) =>
+  db
+    .select({
+      ...basicAsset,
+      shared: sql<boolean>`${assets.currentEmployeeId} IS DISTINCT FROM ${employeeId}`,
+    })
+    .from(assets)
+    .where(and(employeeAssets(employeeId), ne(assets.status, 'RETIRED')))
+    .orderBy(sql`6`, assets.type, assets.assetTag);
+
+const activeEmployee = (employeeNo: string) =>
+  and(eq(employees.employeeNo, employeeNo), eq(employees.isActive, true));
+
+async function findByNo(tx: Tx, employeeNo: string) {
+  const [row] = await tx
+    .select({ id: employees.id })
+    .from(employees)
+    .where(activeEmployee(employeeNo));
+  return row?.id;
+}
+
+export async function employeeHint(db: Db, by: { id: number } | { employeeNo: string }) {
+  const [employee] = await db
+    .select({ id: employees.id, name: employees.name, departmentName: departments.name })
+    .from(employees)
+    .leftJoin(departments, eq(departments.id, employees.departmentId))
+    .where('id' in by ? eq(employees.id, by.id) : activeEmployee(by.employeeNo));
+  if (!employee) return null;
+  return {
+    maskedName: maskName(employee.name),
+    departmentName: employee.departmentName,
+    devices: await employeeDevices(db, employee.id),
+  };
+}
+
+// 같은 사내 IP를 여러 명이 함께 쓸 수 있어, IP 하나가 아니라 'IP + 요청자'로 센다.
+const SAME_REQUESTER_LIMIT = 5;
+const LIMIT_MINUTES = 10;
+const DUPLICATE_MINUTES = 30;
+
+export async function submit(
+  db: Db,
+  req: FastifyRequest,
+  body: z.output<typeof intakeRequest>,
+  secret: string,
+  /** 요청을 만든 트랜잭션 안에서 이 브라우저와 연결한다. */
+  link: (tx: Tx, ticketId: number) => Promise<void>,
+) {
+  const { formToken, requester: by, remember: _, confirmDuplicate, ...fields } = body;
+  const submissionId = readFormToken(formToken, secret);
+  const accessCode = accessCodeFor(submissionId, secret);
+
+  /** 응답을 못 받아 다시 보낸 경우. 새로 만들지 않고 같은 번호와 코드를 돌려준다. */
+  const alreadySubmitted = () =>
+    db.transaction(async (tx) => {
+      const [ticket] = await tx
+        .select({ id: tickets.id, ticketNo: tickets.ticketNo })
+        .from(tickets)
+        .where(eq(tickets.submissionId, submissionId));
+      if (!ticket) return null;
+      await link(tx, ticket.id);
+      return { ticketNo: ticket.ticketNo, accessCode };
+    });
+  const previous = await alreadySubmitted();
+  if (previous) return previous;
+
+  try {
+    return await db.transaction(async (tx) => {
+      const device = await deviceByIp(tx, req);
+      const requester =
+        by.by === 'NAME'
+          ? { name: by.name, departmentId: by.departmentId }
+          : {
+              employeeId:
+                by.by === 'DEVICE' ? device?.employeeId : await findByNo(tx, by.employeeNo),
+            };
+      if ('employeeId' in requester && !requester.employeeId)
+        throw new AppError('EMPLOYEE_NOT_FOUND');
+      const employeeId = requester.employeeId;
+
+      const sameRequester = and(
+        eq(tickets.channel, 'PORTAL'),
+        employeeId
+          ? eq(tickets.requesterId, employeeId)
+          : eq(tickets.requesterName, requester.name ?? ''),
+      );
+      const since = (minutes: number) =>
+        gt(tickets.createdAt, sql`now() - make_interval(mins => ${minutes})`);
+      const [recent] = await tx
+        .select({ n: count() })
+        .from(tickets)
+        .where(
+          and(
+            sameRequester,
+            since(LIMIT_MINUTES),
+            sql`${tickets.clientIp} = ${clientIp(req)}::inet`,
+          ),
+        );
+      if ((recent?.n ?? 0) >= SAME_REQUESTER_LIMIT) throw new AppError('TOO_MANY_REQUESTS');
+      if (!confirmDuplicate) {
+        const [same] = await tx
+          .select({ n: count() })
+          .from(tickets)
+          .where(
+            and(
+              sameRequester,
+              since(DUPLICATE_MINUTES),
+              isOpenTicket(),
+              eq(tickets.title, fields.title),
+              eq(tickets.description, fields.description),
+            ),
+          );
+        if (same?.n) throw new AppError('DUPLICATE_REQUEST');
+      }
+
+      const ticket = await insertRequest(tx, 'REQUESTER', {
+        ...fields,
+        requester: employeeId ? { employeeId } : { name: '', ...requester },
+        channel: 'PORTAL',
+        clientIp: clientIp(req),
+        submissionId,
+        accessCode,
+        deviceId: device?.id,
+      });
+      await link(tx, ticket.id);
+      return { ticketNo: ticket.ticketNo, accessCode };
+    });
+  } catch (err) {
+    // 거의 동시에 두 번 보낸 경우 먼저 저장된 쪽을 돌려준다.
+    const winner =
+      dbError(err).constraint === 'tickets_submission_unique' ? await alreadySubmitted() : null;
+    if (winner) return winner;
+    throw err;
+  }
+}
+
+export async function myTickets(db: Db, req: FastifyRequest) {
+  const seenAt = max(requesterSessionTickets.seenAt);
+  return db
+    .select({
+      ticketNo: tickets.ticketNo,
+      title: tickets.title,
+      status: tickets.status,
+      createdAt: tickets.createdAt,
+      remembered: sql<boolean>`bool_or(${requesterSessions.remember})`,
+      hasUpdate: sql<boolean>`(
+        EXISTS (SELECT 1 FROM ${ticketComments} c WHERE c.ticket_id = ${tickets.id}
+          AND c.author_id IS NOT NULL AND NOT c.is_internal AND c.created_at > ${seenAt})
+        OR EXISTS (SELECT 1 FROM ${ticketEvents} e WHERE e.ticket_id = ${tickets.id}
+          AND e.type IN ('STATUS','REOPEN') AND NOT e.by_requester AND e.created_at > ${seenAt}))`,
+    })
+    .from(requesterSessionTickets)
+    .innerJoin(requesterSessions, eq(requesterSessions.id, requesterSessionTickets.sessionId))
+    .innerJoin(tickets, eq(tickets.id, requesterSessionTickets.ticketId))
+    .where(inMySessions(req))
+    .groupBy(tickets.id)
+    .orderBy(desc(tickets.createdAt))
+    .limit(50);
+}
+
+export async function getMyTicket(db: Db, req: FastifyRequest, ticketNo: string) {
+  const ticketId = await myTicketId(db, req, ticketNo);
+  const [ticket] = await db
+    .select({
+      ticketNo: tickets.ticketNo,
+      title: tickets.title,
+      description: tickets.description,
+      status: tickets.status,
+      categoryCode: categories.code,
+      categoryName: categories.name,
+      requesterName: tickets.requesterName,
+      assigneeName: users.name,
+      requiresIdentityCheck: categories.requiresIdentityCheck,
+      dueAt: tickets.dueAt,
+      createdAt: tickets.createdAt,
+      resolvedAt: tickets.resolvedAt,
+      resolutionSummary: tickets.resolutionSummary,
+      version: tickets.version,
+    })
+    .from(tickets)
+    .innerJoin(categories, eq(categories.id, tickets.categoryId))
+    .leftJoin(users, eq(users.id, tickets.assigneeId))
+    .where(eq(tickets.id, ticketId));
+  if (!ticket) throw new AppError('NOT_FOUND');
+
+  const sessions = await db
+    .select({ id: requesterSessions.id, remember: requesterSessions.remember })
+    .from(requesterSessionTickets)
+    .innerJoin(requesterSessions, eq(requesterSessions.id, requesterSessionTickets.sessionId))
+    .where(and(inMySessions(req), eq(requesterSessionTickets.ticketId, ticketId)));
+  await db
+    .update(requesterSessionTickets)
+    .set({ seenAt: new Date() })
+    .where(
+      and(
+        eq(requesterSessionTickets.ticketId, ticketId),
+        inArray(
+          requesterSessionTickets.sessionId,
+          sessions.map((s) => s.id),
+        ),
+      ),
+    );
+
+  const events = await db
+    .select({
+      id: ticketEvents.id,
+      type: ticketEvents.type,
+      toStatus: sql<typeof ticket.status>`${ticketEvents.toValue}`,
+      actorId: ticketEvents.actorId,
+      byRequester: ticketEvents.byRequester,
+      reason: ticketEvents.reason,
+      createdAt: ticketEvents.createdAt,
+    })
+    .from(ticketEvents)
+    .where(
+      and(
+        eq(ticketEvents.ticketId, ticketId),
+        inArray(ticketEvents.type, ['CREATED', 'STATUS', 'REOPEN']),
+      ),
+    )
+    .orderBy(ticketEvents.createdAt, ticketEvents.id);
+
+  return {
+    ...ticket,
+    // 남의 사번으로 접수한 사람에게 전체 이름을 알려주지 않는다.
+    requesterName: maskName(ticket.requesterName ?? ''),
+    remembered: sessions.some((s) => s.remember),
+    assets: await db
+      .select(basicAsset)
+      .from(ticketAssets)
+      .innerJoin(assets, eq(assets.id, ticketAssets.assetId))
+      .where(eq(ticketAssets.ticketId, ticketId))
+      .orderBy(assets.assetTag),
+    comments: await db
+      .select({
+        id: ticketComments.id,
+        staffName: users.name,
+        body: ticketComments.body,
+        createdAt: ticketComments.createdAt,
+      })
+      .from(ticketComments)
+      .leftJoin(users, eq(users.id, ticketComments.authorId))
+      .where(and(eq(ticketComments.ticketId, ticketId), eq(ticketComments.isInternal, false)))
+      .orderBy(ticketComments.id),
+    events: events.map(({ type, actorId, byRequester, ...e }) => ({
+      ...e,
+      reopened: type === 'REOPEN',
+      by: byRequester ? ('REQUESTER' as const) : actorId ? ('STAFF' as const) : ('SYSTEM' as const),
+    })),
+    attachments: await db
+      .select({
+        id: attachments.id,
+        originalName: attachments.originalName,
+        sizeBytes: attachments.sizeBytes,
+        byRequester: sql<boolean>`${attachments.uploaderId} IS NULL`,
+        createdAt: attachments.createdAt,
+      })
+      .from(attachments)
+      .where(and(eq(attachments.ticketId, ticketId), publicAttachments))
+      .orderBy(attachments.id),
+    transitions: transitionsFor('REQUESTER', 'REQUEST', ticket.status),
+  };
+}
+
+/** 작업 증빙은 IT팀만 본다. */
+const publicAttachments = sql`${attachments.workLogId} IS NULL`;
+
+/** 첨부 다운로드 조건: 이 브라우저가 볼 수 있는 요청의 공개 첨부 */
+export const myAttachments = (db: Db, req: FastifyRequest) =>
+  and(
+    publicAttachments,
+    inArray(
+      attachments.ticketId,
+      db
+        .select({ id: requesterSessionTickets.ticketId })
+        .from(requesterSessionTickets)
+        .innerJoin(requesterSessions, eq(requesterSessions.id, requesterSessionTickets.sessionId))
+        .where(inMySessions(req)),
+    ),
+  );

@@ -1,0 +1,70 @@
+{
+  "kind": {
+    "REQUEST": "직원 요청",
+    "INTERNAL": "자체 업무"
+  },
+  "status": {
+    "NEW": "접수",
+    "ASSIGNED": "배정됨",
+    "IN_PROGRESS": "처리 중",
+    "ON_HOLD": "보류",
+    "RESOLVED": "해결",
+    "CLOSED": "종결",
+    "CANCELED": "취소"
+  },
+  "priority": {
+    "P1": "P1 긴급",
+    "P2": "P2 높음",
+    "P3": "P3 보통",
+    "P4": "P4 낮음"
+  },
+  "channel": {
+    "PORTAL": "직원이 직접 접수",
+    "PHONE": "전화",
+    "IN_PERSON": "구두·방문"
+  },
+  "identityMethod": {
+    "CALLBACK": "직원 대장의 번호로 전화",
+    "IN_PERSON": "대면 확인",
+    "MANAGER": "소속 부서장 확인"
+  },
+  "category": {
+    "PC": "PC·노트북",
+    "NETWORK": "네트워크·VPN",
+    "SOFTWARE": "소프트웨어",
+    "PRINTER": "프린터·복합기",
+    "ACCOUNT": "계정·권한",
+    "ETC": "기타",
+    "INSPECTION": "정기 점검",
+    "BACKUP_CHECK": "백업 검증",
+    "REPLACEMENT": "장비 교체",
+    "PREVENTIVE": "예방 작업",
+    "INTERNAL_ETC": "기타 업무"
+  },
+  "assetType": {
+    "DESKTOP": "데스크톱",
+    "LAPTOP": "노트북",
+    "MONITOR": "모니터",
+    "PRINTER": "프린터",
+    "SERVER": "서버",
+    "SWITCH": "스위치",
+    "ROUTER": "라우터",
+    "AP": "무선 AP",
+    "FIREWALL": "방화벽",
+    "NAC": "NAC",
+    "OTHER": "기타"
+  },
+  "assetStatus": {
+    "IN_USE": "사용 중",
+    "SPARE": "예비",
+    "REPAIR": "수리 중",
+    "RETIRED": "폐기",
+    "LOST": "분실"
+  },
+  "ipStatus": {
+    "ASSIGNED": "할당",
+    "RESERVED": "예약",
+    "DHCP_POOL": "DHCP",
+    "DEPRECATED": "회수 예정"
+  }
+}

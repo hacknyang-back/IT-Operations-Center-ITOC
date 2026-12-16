@@ -1,7 +1,6 @@
 {
   "appName": "IT Operations Center",
   "role": {
-    "EMPLOYEE": "Employee",
     "AGENT": "IT agent",
     "LEAD": "IT lead",
     "ADMIN": "IT admin"
@@ -10,7 +9,9 @@
     "label": "Main menu",
     "open": "Open menu",
     "close": "Close menu",
-    "home": "Home"
+    "tickets": "Requests & work",
+    "register": "Register work",
+    "portal": "Employee portal"
   },
   "theme": {
     "toDark": "Switch to dark mode",
@@ -25,8 +26,22 @@
   "loadFailed": "This page could not be loaded.",
   "unknownError": "Unknown error.",
   "retry": "Try again",
-  "home": {
-    "greeting": "Hello, {{name}}.",
-    "empty": "No work screens are available yet."
+  "close": "Close",
+  "cancel": "Cancel",
+  "confirm": "Confirm",
+  "save": "Save",
+  "remove": "Remove {{name}}",
+  "loading": "Loading…",
+  "chooseFiles": "Choose files",
+  "select": "Choose…",
+  "none": "None",
+  "noResults": "No results.",
+  "minutes": "{{m}} min",
+  "hoursMinutes": "{{h}} h {{m}} min",
+  "pager": {
+    "label": "Pagination",
+    "prev": "Previous",
+    "next": "Next",
+    "range": "{{from}}–{{to}} of {{total}}"
   }
 }

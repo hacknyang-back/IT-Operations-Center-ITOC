@@ -3,18 +3,16 @@ import { and, eq, gt, inArray, isNull, lt, or, type SQL, sql } from 'drizzle-orm
 import { ticketAssets, tickets, workLogs } from '../../db/schema.ts';
 
 /**
- * 이 사용자가 볼 수 있는 요청. 목록·상세·첨부·집계가 모두 이 조건을 쓴다.
- * 직원은 본인 요청만, 담당자는 본인과 관련 없는 민감 요청을 뺀 전부, 팀장·관리자는 전부.
+ * 이 IT팀 사용자가 볼 수 있는 요청. 목록·상세·첨부·집계가 모두 이 조건을 쓴다.
+ * 담당자는 배정받거나 직접 등록하지 않은 민감 요청을 뺀 전부, 팀장·관리자는 전부.
+ * 로그인하지 않은 요청자의 범위는 modules/intake/access.ts가 정한다.
  */
 export function visibleTickets(user: Pick<CurrentUser, 'id' | 'role'>): SQL | undefined {
-  const mine = eq(tickets.requesterId, user.id);
-  if (user.role === 'EMPLOYEE') return mine;
   if (user.role === 'AGENT') {
     return or(
       eq(tickets.isSensitive, false),
       eq(tickets.assigneeId, user.id),
       eq(tickets.createdBy, user.id),
-      mine,
     );
   }
   return undefined;
@@ -33,7 +31,6 @@ export const inDays = (column: SQL | typeof tickets.createdAt, from?: string, to
 export const likePattern = (q: string) => `%${q.replaceAll(/[\\%_]/g, '\\$&')}%`;
 
 export function ticketConditions(f: TicketFilter, me: number): SQL | undefined {
-  const person = (value: number | 'me') => (value === 'me' ? me : value);
   const worked =
     f.workedFrom || f.workedTo || f.workedBy
       ? sql`EXISTS (SELECT 1 FROM ${workLogs} WHERE ${and(
@@ -55,8 +52,11 @@ export function ticketConditions(f: TicketFilter, me: number): SQL | undefined {
     f.categoryId ? eq(tickets.categoryId, f.categoryId) : undefined,
     f.departmentId ? eq(tickets.requesterDepartmentId, f.departmentId) : undefined,
     f.assignee === 'none' ? isNull(tickets.assigneeId) : undefined,
-    f.assignee && f.assignee !== 'none' ? eq(tickets.assigneeId, person(f.assignee)) : undefined,
-    f.requester ? eq(tickets.requesterId, person(f.requester)) : undefined,
+    f.assignee && f.assignee !== 'none'
+      ? eq(tickets.assigneeId, f.assignee === 'me' ? me : f.assignee)
+      : undefined,
+    f.requester ? eq(tickets.requesterId, f.requester) : undefined,
+    f.unlinked ? and(eq(tickets.kind, 'REQUEST'), isNull(tickets.requesterId)) : undefined,
     f.assetId
       ? sql`EXISTS (SELECT 1 FROM ${ticketAssets} WHERE ${ticketAssets.ticketId} = ${tickets.id} AND ${ticketAssets.assetId} = ${f.assetId})`
       : undefined,

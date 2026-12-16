@@ -1,0 +1,70 @@
+{
+  "kind": {
+    "REQUEST": "Request",
+    "INTERNAL": "Internal work"
+  },
+  "status": {
+    "NEW": "New",
+    "ASSIGNED": "Assigned",
+    "IN_PROGRESS": "In progress",
+    "ON_HOLD": "On hold",
+    "RESOLVED": "Resolved",
+    "CLOSED": "Closed",
+    "CANCELED": "Canceled"
+  },
+  "priority": {
+    "P1": "P1 Urgent",
+    "P2": "P2 High",
+    "P3": "P3 Normal",
+    "P4": "P4 Low"
+  },
+  "channel": {
+    "PORTAL": "Submitted by employee",
+    "PHONE": "Phone",
+    "IN_PERSON": "In person"
+  },
+  "identityMethod": {
+    "CALLBACK": "Callback to the number on record",
+    "IN_PERSON": "In person",
+    "MANAGER": "Confirmed by their manager"
+  },
+  "category": {
+    "PC": "PC & laptop",
+    "NETWORK": "Network & VPN",
+    "SOFTWARE": "Software",
+    "PRINTER": "Printer",
+    "ACCOUNT": "Account & access",
+    "ETC": "Other",
+    "INSPECTION": "Routine inspection",
+    "BACKUP_CHECK": "Backup check",
+    "REPLACEMENT": "Equipment replacement",
+    "PREVENTIVE": "Preventive work",
+    "INTERNAL_ETC": "Other work"
+  },
+  "assetType": {
+    "DESKTOP": "Desktop",
+    "LAPTOP": "Laptop",
+    "MONITOR": "Monitor",
+    "PRINTER": "Printer",
+    "SERVER": "Server",
+    "SWITCH": "Switch",
+    "ROUTER": "Router",
+    "AP": "Access point",
+    "FIREWALL": "Firewall",
+    "NAC": "NAC",
+    "OTHER": "Other"
+  },
+  "assetStatus": {
+    "IN_USE": "In use",
+    "SPARE": "Spare",
+    "REPAIR": "In repair",
+    "RETIRED": "Retired",
+    "LOST": "Lost"
+  },
+  "ipStatus": {
+    "ASSIGNED": "Assigned",
+    "RESERVED": "Reserved",
+    "DHCP_POOL": "DHCP",
+    "DEPRECATED": "Deprecated"
+  }
+}

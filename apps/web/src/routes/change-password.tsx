@@ -27,7 +27,7 @@ function ChangePassword() {
     },
     onSuccess: async () => {
       await queryClient.fetchQuery({ ...sessionQuery, staleTime: 0 });
-      await router.navigate({ to: '/' });
+      await router.navigate({ to: '/tickets', search: { status: 'OPEN' } });
     },
   });
 
@@ -75,7 +75,7 @@ function ChangePassword() {
           {change.isPending ? t('changing') : t('changePassword')}
         </button>
         {session && !session.user.mustChangePassword && (
-          <Link to="/" className="hn-btn ghost">
+          <Link to="/tickets" className="hn-btn ghost">
             {t('goHome', { ns: 'common' })}
           </Link>
         )}

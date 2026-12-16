@@ -30,9 +30,10 @@ export const paging = z.object({
 export const listOf = <T extends z.ZodType>(item: T) =>
   z.object({ items: z.array(item), total: z.int() });
 
-/** 선택 목록에 쓰는 사람 */
+/** 선택 목록에 쓰는 직원 */
 export const person = z.object({
   id: z.int(),
+  employeeNo: z.string(),
   name: z.string(),
   departmentName: z.string().nullable(),
 });

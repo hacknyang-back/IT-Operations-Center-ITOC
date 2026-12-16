@@ -1,0 +1,484 @@
+import { intakeContext, maskName, myTicket, requesterTicket } from '@itoc/shared';
+import { and, eq } from 'drizzle-orm';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { z } from 'zod';
+import {
+  assets,
+  categories,
+  departments,
+  ipAddresses,
+  requesterSessions,
+  subnets,
+  ticketComments,
+  tickets,
+} from '../src/db/schema.ts';
+import { hashAccessCode, newAccessCode } from '../src/lib/access-code.ts';
+import { deleteExpiredRequesterSessions, issueFormToken } from '../src/modules/intake/access.ts';
+import {
+  buildTestApp,
+  createEmployee,
+  createUser,
+  sessionHeaders,
+  sessionSecret,
+} from './helpers.ts';
+
+const app = buildTestApp();
+const key = Date.now().toString(36);
+const PC_IP = '10.252.0.10';
+let employee: Awaited<ReturnType<typeof createEmployee>>;
+let staff: Record<string, string>;
+let staffId: number;
+let pc: number;
+let category: number;
+let account: number;
+let ip = 0;
+
+/** 쿠키를 기억하는 브라우저 하나 */
+function browser(address = `10.8.${Math.floor(ip / 250)}.${(ip % 250) + 1}`) {
+  const jar = new Map<string, string>();
+  const send = async (
+    method: 'GET' | 'POST' | 'DELETE',
+    url: string,
+    payload?: object | Buffer,
+    headers: Record<string, string> = {},
+  ) => {
+    const res = await app.inject({
+      method,
+      url: `/api/intake${url}`,
+      payload,
+      remoteAddress: address,
+      headers: {
+        'x-itoc-client': 'web',
+        cookie: [...jar].map(([k, v]) => `${k}=${v}`).join('; '),
+        ...headers,
+      },
+    });
+    for (const c of res.cookies) {
+      if (c.value) jar.set(c.name, c.value);
+      else jar.delete(c.name);
+    }
+    return res;
+  };
+  return { send, jar };
+}
+type Browser = ReturnType<typeof browser>;
+
+beforeAll(async () => {
+  await app.ready();
+  const { db } = app;
+  const [department] = await db
+    .insert(departments)
+    .values({ code: `I${key}`, name: `접수-${key}` })
+    .returning();
+  employee = await createEmployee(db, { departmentId: department?.id, phone: '내선 7777' });
+  const user = await createUser(db, { role: 'LEAD' });
+  staffId = user.id;
+  staff = await sessionHeaders(db, user.id);
+  const idOf = async (code: string) =>
+    (await db.select().from(categories).where(eq(categories.code, code)))[0]?.id ?? 0;
+  category = await idOf('PC');
+  account = await idOf('ACCOUNT');
+  const [asset] = await db
+    .insert(assets)
+    .values({
+      assetTag: `IN-${key}`,
+      type: 'LAPTOP',
+      manufacturer: 'LG',
+      model: 'gram',
+      status: 'IN_USE',
+      currentEmployeeId: employee.id,
+    })
+    .returning();
+  pc = asset?.id ?? 0;
+  const [subnet] = await db
+    .insert(subnets)
+    .values({ cidr: '10.252.0.0/24', name: 'intake-test' })
+    .returning();
+  await db
+    .insert(ipAddresses)
+    .values({ subnetId: subnet?.id ?? 0, address: PC_IP, status: 'ASSIGNED', assetId: pc });
+});
+beforeEach(() => {
+  ip += 1; // 테스트마다 다른 PC
+});
+afterAll(() => app.close());
+
+const oldToken = () => issueFormToken(sessionSecret, Date.now() - 10_000);
+const form = (values: object = {}) => ({
+  formToken: oldToken(),
+  title: '인터넷이 안 돼요',
+  categoryId: category,
+  requester: { by: 'EMPLOYEE_NO', employeeNo: employee.employeeNo.toUpperCase() },
+  remember: false,
+  confirmDuplicate: true,
+  ...values,
+});
+const code = (res: { json: () => { error: { code: string } } }) => res.json().error.code;
+async function submit(b: Browser, values: object = {}) {
+  const res = await b.send('POST', '/tickets', form(values));
+  expect(res.statusCode, res.body).toBe(201);
+  return res.json() as { ticketNo: string; accessCode: string };
+}
+const open = async (b: Browser, ticketNo: string) => {
+  const res = await b.send('GET', `/tickets/${ticketNo}`);
+  expect(res.statusCode, res.body).toBe(200);
+  return requesterTicket.parse(res.json());
+};
+const mine = async (b: Browser) =>
+  z.array(myTicket).parse((await b.send('GET', '/tickets')).json());
+const row = async (ticketNo: string) => {
+  const [ticket] = await app.db.select().from(tickets).where(eq(tickets.ticketNo, ticketNo));
+  if (!ticket) throw new Error(ticketNo);
+  return ticket;
+};
+/** IT팀이 해결까지 처리한 상태로 만든다. */
+async function resolved(ticketNo: string) {
+  const { id } = await row(ticketNo);
+  const call = (url: string, payload: object) =>
+    app.inject({ method: 'POST', url: `/api/tickets/${id}${url}`, headers: staff, payload });
+  await call('/assignee', { assigneeId: staffId, version: 1 });
+  await call('/transitions', { to: 'IN_PROGRESS', version: 2 });
+  await call('/transitions', { to: 'RESOLVED', resolution: '케이블 교체', version: 3 });
+  expect((await row(ticketNo)).status).toBe('RESOLVED');
+}
+
+describe('접수 화면', () => {
+  it('사번으로 찾은 이름은 가리고, 부서와 본인 장비만 알려준다', async () => {
+    const res = await browser().send('POST', '/employee', { employeeNo: employee.employeeNo });
+    expect(res.json()).toEqual({
+      maskedName: '김*원',
+      departmentName: `접수-${key}`,
+      devices: [expect.objectContaining({ id: pc, shared: false })],
+    });
+    expect(res.body).not.toContain('7777');
+    expect(code(await browser().send('POST', '/employee', { employeeNo: '없음' }))).toBe(
+      'EMPLOYEE_NOT_FOUND',
+    );
+  });
+
+  it('접속 IP가 대장의 장비와 같으면 장비와 사용자를 추정한다', async () => {
+    const guess = intakeContext.parse((await browser(PC_IP).send('GET', '/context')).json());
+    expect(guess).toMatchObject({ device: { id: pc }, owner: { maskedName: '김*원' } });
+    const other = intakeContext.parse((await browser().send('GET', '/context')).json());
+    expect(other).toMatchObject({ device: null, owner: null });
+    expect(other.categories.every((c) => c.kind === 'REQUEST')).toBe(true);
+  });
+
+  it('이름을 가린다', () => {
+    expect(['김', '김원', '김직원', '남궁민수'].map(maskName)).toEqual([
+      '*',
+      '김*',
+      '김*원',
+      '남**수',
+    ]);
+  });
+});
+
+describe('접수', () => {
+  it('제목 한 줄과 사번만으로 접수되고 번호와 확인코드를 준다', async () => {
+    const b = browser();
+    const { ticketNo, accessCode } = await submit(b, { assetIds: [pc] });
+    expect(ticketNo).toMatch(/^REQ-\d{4}-\d{5}$/);
+    expect(accessCode).toMatch(/^([0-9A-HJKMNP-TV-Z]{4}-){2}[0-9A-HJKMNP-TV-Z]{4}$/);
+    const saved = await row(ticketNo);
+    expect(saved).toMatchObject({
+      requesterId: employee.id,
+      requesterName: '김직원',
+      requesterDepartmentId: employee.departmentId,
+      channel: 'PORTAL',
+      createdBy: null,
+    });
+    expect(JSON.stringify(saved)).not.toContain(accessCode);
+    expect((await open(b, ticketNo)).assets.map((a) => a.id)).toEqual([pc]);
+  });
+
+  it('추정한 장비의 사용자로, 또는 대장에 없으면 이름으로 접수한다', async () => {
+    const byDevice = await submit(browser(PC_IP), { requester: { by: 'DEVICE' }, assetIds: [pc] });
+    expect((await row(byDevice.ticketNo)).requesterId).toBe(employee.id);
+    const byName = await submit(browser(PC_IP), {
+      requester: { by: 'NAME', name: '신입', departmentId: employee.departmentId },
+      assetIds: [pc],
+    });
+    expect(await row(byName.ticketNo)).toMatchObject({ requesterId: null, requesterName: '신입' });
+    const noDevice = await browser().send(
+      'POST',
+      '/tickets',
+      form({ requester: { by: 'DEVICE' } }),
+    );
+    expect(code(noDevice)).toBe('EMPLOYEE_NOT_FOUND');
+  });
+
+  it('본인 것이 아닌 장비는 붙일 수 없다', async () => {
+    const other = await createEmployee(app.db);
+    const requester = { by: 'EMPLOYEE_NO', employeeNo: other.employeeNo };
+    const res = await browser().send('POST', '/tickets', form({ requester, assetIds: [pc] }));
+    expect(code(res)).toBe('INVALID_REFERENCE');
+  });
+
+  it('같은 화면에서 동시에 여러 번 보내도 한 건이고, 모두 같은 코드를 받는다', async () => {
+    const body = form();
+    const results = await Promise.all(
+      Array.from({ length: 5 }, () => browser().send('POST', '/tickets', body)),
+    );
+    const [first, ...rest] = results.map((r) => r.json());
+    expect(first.ticketNo).toMatch(/^REQ-/);
+    for (const r of rest) expect(r).toEqual(first);
+    const b = browser();
+    const access = await b.send('POST', '/access', { ...first, remember: false });
+    expect(access.statusCode).toBe(204);
+  });
+
+  it('서명이 없거나 너무 빠르거나 오래된 접수는 거부한다', async () => {
+    const post = async (formToken: string) =>
+      code(await browser().send('POST', '/tickets', form({ formToken })));
+    expect(await post('x.1.y')).toBe('FORM_EXPIRED');
+    expect(await post(issueFormToken('다른 비밀값', Date.now() - 10_000))).toBe('FORM_EXPIRED');
+    expect(await post(issueFormToken(sessionSecret))).toBe('TOO_MANY_REQUESTS');
+    expect(await post(issueFormToken(sessionSecret, Date.now() - 25 * 3_600_000))).toBe(
+      'FORM_EXPIRED',
+    );
+  });
+
+  it('같은 내용을 다시 접수하면 확인을 받는다', async () => {
+    const requester = { by: 'NAME', name: `중복-${key}` };
+    await submit(browser(), { requester, confirmDuplicate: false });
+    const again = form({ requester, confirmDuplicate: false });
+    expect(code(await browser().send('POST', '/tickets', again))).toBe('DUPLICATE_REQUEST');
+    await submit(browser(), { requester, confirmDuplicate: true });
+    await submit(browser(), { requester, confirmDuplicate: false, title: '다른 문제' });
+  });
+
+  it('한 IP의 같은 요청자는 10분에 5건까지, 같은 IP의 다른 직원은 계속 접수할 수 있다', async () => {
+    const shared = browser('10.8.200.1');
+    const flood = { by: 'NAME', name: `대량-${key}` };
+    for (let i = 0; i < 5; i += 1) await submit(shared, { requester: flood });
+    const sixth = await shared.send('POST', '/tickets', form({ requester: flood }));
+    expect(code(sixth)).toBe('TOO_MANY_REQUESTS');
+    for (let i = 0; i < 20; i += 1) {
+      await submit(shared, { requester: { by: 'NAME', name: `동료${i}-${key}` } });
+    }
+  });
+
+  it('한 IP에서 10분에 60건을 넘으면 막는다', async () => {
+    const bot = browser('10.8.201.1');
+    const statuses = [];
+    for (let i = 0; i < 61; i += 1)
+      statuses.push((await bot.send('POST', '/tickets', {})).statusCode);
+    expect(statuses.slice(0, 60)).not.toContain(429);
+    expect(statuses[60]).toBe(429);
+  });
+});
+
+describe('요청 접근', () => {
+  it('요청번호만으로는 조회·답글·상태 변경·첨부·삭제 모두 404', async () => {
+    const { ticketNo } = await submit(browser());
+    const stranger = browser();
+    expect((await stranger.send('GET', `/tickets/${ticketNo}`)).statusCode).toBe(404);
+    for (const [url, payload] of [
+      ['comments', { body: 'x' }],
+      ['transitions', { to: 'CANCELED', version: 1 }],
+      ['attachments', undefined],
+    ] as const) {
+      const res = await stranger.send('POST', `/tickets/${ticketNo}/${url}`, payload);
+      expect([url, res.statusCode]).toEqual([url, 404]);
+    }
+    expect((await stranger.send('DELETE', `/tickets/${ticketNo}`)).statusCode).toBe(404);
+    expect(await mine(stranger)).toEqual([]);
+    // IT팀 API는 직원에게 열려 있지 않다.
+    expect((await app.inject({ url: '/api/tickets' })).statusCode).toBe(401);
+  });
+
+  it('다른 PC에서는 번호와 확인코드로 연다. 띄어쓰기·소문자는 봐준다', async () => {
+    const { ticketNo, accessCode } = await submit(browser());
+    const other = browser();
+    const typed = ` ${accessCode.toLowerCase().replaceAll('-', ' ')} `;
+    const ok = await other.send('POST', '/access', {
+      ticketNo: ticketNo.toLowerCase(),
+      accessCode: typed,
+      remember: true,
+    });
+    expect(ok.statusCode, ok.body).toBe(204);
+    expect(await open(other, ticketNo)).toMatchObject({ ticketNo, remembered: true });
+  });
+
+  it('틀린 코드와 없는 번호를 같은 오류로 답하고, 반복 시도를 막는다', async () => {
+    const { ticketNo } = await submit(browser());
+    const b = browser();
+    const attempt = (no: string) =>
+      b.send('POST', '/access', { ticketNo: no, accessCode: newAccessCode(), remember: false });
+    expect(code(await attempt(ticketNo))).toBe('INVALID_ACCESS_CODE');
+    expect(code(await attempt('REQ-2020-99999'))).toBe('INVALID_ACCESS_CODE');
+    for (let i = 0; i < 18; i += 1) await attempt(ticketNo);
+    expect((await attempt(ticketNo)).statusCode).toBe(429);
+  });
+
+  it('기억하지 않기로 한 요청은 브라우저를 닫으면 사라지고, 기억한 요청만 남는다', async () => {
+    const b = browser();
+    const kept = await submit(b, { remember: true });
+    const temporary = await submit(b, { remember: false, title: '공용 PC에서 쓴 요청' });
+    expect((await mine(b)).map((t) => t.ticketNo).sort()).toEqual(
+      [kept.ticketNo, temporary.ticketNo].sort(),
+    );
+    const res = await b.send('POST', '/tickets', form({ title: '쿠키 확인' }));
+    const cookie = res.cookies.find((c) => c.name === 'itoc_requests_tmp');
+    expect(cookie).toMatchObject({ httpOnly: true, secure: true, sameSite: 'Strict' });
+    expect(cookie?.expires ?? cookie?.maxAge).toBeUndefined();
+
+    b.jar.delete('itoc_requests_tmp'); // 브라우저를 닫음
+    expect((await mine(b)).map((t) => t.ticketNo)).toEqual([kept.ticketNo]);
+  });
+
+  it('한 건씩 또는 모두 지울 수 있고, 지운 뒤에는 쿠키를 되살려도 볼 수 없다', async () => {
+    const b = browser();
+    const one = await submit(b, { remember: true });
+    const two = await submit(b, { remember: true, title: '두 번째' });
+    expect((await b.send('DELETE', `/tickets/${one.ticketNo}`)).statusCode).toBe(204);
+    expect((await mine(b)).map((t) => t.ticketNo)).toEqual([two.ticketNo]);
+    const copied = new Map(b.jar);
+    expect((await b.send('DELETE', '/tickets')).statusCode).toBe(204);
+    expect(b.jar.size).toBe(0);
+    for (const [k, v] of copied) b.jar.set(k, v);
+    expect(await mine(b)).toEqual([]);
+    expect((await row(two.ticketNo)).status).toBe('NEW'); // 요청 자체는 남는다.
+  });
+
+  it('만료된 세션은 쓸 수 없고 정리된다', async () => {
+    const b = browser();
+    const { ticketNo } = await submit(b);
+    await app.db.update(requesterSessions).set({ expiresAt: new Date(Date.now() - 1000) });
+    expect((await b.send('GET', `/tickets/${ticketNo}`)).statusCode).toBe(404);
+    await deleteExpiredRequesterSessions(app.db);
+    expect(await app.db.select().from(requesterSessions)).toEqual([]);
+  });
+
+  it('확인코드를 다시 발급하면 이전 코드와 기억된 브라우저를 모두 끊는다', async () => {
+    const b = browser();
+    const { ticketNo, accessCode } = await submit(b, { remember: true });
+    const { id } = await row(ticketNo);
+    const url = `/api/tickets/${id}/access-code`;
+    const res = await app.inject({ method: 'POST', url, headers: staff });
+    const next = res.json().accessCode;
+    expect(next).not.toBe(accessCode);
+    expect((await row(ticketNo)).accessCodeHash).toBe(hashAccessCode(next));
+    expect((await b.send('GET', `/tickets/${ticketNo}`)).statusCode).toBe(404);
+    const access = (value: string) =>
+      b.send('POST', '/access', { ticketNo, accessCode: value, remember: false });
+    expect(code(await access(accessCode))).toBe('INVALID_ACCESS_CODE');
+    expect((await access(next)).statusCode).toBe(204);
+  });
+});
+
+describe('진행 확인', () => {
+  it('요청자에게는 내부 메모·전체 이름·IP·작업 기록을 보내지 않는다', async () => {
+    const b = browser();
+    const { ticketNo } = await submit(b, { assetIds: [pc] });
+    const { id } = await row(ticketNo);
+    const note = (body: string, isInternal: boolean) =>
+      app.inject({
+        method: 'POST',
+        url: `/api/tickets/${id}/comments`,
+        headers: staff,
+        payload: { body, isInternal },
+      });
+    await note('내부 메모입니다', true);
+    expect((await mine(b))[0]?.hasUpdate).toBe(false);
+    await note('곧 방문하겠습니다', false);
+    expect((await mine(b))[0]?.hasUpdate).toBe(true);
+
+    const res = await b.send('GET', `/tickets/${ticketNo}`);
+    for (const secret of ['내부 메모', '김직원', PC_IP, '7777'])
+      expect(res.body).not.toContain(secret);
+    expect(requesterTicket.parse(res.json())).toMatchObject({
+      requesterName: '김*원',
+      comments: [{ body: '곧 방문하겠습니다', staffName: '테스트' }],
+    });
+    expect((await mine(b))[0]?.hasUpdate).toBe(false);
+  });
+
+  it('답글을 남기고, 해결된 요청을 사유와 함께 다시 열고, 확인해서 종결한다', async () => {
+    const b = browser();
+    const { ticketNo } = await submit(b);
+    await b.send('POST', `/tickets/${ticketNo}/comments`, { body: '3층입니다' });
+    const [comment] = await app.db
+      .select()
+      .from(ticketComments)
+      .where(eq(ticketComments.ticketId, (await row(ticketNo)).id));
+    expect(comment).toMatchObject({ authorId: null, isInternal: false, body: '3층입니다' });
+
+    await resolved(ticketNo);
+    const t = await open(b, ticketNo);
+    expect(t.resolutionSummary).toBe('케이블 교체');
+    expect(t.transitions.map((x) => x.to).sort()).toEqual(['CLOSED', 'IN_PROGRESS']);
+    const move = (body: object) => b.send('POST', `/tickets/${ticketNo}/transitions`, body);
+    expect(code(await move({ to: 'IN_PROGRESS', version: t.version }))).toBe('REASON_REQUIRED');
+    const reopen = await move({ to: 'IN_PROGRESS', reason: '또 끊겨요', version: t.version });
+    expect(reopen.statusCode).toBe(204);
+    expect((await open(b, ticketNo)).events.at(-1)).toMatchObject({
+      reopened: true,
+      by: 'REQUESTER',
+      reason: '또 끊겨요',
+    });
+    expect(code(await move({ to: 'CLOSED', version: t.version }))).toBe('VERSION_CONFLICT');
+  });
+
+  it('요청자는 처리 단계를 건너뛰거나 처리 중인 요청을 취소할 수 없다', async () => {
+    const b = browser();
+    const { ticketNo } = await submit(b);
+    const move = (body: object) => b.send('POST', `/tickets/${ticketNo}/transitions`, body);
+    expect(code(await move({ to: 'RESOLVED', version: 1 }))).toBe('VALIDATION_ERROR');
+    expect(code(await move({ to: 'CLOSED', version: 1 }))).toBe('TRANSITION_NOT_ALLOWED');
+    expect((await move({ to: 'CANCELED', version: 1 })).statusCode).toBe(204);
+    expect((await open(b, ticketNo)).status).toBe('CANCELED');
+  });
+
+  it('본인 첨부는 올리고 받을 수 있지만 작업 증빙과 남의 첨부는 받을 수 없다', async () => {
+    const b = browser();
+    const { ticketNo } = await submit(b);
+    const boundary = 'b';
+    const file = (name: string) =>
+      Buffer.from(
+        `--${boundary}\r\nContent-Disposition: form-data; name="file"; filename="${name}"\r\n\r\n메모\r\n--${boundary}--\r\n`,
+      );
+    const type = { 'content-type': `multipart/form-data; boundary=${boundary}` };
+    const up = await b.send('POST', `/tickets/${ticketNo}/attachments`, file('증상.txt'), type);
+    expect(up.statusCode, up.body).toBe(204);
+    await resolved(ticketNo);
+    const { id } = await row(ticketNo);
+    const log = await app.inject({
+      method: 'POST',
+      url: `/api/tickets/${id}/work-logs`,
+      headers: staff,
+      payload: {
+        startedAt: new Date(Date.now() - 600_000),
+        endedAt: new Date(Date.now() - 60_000),
+        activity: '점검',
+      },
+    });
+    await app.inject({
+      method: 'POST',
+      url: `/api/tickets/${id}/attachments?workLogId=${log.json().id}`,
+      headers: { ...staff, ...type },
+      payload: file('증빙.txt'),
+    });
+    const t = await open(b, ticketNo);
+    expect(t.attachments).toMatchObject([{ originalName: '증상.txt', byRequester: true }]);
+    const all = await app.inject({ url: `/api/tickets/${id}`, headers: staff });
+    const ids = all.json().attachments.map((a: { id: number }) => a.id);
+    expect(ids).toHaveLength(2);
+    const statuses = await Promise.all(
+      ids.map(async (a: number) => (await b.send('GET', `/attachments/${a}`)).statusCode),
+    );
+    expect(statuses.sort()).toEqual([200, 404]);
+    expect((await browser().send('GET', `/attachments/${ids[0]}`)).statusCode).toBe(404);
+  });
+
+  it('계정 요청도 접수는 되지만 확인 여부는 접수로 채워지지 않는다', async () => {
+    const { ticketNo } = await submit(browser(), { categoryId: account });
+    expect((await row(ticketNo)).identityVerifiedAt).toBeNull();
+    const [flagged] = await app.db
+      .select()
+      .from(categories)
+      .where(and(eq(categories.id, account), eq(categories.requiresIdentityCheck, true)));
+    expect(flagged).toBeDefined();
+  });
+});

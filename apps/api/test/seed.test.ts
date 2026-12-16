@@ -37,7 +37,8 @@ describe('generateSeed', () => {
 
   it('DESIGN.md 12장의 규모를 따른다', () => {
     const byRole = Object.groupBy(rows.users, (u) => u.role ?? '');
-    expect(byRole.EMPLOYEE).toHaveLength(200);
+    expect(Object.keys(byRole).sort()).toEqual(['ADMIN', 'AGENT', 'LEAD']);
+    expect(rows.employees).toHaveLength(206); // 직원 200명 + IT팀 6명
     expect(byRole.AGENT).toHaveLength(4);
     expect(byRole.LEAD).toHaveLength(1);
     expect(byRole.ADMIN).toHaveLength(1);
@@ -51,7 +52,6 @@ describe('generateSeed', () => {
 
   it('모든 이력이 전이표를 따르고, 이력의 끝이 현재 상태와 같다', () => {
     const eventsOf = Map.groupBy(rows.ticketEvents, (e) => e.ticketId);
-    const staff = new Set(rows.users.filter((u) => u.role !== 'EMPLOYEE').map((u) => u.id));
     for (const ticket of rows.tickets) {
       let status: TicketStatus = 'NEW';
       let last = ticket.createdAt;
@@ -60,7 +60,7 @@ describe('generateSeed', () => {
         last = event.createdAt as Date;
         if (event.type !== 'STATUS' && event.type !== 'REOPEN') continue;
         const to = event.toValue as TicketStatus;
-        const actor = !event.actorId ? 'SYSTEM' : staff.has(event.actorId) ? 'STAFF' : 'REQUESTER';
+        const actor = event.byRequester ? 'REQUESTER' : event.actorId ? 'STAFF' : 'SYSTEM';
         const step = `${ticket.ticketNo} ${status}→${to} (${actor})`;
         expect(event.fromValue, step).toBe(status);
         const transition = findTransition(ticket.kind, status, to, actor);
@@ -91,10 +91,10 @@ describe('generateSeed', () => {
 
   it('자산의 현재 사용자는 열린 지급 이력과 일치하고 한 장비의 이력은 겹치지 않는다', () => {
     const open = new Map(
-      rows.assetAssignments.filter((a) => !a.returnedAt).map((a) => [a.assetId, a.userId]),
+      rows.assetAssignments.filter((a) => !a.returnedAt).map((a) => [a.assetId, a.employeeId]),
     );
     for (const asset of rows.assets) {
-      expect(open.get(asset.id)).toBe(asset.currentUserId ?? undefined);
+      expect(open.get(asset.id)).toBe(asset.currentEmployeeId ?? undefined);
     }
     for (const a of rows.assetAssignments) {
       if (!a.returnedAt) continue;

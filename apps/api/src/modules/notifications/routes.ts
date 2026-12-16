@@ -11,7 +11,7 @@ export const notificationRoutes: FastifyPluginAsyncZod = async (app) => {
 
   app.get(
     '/notifications',
-    { config: { access: 'ticket.own' }, schema: { response: { 200: notificationList } } },
+    { config: { access: 'ticket.readAll' }, schema: { response: { 200: notificationList } } },
     async (req) => {
       const me = requireSession(req).user.id;
       const [unread] = await app.db.select({ n: count() }).from(notifications).where(unreadOf(me));
@@ -36,7 +36,7 @@ export const notificationRoutes: FastifyPluginAsyncZod = async (app) => {
 
   app.post(
     '/notifications/read',
-    { config: { access: 'ticket.own' }, schema: { response: { 204: z.null() } } },
+    { config: { access: 'ticket.readAll' }, schema: { response: { 204: z.null() } } },
     async (req, reply) => {
       await app.db
         .update(notifications)

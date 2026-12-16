@@ -58,7 +58,7 @@ describe('로그인', () => {
   it('성공하면 안전한 쿠키를 주고, 토큰 원본과 비밀번호 해시는 어디에도 노출하지 않는다', async () => {
     const res = await login(user.loginId.toUpperCase(), PASSWORD);
     expect(res.statusCode).toBe(200);
-    expect(sessionResponse.parse(res.json()).user).toMatchObject({ id: user.id, role: 'EMPLOYEE' });
+    expect(sessionResponse.parse(res.json()).user).toMatchObject({ id: user.id, role: 'AGENT' });
     expect(res.body).not.toContain('argon2');
     const [cookie] = res.cookies;
     expect(cookie).toMatchObject({ httpOnly: true, secure: true, sameSite: 'Lax', path: '/' });

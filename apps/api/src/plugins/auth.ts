@@ -3,7 +3,7 @@ import { can, type CurrentUser, type Permission } from '@itoc/shared';
 import { and, eq, gt, lt } from 'drizzle-orm';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { Db } from '../db/client.ts';
-import { departments, sessions, users } from '../db/schema.ts';
+import { sessions, users } from '../db/schema.ts';
 import { AppError } from '../lib/errors.ts';
 
 export interface AuthOptions {
@@ -20,7 +20,12 @@ interface Session {
 declare module 'fastify' {
   interface FastifyContextConfig {
     /** 모든 라우트가 반드시 선언한다. 빠뜨리면 서버가 기동하지 않는다. */
-    access?: 'public' | 'authenticated' | Permission;
+    access?:
+      | 'public'
+      /** 로그인 없는 직원 접수. 요청 단건은 modules/intake가 확인코드로 묶인 브라우저인지 검사한다. */
+      | 'requester'
+      | 'authenticated'
+      | Permission;
     /** 최초 비밀번호를 바꾸기 전에도 쓸 수 있는 라우트 */
     allowPasswordChangePending?: boolean;
   }
@@ -33,11 +38,11 @@ export const SESSION_COOKIE = 'itoc_session';
 const SESSION_HOURS = 12;
 const SAFE_METHODS = ['GET', 'HEAD', 'OPTIONS'];
 
-const hashToken = (token: string) => createHash('sha256').update(token).digest('hex');
+export const hashToken = (token: string) => createHash('sha256').update(token).digest('hex');
 const csrfTokenFor = (token: string, secret: string) =>
   createHmac('sha256', secret).update(token).digest('base64url');
 
-function safeEqual(a: string, b: string) {
+export function safeEqual(a: string, b: string) {
   const [x, y] = [Buffer.from(a), Buffer.from(b)];
   return x.length === y.length && timingSafeEqual(x, y);
 }
@@ -72,14 +77,12 @@ async function findSession(db: Db, token: string, secret: string): Promise<Sessi
       loginId: users.loginId,
       name: users.name,
       role: users.role,
-      departmentName: departments.name,
       mustChangePassword: users.mustChangePassword,
       locale: users.locale,
       theme: users.theme,
     })
     .from(sessions)
     .innerJoin(users, eq(users.id, sessions.userId))
-    .leftJoin(departments, eq(departments.id, users.departmentId))
     .where(and(eq(sessions.id, id), gt(sessions.expiresAt, new Date()), eq(users.isActive, true)));
   return user ? { id, user, csrfToken: csrfTokenFor(token, secret) } : null;
 }
@@ -99,6 +102,12 @@ export function setupAuth(app: FastifyInstance, { sessionSecret }: AuthOptions) 
     if (req.is404) return;
     const { access, allowPasswordChangePending } = req.routeOptions.config;
     if (access === 'public') return;
+    if (access === 'requester') {
+      // 다른 사이트의 폼은 이 헤더를 붙일 수 없다(CSRF 방지). 쿠키도 SameSite=Strict다.
+      if (!SAFE_METHODS.includes(req.method) && req.headers['x-itoc-client'] !== 'web')
+        throw new AppError('CSRF_INVALID');
+      return;
+    }
 
     const token = app.parseCookie(req.headers.cookie ?? '')[SESSION_COOKIE];
     req.session = token ? await findSession(app.db, token, sessionSecret) : null;

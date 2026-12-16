@@ -5,20 +5,21 @@ import { buildTestApp, createUser, sessionHeaders } from './helpers.ts';
 
 /** DESIGN.md 4장의 표를 그대로 옮긴 기대값. 공용 표(permissions.ts)와 따로 적어 실수를 잡는다. */
 const EXPECTED: Record<Permission, string> = {
-  //                       직원 담당자 팀장 관리자
-  'ticket.own': '✅ ✅ ✅ ✅',
-  'ticket.readAll': '❌ ✅ ✅ ✅',
-  'ticket.work': '❌ ✅ ✅ ✅',
-  'ticket.internalNote': '❌ ✅ ✅ ✅',
-  'ticket.createInternal': '❌ ✅ ✅ ✅',
-  'dashboard.read': '❌ ✅ ✅ ✅',
-  'report.create': '❌ ✅ ✅ ✅',
-  'asset.read': '❌ ✅ ✅ ✅',
-  'asset.write': '❌ ❌ ❌ ✅',
-  'network.read': '❌ ✅ ✅ ✅',
-  'network.write': '❌ ❌ ❌ ✅',
-  'user.manage': '❌ ❌ ❌ ✅',
-  'audit.read': '❌ ❌ ✅ ✅',
+  //                 담당자 팀장 관리자
+  'ticket.readAll': '✅ ✅ ✅',
+  'ticket.work': '✅ ✅ ✅',
+  'ticket.internalNote': '✅ ✅ ✅',
+  'ticket.createInternal': '✅ ✅ ✅',
+  'dashboard.read': '✅ ✅ ✅',
+  'report.create': '✅ ✅ ✅',
+  'employee.read': '✅ ✅ ✅',
+  'employee.write': '❌ ❌ ✅',
+  'asset.read': '✅ ✅ ✅',
+  'asset.write': '❌ ❌ ✅',
+  'network.read': '✅ ✅ ✅',
+  'network.write': '❌ ❌ ✅',
+  'user.manage': '❌ ❌ ✅',
+  'audit.read': '❌ ✅ ✅',
 };
 const cells = (Object.keys(EXPECTED) as Permission[]).flatMap((permission) =>
   EXPECTED[permission]
@@ -65,14 +66,38 @@ describe('권한 매트릭스', () => {
 
 describe('등록된 모든 라우트', () => {
   const fill = (url: string) => url.replaceAll(/:\w+/g, '1');
-  const protectedRoutes = () => routes.filter((r) => r.access !== 'public');
+  const OPEN = ['public', 'requester'];
+  const protectedRoutes = () => routes.filter((r) => !OPEN.includes(r.access));
+  const listOf = (access: string) =>
+    routes
+      .filter((r) => r.access === access && r.method !== 'HEAD')
+      .map((r) => `${r.method} ${r.url}`)
+      .sort();
 
   it('로그인 없이 열리는 API는 정해진 목록뿐이다', () => {
-    const open = routes.filter((r) => r.access === 'public' && r.method !== 'HEAD');
-    expect(open.map((r) => `${r.method} ${r.url}`).sort()).toEqual([
-      'GET /api/health',
-      'POST /api/auth/login',
+    expect(listOf('public')).toEqual(['GET /api/health', 'POST /api/auth/login']);
+    expect(listOf('requester')).toEqual([
+      'DELETE /api/intake/tickets',
+      'DELETE /api/intake/tickets/:ticketNo',
+      'GET /api/intake/attachments/:id',
+      'GET /api/intake/context',
+      'GET /api/intake/tickets',
+      'GET /api/intake/tickets/:ticketNo',
+      'POST /api/intake/access',
+      'POST /api/intake/employee',
+      'POST /api/intake/tickets',
+      'POST /api/intake/tickets/:ticketNo/attachments',
+      'POST /api/intake/tickets/:ticketNo/comments',
+      'POST /api/intake/tickets/:ticketNo/transitions',
     ]);
+  });
+
+  it('직원 접수의 변경 요청은 다른 사이트에서 보낼 수 없다', async () => {
+    const changes = routes.filter((r) => r.access === 'requester' && !/GET|HEAD/.test(r.method));
+    for (const { method, url } of changes) {
+      const res = await app.inject({ method, url: fill(url) });
+      expect([method, url, res.json().error.code]).toEqual([method, url, 'CSRF_INVALID']);
+    }
   });
 
   it('로그인하지 않으면 401', async () => {

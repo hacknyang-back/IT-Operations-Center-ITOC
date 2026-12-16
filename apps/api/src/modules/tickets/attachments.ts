@@ -2,22 +2,13 @@ import { createHash, randomUUID } from 'node:crypto';
 import { createReadStream } from 'node:fs';
 import { mkdir, unlink, writeFile } from 'node:fs/promises';
 import { basename, extname, join } from 'node:path';
-import {
-  ATTACHMENT_TYPES,
-  type CurrentUser,
-  MAX_ATTACHMENT_BYTES,
-  MAX_ATTACHMENTS,
-} from '@itoc/shared';
-import { and, count, eq } from 'drizzle-orm';
+import { ATTACHMENT_TYPES, MAX_ATTACHMENT_BYTES, MAX_ATTACHMENTS } from '@itoc/shared';
+import { and, count, eq, type SQL } from 'drizzle-orm';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import type { Db } from '../../db/client.ts';
 import { attachments, tickets, workLogs } from '../../db/schema.ts';
 import { AppError } from '../../lib/errors.ts';
-import { visibleTickets } from './filter.ts';
-import { visibleAttachments } from './queries.ts';
-import { addEvent, assertEditable, isStaff, lockTicket } from './service.ts';
-
-type User = Pick<CurrentUser, 'id' | 'role'>;
+import { type Actor, addEvent, assertEditable, lockTicket } from './service.ts';
 
 const hex = (...signatures: string[]) => signatures.map((s) => Buffer.from(s, 'hex'));
 const ZIP = hex('504b0304', '504b0506');
@@ -57,7 +48,7 @@ export async function saveAttachment(
   db: Db,
   dir: string,
   req: FastifyRequest,
-  user: User,
+  actor: Actor,
   ticketId: number,
   workLogId?: number,
 ) {
@@ -73,7 +64,7 @@ export async function saveAttachment(
   let written = false;
   try {
     await db.transaction(async (tx) => {
-      const ticket = await lockTicket(tx, user, ticketId);
+      const ticket = await lockTicket(tx, actor, ticketId);
       assertEditable(ticket);
       const [existing] = await tx
         .select({ n: count() })
@@ -81,18 +72,16 @@ export async function saveAttachment(
         .where(eq(attachments.ticketId, ticketId));
       if ((existing?.n ?? 0) >= MAX_ATTACHMENTS) throw new AppError('TOO_MANY_FILES');
       if (workLogId !== undefined) {
-        const [log] = isStaff(user)
-          ? await tx
-              .select({ id: workLogs.id })
-              .from(workLogs)
-              .where(and(eq(workLogs.id, workLogId), eq(workLogs.ticketId, ticketId)))
-          : [];
+        const [log] = await tx
+          .select({ id: workLogs.id })
+          .from(workLogs)
+          .where(and(eq(workLogs.id, workLogId), eq(workLogs.ticketId, ticketId)));
         if (!log) throw new AppError('NOT_FOUND');
       }
       await tx.insert(attachments).values({
         ticketId,
         workLogId,
-        uploaderId: user.id,
+        uploaderId: actor === 'REQUESTER' ? null : actor.id,
         originalName,
         storageKey,
         mimeType,
@@ -101,7 +90,7 @@ export async function saveAttachment(
       });
       // 증빙 파일 이름이 요청자의 이력에 보이지 않게 한다.
       if (workLogId === undefined)
-        await addEvent(tx, ticketId, user.id, 'ATTACHMENT', { toValue: originalName });
+        await addEvent(tx, ticketId, actor, 'ATTACHMENT', { toValue: originalName });
       await mkdir(join(dir, storageKey.slice(0, 2)), { recursive: true, mode: 0o700 });
       written = true;
       await writeFile(path, content, { mode: 0o600 });
@@ -116,12 +105,13 @@ export async function removeFiles(dir: string, keys: string[]) {
   await Promise.all(keys.map((key) => unlink(pathOf(dir, key)).catch(() => undefined)));
 }
 
+/** scope는 이 사람이 볼 수 있는 첨부의 조건이다(tickets를 조인한다). */
 export async function sendAttachment(
   db: Db,
   dir: string,
   reply: FastifyReply,
-  user: User,
   attachmentId: number,
+  scope: SQL | undefined,
 ) {
   const [file] = await db
     .select({
@@ -132,7 +122,7 @@ export async function sendAttachment(
     })
     .from(attachments)
     .innerJoin(tickets, eq(tickets.id, attachments.ticketId))
-    .where(and(eq(attachments.id, attachmentId), visibleTickets(user), visibleAttachments(user)));
+    .where(and(eq(attachments.id, attachmentId), scope));
   if (!file) throw new AppError('NOT_FOUND');
   return (
     reply

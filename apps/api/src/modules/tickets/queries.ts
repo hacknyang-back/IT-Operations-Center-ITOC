@@ -1,10 +1,12 @@
 import {
-  can,
   type CurrentUser,
+  OPEN_STATUSES,
   TICKET_TRANSITIONS,
+  type TicketActor,
   type TicketAsset,
+  type TicketKind,
   type TicketListQuery,
-  USER_ROLES,
+  type TicketStatus,
 } from '@itoc/shared';
 import { and, asc, count, desc, eq, inArray, isNotNull, ne, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
@@ -14,6 +16,7 @@ import {
   attachments,
   categories,
   departments,
+  employees,
   ipAddresses,
   locations,
   subnets,
@@ -27,13 +30,12 @@ import {
 } from '../../db/schema.ts';
 import { AppError } from '../../lib/errors.ts';
 import { ticketConditions, visibleTickets } from './filter.ts';
-import { actorsOf, isStaff } from './service.ts';
 
 type User = Pick<CurrentUser, 'id' | 'role'>;
 
-const requester = alias(users, 'requester');
 const assignee = alias(users, 'assignee');
 const creator = alias(users, 'creator');
+const verifier = alias(users, 'verifier');
 
 const listColumns = {
   id: tickets.id,
@@ -44,7 +46,7 @@ const listColumns = {
   priority: tickets.priority,
   categoryCode: categories.code,
   categoryName: categories.name,
-  requesterName: requester.name,
+  requesterName: tickets.requesterName,
   departmentName: departments.name,
   assigneeId: tickets.assigneeId,
   assigneeName: assignee.name,
@@ -68,7 +70,6 @@ export async function listTickets(db: Db, user: User, query: TicketListQuery) {
     .select(listColumns)
     .from(tickets)
     .innerJoin(categories, eq(categories.id, tickets.categoryId))
-    .leftJoin(requester, eq(requester.id, tickets.requesterId))
     .leftJoin(assignee, eq(assignee.id, tickets.assigneeId))
     .leftJoin(departments, eq(departments.id, tickets.requesterDepartmentId))
     .where(where)
@@ -114,23 +115,16 @@ async function linkedAssets(db: Db, user: User, ticketId: number): Promise<Ticke
       model: assets.model,
       status: assets.status,
       hostname: assets.hostname,
-      userName: users.name,
+      userName: employees.name,
       location: locationLabel,
     })
     .from(ticketAssets)
     .innerJoin(assets, eq(assets.id, ticketAssets.assetId))
-    .leftJoin(users, eq(users.id, assets.currentUserId))
+    .leftJoin(employees, eq(employees.id, assets.currentEmployeeId))
     .leftJoin(locations, eq(locations.id, assets.locationId))
     .where(eq(ticketAssets.ticketId, ticketId))
     .orderBy(assets.assetTag);
-  const basic = (row: (typeof rows)[number]) => ({
-    id: row.id,
-    assetTag: row.assetTag,
-    type: row.type,
-    manufacturer: row.manufacturer,
-    model: row.model,
-  });
-  if (!can(user.role, 'asset.read') || rows.length === 0) return rows.map(basic);
+  if (rows.length === 0) return [];
 
   const ids = rows.map((r) => r.id);
   const ips = await ipsOfAssets(db, ids);
@@ -148,15 +142,9 @@ async function linkedAssets(db: Db, user: User, ticketId: number): Promise<Ticke
     .where(and(inArray(ticketAssets.assetId, ids), ne(tickets.id, ticketId), visibleTickets(user)))
     .orderBy(desc(tickets.createdAt));
   return rows.map((row) => ({
-    ...basic(row),
-    staff: {
-      status: row.status,
-      hostname: row.hostname,
-      userName: row.userName,
-      location: row.location,
-      ips: ips.filter((ip) => ip.assetId === row.id),
-      history: history.filter((h) => h.assetId === row.id).slice(0, 5),
-    },
+    ...row,
+    ips: ips.filter((ip) => ip.assetId === row.id),
+    history: history.filter((h) => h.assetId === row.id).slice(0, 5),
   }));
 }
 
@@ -168,7 +156,15 @@ export async function getTicket(db: Db, user: User, ticketId: number) {
       description: tickets.description,
       categoryId: tickets.categoryId,
       requesterId: tickets.requesterId,
+      requesterEmployeeNo: employees.employeeNo,
+      requesterPhone: employees.phone,
       createdByName: creator.name,
+      channel: tickets.channel,
+      clientIp: sql<string | null>`host(${tickets.clientIp})`,
+      requiresIdentityCheck: categories.requiresIdentityCheck,
+      identityMethod: tickets.identityMethod,
+      identityVerifiedAt: tickets.identityVerifiedAt,
+      identityVerifiedByName: verifier.name,
       contactPhone: tickets.contactPhone,
       locationText: tickets.locationText,
       scheduledFor: tickets.scheduledFor,
@@ -178,37 +174,33 @@ export async function getTicket(db: Db, user: User, ticketId: number) {
     })
     .from(tickets)
     .innerJoin(categories, eq(categories.id, tickets.categoryId))
-    .innerJoin(creator, eq(creator.id, tickets.createdBy))
-    .leftJoin(requester, eq(requester.id, tickets.requesterId))
+    .leftJoin(creator, eq(creator.id, tickets.createdBy))
+    .leftJoin(verifier, eq(verifier.id, tickets.identityVerifiedBy))
+    .leftJoin(employees, eq(employees.id, tickets.requesterId))
     .leftJoin(assignee, eq(assignee.id, tickets.assigneeId))
     .leftJoin(departments, eq(departments.id, tickets.requesterDepartmentId))
     .where(and(eq(tickets.id, ticketId), visibleTickets(user)));
   if (!ticket) throw new AppError('NOT_FOUND');
-  const staff = isStaff(user);
 
   const comments = await db
     .select({
       id: ticketComments.id,
-      authorName: users.name,
-      authorRole: users.role,
+      authorName: sql<string>`coalesce(${users.name}, ${ticket.requesterName}, '')`,
+      byRequester: sql<boolean>`${ticketComments.authorId} IS NULL`,
       body: ticketComments.body,
       isInternal: ticketComments.isInternal,
       createdAt: ticketComments.createdAt,
     })
     .from(ticketComments)
-    .innerJoin(users, eq(users.id, ticketComments.authorId))
-    .where(
-      and(
-        eq(ticketComments.ticketId, ticketId),
-        can(user.role, 'ticket.internalNote') ? undefined : eq(ticketComments.isInternal, false),
-      ),
-    )
+    .leftJoin(users, eq(users.id, ticketComments.authorId))
+    .where(eq(ticketComments.ticketId, ticketId))
     .orderBy(ticketComments.id);
 
   const events = await db
     .select({
       id: ticketEvents.id,
       actorName: users.name,
+      byRequester: ticketEvents.byRequester,
       type: ticketEvents.type,
       fromValue: ticketEvents.fromValue,
       toValue: ticketEvents.toValue,
@@ -239,10 +231,7 @@ export async function getTicket(db: Db, user: User, ticketId: number) {
 
   return {
     ...ticket,
-    comments: comments.map(({ authorRole, ...c }) => ({
-      ...c,
-      authorIsStaff: can(authorRole, 'ticket.work'),
-    })),
+    comments,
     events: events.map((e) =>
       e.type === 'ASSIGNEE'
         ? { ...e, fromValue: nameOf(e.fromValue), toValue: nameOf(e.toValue) }
@@ -253,44 +242,39 @@ export async function getTicket(db: Db, user: User, ticketId: number) {
         id: attachments.id,
         originalName: attachments.originalName,
         sizeBytes: attachments.sizeBytes,
-        uploaderName: users.name,
+        uploaderName: sql<string>`coalesce(${users.name}, ${ticket.requesterName}, '')`,
         workLogId: attachments.workLogId,
         createdAt: attachments.createdAt,
       })
       .from(attachments)
-      .innerJoin(users, eq(users.id, attachments.uploaderId))
-      .where(and(eq(attachments.ticketId, ticketId), visibleAttachments(user)))
+      .leftJoin(users, eq(users.id, attachments.uploaderId))
+      .where(eq(attachments.ticketId, ticketId))
       .orderBy(attachments.id),
     assets: await linkedAssets(db, user, ticketId),
-    workLogs: staff
-      ? (
-          await db
-            .select({
-              id: workLogs.id,
-              agentId: workLogs.agentId,
-              agentName: users.name,
-              startedAt: workLogs.startedAt,
-              endedAt: workLogs.endedAt,
-              minutes: workLogs.minutes,
-              activity: workLogs.activity,
-            })
-            .from(workLogs)
-            .innerJoin(users, eq(users.id, workLogs.agentId))
-            .where(eq(workLogs.ticketId, ticketId))
-            .orderBy(workLogs.startedAt)
-        ).map((w) => ({ ...w, minutes: w.minutes ?? 0 }))
-      : [],
-    transitions: TICKET_TRANSITIONS.filter(
-      (t) =>
-        t.from === ticket.status &&
-        t.actors[ticket.kind].some((actor) => actorsOf(user, ticket).includes(actor)),
-    ).map((t) => ({ to: t.to, requires: t.requires ?? null })),
+    workLogs: (
+      await db
+        .select({
+          id: workLogs.id,
+          agentId: workLogs.agentId,
+          agentName: users.name,
+          startedAt: workLogs.startedAt,
+          endedAt: workLogs.endedAt,
+          minutes: workLogs.minutes,
+          activity: workLogs.activity,
+        })
+        .from(workLogs)
+        .innerJoin(users, eq(users.id, workLogs.agentId))
+        .where(eq(workLogs.ticketId, ticketId))
+        .orderBy(workLogs.startedAt)
+    ).map((w) => ({ ...w, minutes: w.minutes ?? 0 })),
+    transitions: transitionsFor('STAFF', ticket.kind, ticket.status),
   };
 }
 
-/** 작업 증빙은 IT팀만 본다. */
-export const visibleAttachments = (user: User) =>
-  isStaff(user) ? undefined : sql`${attachments.workLogId} IS NULL`;
+export const transitionsFor = (actor: TicketActor, kind: TicketKind, status: TicketStatus) =>
+  TICKET_TRANSITIONS.filter((t) => t.from === status && t.actors[kind].includes(actor)).map(
+    (t) => ({ to: t.to, requires: t.requires ?? null }),
+  );
 
 /** 해결된 비슷한 건. 제안일 뿐이며 조회 범위는 목록과 같다. */
 export async function similarTickets(db: Db, user: User, ticketId: number) {
@@ -317,19 +301,20 @@ export async function similarTickets(db: Db, user: User, ticketId: number) {
     .limit(5);
 }
 
-const STAFF_ROLES = USER_ROLES.filter((role) => can(role, 'ticket.work'));
-
 /** 배정할 수 있는 사람과 지금 맡고 있는 미완료 건수 */
 export const listAgents = (db: Db) =>
   db
     .select({
       id: users.id,
       name: users.name,
-      departmentName: departments.name,
-      openCount: sql<number>`(SELECT count(*)::int FROM tickets t WHERE t.assignee_id = ${users.id}
-        AND t.status IN ('NEW','ASSIGNED','IN_PROGRESS','ON_HOLD'))`,
+      role: users.role,
+      openCount: count(tickets.id),
     })
     .from(users)
-    .leftJoin(departments, eq(departments.id, users.departmentId))
-    .where(and(inArray(users.role, STAFF_ROLES), eq(users.isActive, true)))
+    .leftJoin(
+      tickets,
+      and(eq(tickets.assigneeId, users.id), inArray(tickets.status, OPEN_STATUSES)),
+    )
+    .where(eq(users.isActive, true))
+    .groupBy(users.id)
     .orderBy(users.role, users.name);

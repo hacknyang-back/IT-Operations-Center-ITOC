@@ -1,5 +1,6 @@
 import { buildApp } from './app.ts';
 import { config } from './config.ts';
+import { deleteExpiredRequesterSessions } from './modules/intake/access.ts';
 import { autoCloseTickets } from './modules/tickets/service.ts';
 
 const app = buildApp(
@@ -17,15 +18,16 @@ for (const signal of ['SIGINT', 'SIGTERM'] as const) {
 }
 
 const HOUR = 3_600_000;
-const autoClose = async () => {
+const hourly = async () => {
   try {
     const n = await autoCloseTickets(app.db);
     if (n > 0) app.log.info(`요청자 무응답으로 ${n}건을 종결했습니다.`);
+    await deleteExpiredRequesterSessions(app.db);
   } catch (err) {
-    app.log.error(err, '자동 종결 실패');
+    app.log.error(err, '정기 작업 실패');
   }
 };
-const timer = setInterval(() => void autoClose(), HOUR);
+const timer = setInterval(() => void hourly(), HOUR);
 app.addHook('onClose', async () => clearInterval(timer));
 
 try {

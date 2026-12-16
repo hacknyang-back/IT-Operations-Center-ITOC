@@ -35,7 +35,6 @@ export const currentUser = z.object({
   loginId: z.string(),
   name: z.string(),
   role: z.enum(USER_ROLES),
-  departmentName: z.string().nullable(),
   mustChangePassword: z.boolean(),
   locale: z.enum(LOCALES),
   theme: z.enum(THEMES),

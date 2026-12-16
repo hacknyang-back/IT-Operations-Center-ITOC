@@ -1,14 +1,18 @@
 import type { FastifyPluginAsyncZod } from '@fastify/type-provider-zod';
 import {
+  accessCodeResponse,
   agent,
   assignRequest,
   category,
   commentRequest,
+  createdRequest,
   createdTicket,
   createInternalRequest,
   createTicketRequest,
   id,
   idParams,
+  identityRequest,
+  linkRequesterRequest,
   listOf,
   myAsset,
   person,
@@ -20,12 +24,13 @@ import {
   updateTicketRequest,
   workLogRequest,
 } from '@itoc/shared';
-import { and, eq, ne, sql } from 'drizzle-orm';
+import { and, eq, ilike, or } from 'drizzle-orm';
 import { z } from 'zod';
-import { assets, categories, departments, users } from '../../db/schema.ts';
+import { categories, departments, employees } from '../../db/schema.ts';
 import { requireSession } from '../../plugins/auth.ts';
+import { employeeDevices } from '../intake/service.ts';
 import { removeFiles, saveAttachment, sendAttachment } from './attachments.ts';
-import { likePattern } from './filter.ts';
+import { likePattern, visibleTickets } from './filter.ts';
 import { getTicket, listAgents, listTickets, similarTickets } from './queries.ts';
 import * as service from './service.ts';
 
@@ -36,13 +41,13 @@ export const ticketRoutes: FastifyPluginAsyncZod<{ attachmentDir: string }> = as
   { attachmentDir },
 ) => {
   const { db } = app;
-  const own = { access: 'ticket.own' } as const;
+  const read = { access: 'ticket.readAll' } as const;
   const work = { access: 'ticket.work' } as const;
 
   // ── 선택 목록 ──
   app.get(
     '/categories',
-    { config: own, schema: { response: { 200: z.array(category) } } },
+    { config: read, schema: { response: { 200: z.array(category) } } },
     async () =>
       db
         .select()
@@ -70,60 +75,49 @@ export const ticketRoutes: FastifyPluginAsyncZod<{ attachmentDir: string }> = as
         response: { 200: z.array(person) },
       },
     },
-    async (req) =>
-      db
-        .select({ id: users.id, name: users.name, departmentName: departments.name })
-        .from(users)
-        .leftJoin(departments, eq(departments.id, users.departmentId))
-        .where(
-          and(
-            eq(users.isActive, true),
-            sql`(${users.name} ILIKE ${likePattern(req.query.q)} OR ${users.employeeNo} ILIKE ${likePattern(req.query.q)} OR ${departments.name} ILIKE ${likePattern(req.query.q)})`,
-          ),
-        )
-        .orderBy(users.name, users.id)
-        .limit(20),
-  );
-  app.get(
-    '/my-assets',
-    {
-      config: own,
-      schema: {
-        // 대신 등록할 때는 IT팀이 그 직원의 장비를 고른다.
-        querystring: z.object({ userId: id.optional() }),
-        response: { 200: z.array(myAsset) },
-      },
-    },
     async (req) => {
-      const { user } = requireSession(req);
-      const owner = service.isStaff(user) ? (req.query.userId ?? user.id) : user.id;
+      const pattern = likePattern(req.query.q);
       return db
         .select({
-          id: assets.id,
-          assetTag: assets.assetTag,
-          type: assets.type,
-          manufacturer: assets.manufacturer,
-          model: assets.model,
-          shared: sql<boolean>`${assets.currentUserId} IS DISTINCT FROM ${owner}`,
+          id: employees.id,
+          employeeNo: employees.employeeNo,
+          name: employees.name,
+          departmentName: departments.name,
         })
-        .from(assets)
-        .where(and(service.ownAssets(owner), ne(assets.status, 'RETIRED')))
-        .orderBy(sql`6`, assets.type, assets.assetTag);
+        .from(employees)
+        .leftJoin(departments, eq(departments.id, employees.departmentId))
+        .where(
+          and(
+            eq(employees.isActive, true),
+            or(
+              ilike(employees.name, pattern),
+              ilike(employees.employeeNo, pattern),
+              ilike(departments.name, pattern),
+            ),
+          ),
+        )
+        .orderBy(employees.name, employees.id)
+        .limit(20);
     },
+  );
+  app.get(
+    '/people/:id/devices',
+    { config: work, schema: { params: idParams, response: { 200: z.array(myAsset) } } },
+    async (req) => employeeDevices(db, req.params.id),
   );
 
   // ── 요청·자체 업무 ──
   app.get(
     '/tickets',
     {
-      config: own,
+      config: read,
       schema: { querystring: ticketListQuery, response: { 200: listOf(ticketListItem) } },
     },
     async (req) => listTickets(db, requireSession(req).user, req.query),
   );
   app.post(
     '/tickets',
-    { config: own, schema: { body: createTicketRequest, response: { 201: createdTicket } } },
+    { config: work, schema: { body: createTicketRequest, response: { 201: createdRequest } } },
     async (req, reply) =>
       reply.code(201).send(await service.createRequest(db, requireSession(req).user, req.body)),
   );
@@ -138,7 +132,7 @@ export const ticketRoutes: FastifyPluginAsyncZod<{ attachmentDir: string }> = as
   );
   app.get(
     '/tickets/:id',
-    { config: own, schema: { params: idParams, response: { 200: ticketDetail } } },
+    { config: read, schema: { params: idParams, response: { 200: ticketDetail } } },
     async (req) => getTicket(db, requireSession(req).user, req.params.id),
   );
   app.get(
@@ -164,7 +158,7 @@ export const ticketRoutes: FastifyPluginAsyncZod<{ attachmentDir: string }> = as
   );
   app.post(
     '/tickets/:id/transitions',
-    { config: own, schema: { params: idParams, body: transitionRequest, response: noContent } },
+    { config: read, schema: { params: idParams, body: transitionRequest, response: noContent } },
     async (req, reply) => {
       await service.transition(db, requireSession(req).user, req.params.id, req.body);
       return reply.code(204).send(null);
@@ -172,11 +166,33 @@ export const ticketRoutes: FastifyPluginAsyncZod<{ attachmentDir: string }> = as
   );
   app.post(
     '/tickets/:id/comments',
-    { config: own, schema: { params: idParams, body: commentRequest, response: noContent } },
+    { config: read, schema: { params: idParams, body: commentRequest, response: noContent } },
     async (req, reply) => {
       await service.addComment(db, requireSession(req).user, req.params.id, req.body);
       return reply.code(204).send(null);
     },
+  );
+
+  app.post(
+    '/tickets/:id/requester',
+    { config: work, schema: { params: idParams, body: linkRequesterRequest, response: noContent } },
+    async (req, reply) => {
+      await service.linkRequester(db, requireSession(req).user, req.params.id, req.body);
+      return reply.code(204).send(null);
+    },
+  );
+  app.post(
+    '/tickets/:id/identity',
+    { config: work, schema: { params: idParams, body: identityRequest, response: noContent } },
+    async (req, reply) => {
+      await service.verifyIdentity(db, req, requireSession(req).user, req.params.id, req.body);
+      return reply.code(204).send(null);
+    },
+  );
+  app.post(
+    '/tickets/:id/access-code',
+    { config: work, schema: { params: idParams, response: { 200: accessCodeResponse } } },
+    async (req) => service.reissueAccessCode(db, req, requireSession(req).user, req.params.id),
   );
 
   const assetLink = z.object({ id, assetId: id });
@@ -229,7 +245,7 @@ export const ticketRoutes: FastifyPluginAsyncZod<{ attachmentDir: string }> = as
   app.post(
     '/tickets/:id/attachments',
     {
-      config: own,
+      config: work,
       schema: {
         params: idParams,
         querystring: z.object({ workLogId: id.optional() }),
@@ -242,7 +258,13 @@ export const ticketRoutes: FastifyPluginAsyncZod<{ attachmentDir: string }> = as
       return reply.code(204).send(null);
     },
   );
-  app.get('/attachments/:id', { config: own, schema: { params: idParams } }, async (req, reply) =>
-    sendAttachment(db, attachmentDir, reply, requireSession(req).user, req.params.id),
+  app.get('/attachments/:id', { config: read, schema: { params: idParams } }, async (req, reply) =>
+    sendAttachment(
+      db,
+      attachmentDir,
+      reply,
+      req.params.id,
+      visibleTickets(requireSession(req).user),
+    ),
   );
 };

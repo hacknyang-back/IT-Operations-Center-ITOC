@@ -1,6 +1,6 @@
 import type { TicketKind, TicketStatus } from './enums.ts';
 
-/** REQUESTER = 본인 요청의 요청자, STAFF = IT 담당자·팀장·관리자, SYSTEM = 자동 처리 */
+/** REQUESTER = 확인코드로 접근한 요청자(로그인 계정 아님), STAFF = IT 담당자·팀장·관리자, SYSTEM = 자동 처리 */
 export type TicketActor = 'REQUESTER' | 'STAFF' | 'SYSTEM';
 
 export interface TicketTransition {
@@ -32,7 +32,8 @@ export const TICKET_TRANSITIONS: readonly TicketTransition[] = [
   {
     from: 'RESOLVED',
     to: 'IN_PROGRESS',
-    actors: { REQUEST: ['REQUESTER'], INTERNAL: ['STAFF'] },
+    // 전화로 재발생을 알린 직원을 위해 IT팀도 다시 열 수 있다. 확인(종결)은 요청자나 자동 종결만 한다.
+    actors: { REQUEST: ['REQUESTER', 'STAFF'], INTERNAL: ['STAFF'] },
     requires: 'reason',
   },
 ];

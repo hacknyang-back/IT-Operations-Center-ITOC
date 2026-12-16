@@ -1,7 +1,7 @@
 import { eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import * as s from '../src/db/schema.ts';
-import { connectApp, connectOwner, createUser } from './helpers.ts';
+import { connectApp, connectOwner, createEmployee, createUser } from './helpers.ts';
 
 const db = connectApp();
 const owner = connectOwner();
@@ -106,8 +106,10 @@ describe('서브넷과 IP', () => {
 
 describe('자산·위치·요청', () => {
   let userId: number;
+  let employeeId: number;
   beforeAll(async () => {
     userId = (await createUser(db)).id;
+    employeeId = (await createEmployee(db)).id;
   });
 
   it('한 장비를 동시에 두 사람에게 지급할 수 없다', async () => {
@@ -116,9 +118,12 @@ describe('자산·위치·요청', () => {
       .values({ assetTag: 'T-1', type: 'LAPTOP', manufacturer: 'LG', model: 'gram' })
       .returning();
     const assign = () =>
-      db
-        .insert(s.assetAssignments)
-        .values({ assetId: asset?.id ?? 0, userId, assignedAt: new Date(), assignedBy: userId });
+      db.insert(s.assetAssignments).values({
+        assetId: asset?.id ?? 0,
+        employeeId,
+        assignedAt: new Date(),
+        assignedBy: userId,
+      });
     const results = await Promise.allSettled([assign(), assign(), assign()]);
     expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
     await db.update(s.assetAssignments).set({ returnedAt: new Date() });
@@ -142,9 +147,13 @@ describe('자산·위치·요청', () => {
       priority: 'P3',
       createdBy: userId,
     } as const;
-    await expect(db.insert(s.tickets).values({ ...base, kind: 'REQUEST' })).rejects.toMatchObject(
-      violates(CHECK, 'tickets_requester_by_kind'),
-    );
+    await expect(
+      db.insert(s.tickets).values({ ...base, kind: 'REQUEST', channel: 'PHONE' }),
+    ).rejects.toMatchObject(violates(CHECK, 'tickets_requester_by_kind'));
+    const request = { ...base, kind: 'REQUEST', requesterName: '김직원' } as const;
+    await expect(
+      db.insert(s.tickets).values({ ...request, channel: 'PHONE', createdBy: null }),
+    ).rejects.toMatchObject(violates(CHECK, 'tickets_channel_by_kind'));
     await expect(
       db.insert(s.tickets).values({ ...base, kind: 'INTERNAL', status: 'RESOLVED' }),
     ).rejects.toMatchObject(violates(CHECK, 'tickets_resolution_required'));

@@ -31,7 +31,7 @@ async function request(method: string, path: string, body?: unknown): Promise<un
       method,
       headers: {
         ...(body !== undefined && !form && { 'content-type': 'application/json' }),
-        ...(method !== 'GET' && { 'x-csrf-token': csrfToken }),
+        ...(method !== 'GET' && { 'x-csrf-token': csrfToken, 'x-itoc-client': 'web' }),
       },
       body: body === undefined ? undefined : form ? body : JSON.stringify(body),
     });

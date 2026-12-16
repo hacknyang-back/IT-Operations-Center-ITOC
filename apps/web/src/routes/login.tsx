@@ -1,6 +1,6 @@
 import { type LoginRequest, sessionResponse } from '@itoc/shared';
 import { useMutation } from '@tanstack/react-query';
-import { createFileRoute, redirect, useRouter } from '@tanstack/react-router';
+import { createFileRoute, Link, redirect, useRouter } from '@tanstack/react-router';
 import { z } from 'zod';
 import { useTranslation } from 'react-i18next';
 import { AuthCard } from '@/components/auth-card';
@@ -20,7 +20,8 @@ const search = z.object({
 export const Route = createFileRoute('/login')({
   validateSearch: search,
   beforeLoad: async ({ context }) => {
-    if (await context.queryClient.ensureQueryData(sessionQuery)) throw redirect({ to: '/' });
+    if (await context.queryClient.ensureQueryData(sessionQuery))
+      throw redirect({ to: '/tickets', search: { status: 'OPEN' } });
   },
   component: Login,
 });
@@ -35,7 +36,7 @@ function Login() {
     onSuccess: (session) => {
       startSession(session);
       queryClient.setQueryData(sessionQuery.queryKey, session);
-      router.history.push(target ?? '/');
+      router.history.push(target ?? '/tickets?status=OPEN');
     },
   });
 
@@ -64,6 +65,9 @@ function Login() {
         <button type="submit" className="hn-btn primary" disabled={login.isPending}>
           {login.isPending ? t('signingIn') : t('signIn')}
         </button>
+        <Link to="/" className="hn-btn ghost">
+          {t('toPortal')}
+        </Link>
       </form>
     </AuthCard>
   );

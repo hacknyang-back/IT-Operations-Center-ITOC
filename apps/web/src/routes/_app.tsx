@@ -8,13 +8,25 @@ import {
   redirect,
   useRouter,
 } from '@tanstack/react-router';
-import { House, KeyRound, LogOut, type LucideIcon, Menu, X } from 'lucide-react';
+import {
+  Bell,
+  ExternalLink,
+  FilePlus2,
+  Inbox,
+  KeyRound,
+  LogOut,
+  type LucideIcon,
+  Menu,
+  X,
+} from 'lucide-react';
 import { useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Wordmark } from '@/components/auth-card';
+import { BuildInfo, SampleDataBadge } from '@/components/chrome';
 import { PreferenceControls } from '@/components/preference-controls';
 import { ApiError, apiSend, errorText } from '@/lib/api';
-import { healthQuery, sessionQuery } from '@/lib/session';
+import { sessionQuery } from '@/lib/session';
+import { notificationsQuery } from '@/lib/tickets';
 
 /** 로그인이 필요한 모든 화면의 공통 틀. 실제 권한 검사는 서버가 한다. */
 export const Route = createFileRoute('/_app')({
@@ -28,26 +40,34 @@ export const Route = createFileRoute('/_app')({
 });
 
 const NAV: {
-  to: LinkProps['to'];
-  label: 'nav.home';
+  link: LinkProps;
+  label: 'nav.tickets' | 'nav.register';
   icon: LucideIcon;
-  permission?: Permission;
-}[] = [{ to: '/', label: 'nav.home', icon: House }];
+  permission: Permission;
+}[] = [
+  {
+    link: { to: '/tickets', search: { status: 'OPEN' } },
+    label: 'nav.tickets',
+    icon: Inbox,
+    permission: 'ticket.readAll',
+  },
+  {
+    link: { to: '/tickets/new' },
+    label: 'nav.register',
+    icon: FilePlus2,
+    permission: 'ticket.work',
+  },
+];
 
 function AppLayout() {
   const { t } = useTranslation();
-  const { user } = Route.useRouteContext();
   const router = useRouter();
   const menu = useRef<HTMLDialogElement>(null);
-  const { data: health, isError } = useQuery(healthQuery);
 
   useEffect(() => router.subscribe('onResolved', () => menu.current?.close()), [router]);
 
   return (
-    <div
-      className="hn hn-shell"
-      data-density={user.role === 'EMPLOYEE' ? 'comfortable' : 'compact'}
-    >
+    <div className="hn hn-shell" data-density="compact">
       <aside className="hn-side">
         <Sidebar />
       </aside>
@@ -74,12 +94,9 @@ function AppLayout() {
           >
             <Menu className="hn-i" />
           </button>
-          {health?.dataMode === 'SAMPLE' && (
-            <span className="hn-badge warn" title={t('sampleDataHint')}>
-              {t('sampleData')}
-            </span>
-          )}
+          <SampleDataBadge />
           <span className="spacer" />
+          <NotificationBell />
           <PreferenceControls />
         </header>
         <main className="hn-main">
@@ -88,15 +105,7 @@ function AppLayout() {
           </div>
         </main>
         <footer className="hn-statusbar">
-          <span translate="no">
-            {health ? (
-              <>
-                v{health.version} · <code>{health.commit}</code>
-              </>
-            ) : (
-              isError && t('buildUnknown')
-            )}
-          </span>
+          <BuildInfo />
         </footer>
       </div>
     </div>
@@ -126,19 +135,23 @@ function Sidebar() {
 
   return (
     <>
-      <Link to="/" className="hn-brand">
+      <Link to="/tickets" search={{ status: 'OPEN' }} className="hn-brand">
         <img src="/brand/atlas-mark.svg" alt="" />
         <Wordmark />
       </Link>
       <nav className="hn-nav" aria-label={t('nav.label')}>
-        {NAV.filter((item) => !item.permission || can(user.role, item.permission)).map(
-          ({ to, label, icon: Icon }) => (
-            <Link key={to} to={to} activeOptions={{ exact: to === '/' }}>
+        {NAV.filter((item) => can(user.role, item.permission)).map(
+          ({ link, label, icon: Icon }) => (
+            <Link key={label} {...link} activeOptions={{ exact: true, includeSearch: false }}>
               <Icon className="hn-i" />
               {t(label)}
             </Link>
           ),
         )}
+        <a href="/" target="_blank" rel="noreferrer">
+          <ExternalLink className="hn-i" />
+          {t('nav.portal')}
+        </a>
       </nav>
       {logout.error && (
         <p role="alert" className="text-xs text-err">
@@ -172,5 +185,19 @@ function Sidebar() {
         </button>
       </div>
     </>
+  );
+}
+
+function NotificationBell() {
+  const { t } = useTranslation('tickets');
+  const { data } = useQuery(notificationsQuery);
+  const unread = data?.unread ?? 0;
+  const label =
+    unread > 0 ? t('notifications.unread', { count: unread }) : t('notifications.title');
+  return (
+    <Link to="/notifications" className="hn-btn ghost" title={label} aria-label={label}>
+      <Bell className="hn-i" />
+      {unread > 0 && <span className="hn-badge err">{unread > 99 ? '99+' : unread}</span>}
+    </Link>
   );
 }

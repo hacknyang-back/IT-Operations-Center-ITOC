@@ -8,6 +8,7 @@ import {
   auditLogs,
   categories,
   departments,
+  employees,
   ipAddresses,
   locations,
   subnets,
@@ -16,14 +17,21 @@ import {
   users,
 } from '../src/db/schema.ts';
 import { autoCloseTickets } from '../src/modules/tickets/service.ts';
-import { attachmentDir, buildTestApp, createUser, sessionHeaders } from './helpers.ts';
+import {
+  attachmentDir,
+  buildTestApp,
+  createEmployee,
+  createUser,
+  sessionHeaders,
+} from './helpers.ts';
 
 const app = buildTestApp();
 type Headers = Record<string, string>;
-let employee: typeof users.$inferSelect;
+let employee: typeof employees.$inferSelect;
 let agentUser: typeof users.$inferSelect;
-let as: Record<'employee' | 'other' | 'agent' | 'agent2' | 'lead', Headers>;
+let as: Record<'agent' | 'agent2' | 'lead', Headers>;
 let pcCategory: number;
+let accountCategory: number;
 let inspection: number;
 let myPc: number;
 let othersPc: number;
@@ -39,14 +47,12 @@ beforeAll(async () => {
     .returning();
   const [location] = await db.insert(locations).values({ building: key }).returning();
   const place = { departmentId: department?.id, locationId: location?.id };
-  employee = await createUser(db, { name: '김직원', ...place });
-  const other = await createUser(db);
+  employee = await createEmployee(db, { name: '김직원', phone: '내선 1234', ...place });
+  const other = await createEmployee(db);
   agentUser = await createUser(db, { name: '박담당', role: 'AGENT' });
   const agent2 = await createUser(db, { role: 'AGENT' });
   const lead = await createUser(db, { role: 'LEAD' });
   as = {
-    employee: await sessionHeaders(db, employee.id),
-    other: await sessionHeaders(db, other.id),
     agent: await sessionHeaders(db, agentUser.id),
     agent2: await sessionHeaders(db, agent2.id),
     lead: await sessionHeaders(db, lead.id),
@@ -57,6 +63,7 @@ beforeAll(async () => {
     return row.id;
   };
   pcCategory = await idOf('PC');
+  accountCategory = await idOf('ACCOUNT');
   inspection = await idOf('INSPECTION');
   const asset = async (tag: string, values: Partial<typeof assets.$inferInsert>) => {
     const [row] = await db
@@ -73,8 +80,8 @@ beforeAll(async () => {
     if (!row) throw new Error(tag);
     return row.id;
   };
-  myPc = await asset('PC1', { currentUserId: employee.id });
-  othersPc = await asset('PC2', { currentUserId: other.id });
+  myPc = await asset('PC1', { currentEmployeeId: employee.id });
+  othersPc = await asset('PC2', { currentEmployeeId: other.id });
   printer = await asset('PR1', { type: 'PRINTER', locationId: location?.id });
   const [subnet] = await db
     .insert(subnets)
@@ -101,9 +108,11 @@ const request = (values: object = {}) => ({
   title: '노트북이 켜지지 않아요',
   description: '전원 버튼을 눌러도 반응이 없습니다.',
   categoryId: pcCategory,
+  channel: 'PHONE',
+  employeeId: employee.id,
   ...values,
 });
-async function create(values: object = {}, headers = as.employee): Promise<number> {
+async function create(values: object = {}, headers = as.lead): Promise<number> {
   const res = await send('POST', '/tickets', headers, request(values));
   expect(res.statusCode, res.body).toBe(201);
   return res.json().id;
@@ -150,24 +159,48 @@ describe('요청 등록', () => {
 
   it('동시에 등록해도 번호가 겹치지 않는다', async () => {
     const results = await Promise.all(
-      Array.from({ length: 20 }, () => send('POST', '/tickets', as.employee, request())),
+      Array.from({ length: 20 }, () => send('POST', '/tickets', as.agent, request())),
     );
     expect(new Set(results.map((r) => r.json().ticketNo)).size).toBe(20);
   });
 
-  it('빈 제목, 없는 분류, 남의 장비, 남의 이름으로 등록하는 것은 거부한다', async () => {
-    const post = (values: object) => send('POST', '/tickets', as.employee, request(values));
+  it('빈 제목, 다른 종류의 분류, 남의 장비, 요청자 누락은 거부한다', async () => {
+    const post = (values: object) => send('POST', '/tickets', as.agent, request(values));
     expect(code(await post({ title: '   ' }))).toBe('VALIDATION_ERROR');
     expect(code(await post({ categoryId: inspection }))).toBe('INVALID_REFERENCE');
     expect(code(await post({ assetIds: [othersPc] }))).toBe('INVALID_REFERENCE');
-    expect((await post({ requesterId: agentUser.id })).statusCode).toBe(403);
+    expect(code(await post({ employeeId: undefined }))).toBe('VALIDATION_ERROR');
+    expect(code(await post({ employeeId: 99_999_999 }))).toBe('INVALID_REFERENCE');
+    expect(
+      code(await post({ employeeId: undefined, requesterName: '홍길동', departmentId: 999_999 })),
+    ).toBe('INVALID_REFERENCE');
   });
 
-  it('IT팀은 직원 대신 등록할 수 있고 요청자는 그 직원이다', async () => {
-    const id = await create({ requesterId: employee.id, assetIds: [myPc] }, as.agent);
-    expect(await detail(id, as.employee)).toMatchObject({
+  it('대장에 없는 사람은 이름으로 등록하고 나중에 직원과 연결한다', async () => {
+    const id = await create({
+      employeeId: undefined,
+      requesterName: '신입사원',
+      channel: 'IN_PERSON',
+    });
+    expect(await detail(id)).toMatchObject({
+      requesterId: null,
+      requesterName: '신입사원',
+      channel: 'IN_PERSON',
+    });
+    const unlinked = await send('GET', '/tickets?unlinked=true&pageSize=200', as.agent);
+    expect(unlinked.json().items.map((t: { id: number }) => t.id)).toContain(id);
+    const body = { employeeId: employee.id, version: 1 };
+    expect((await send('POST', `/tickets/${id}/requester`, as.agent, body)).statusCode).toBe(204);
+    const linked = await detail(id);
+    expect(linked).toMatchObject({
       requesterName: '김직원',
-      createdByName: '박담당',
+      requesterPhone: '내선 1234',
+      departmentName: `부서-${key}`,
+    });
+    expect(linked.events.at(-1)).toMatchObject({
+      type: 'REQUESTER',
+      fromValue: '신입사원',
+      toValue: '김직원',
     });
   });
 
@@ -180,7 +213,6 @@ describe('요청 등록', () => {
       scheduledFor: '2030-01-15',
       assigneeId: agentUser.id,
     };
-    expect((await send('POST', '/tickets/internal', as.employee, body)).statusCode).toBe(403);
     const res = await send('POST', '/tickets/internal', as.lead, body);
     expect(res.statusCode, res.body).toBe(201);
     const t = await detail(res.json().id);
@@ -190,21 +222,6 @@ describe('요청 등록', () => {
 });
 
 describe('조회 범위', () => {
-  it('직원은 남의 요청을 목록·상세·첨부·변경 어디서도 볼 수 없다(404)', async () => {
-    const id = await create();
-    const list = await send('GET', '/tickets?pageSize=200', as.other);
-    expect(list.json()).toEqual({ items: [], total: 0 });
-    expect((await send('GET', `/tickets/${id}`, as.other)).statusCode).toBe(404);
-    expect(
-      (await send('POST', `/tickets/${id}/comments`, as.other, { body: 'x' })).statusCode,
-    ).toBe(404);
-    const cancel = await send('POST', `/tickets/${id}/transitions`, as.other, {
-      to: 'CANCELED',
-      version: 1,
-    });
-    expect(cancel.statusCode).toBe(404);
-  });
-
   it('민감 요청은 배정된 담당자와 팀장만 본다', async () => {
     const id = await create({ isSensitive: true });
     expect((await send('GET', `/tickets/${id}`, as.agent)).statusCode).toBe(404);
@@ -215,25 +232,15 @@ describe('조회 범위', () => {
     expect(list.json().items.map((t: { id: number }) => t.id)).not.toContain(id);
   });
 
-  it('내부 메모·작업 기록·IP는 요청자에게 보내지 않는다', async () => {
-    const id = await create({ assetIds: [myPc] });
-    await assign(id);
-    await send('POST', `/tickets/${id}/comments`, as.agent, { body: '내부', isInternal: true });
-    await send('POST', `/tickets/${id}/comments`, as.agent, { body: '공개' });
-    const mine = await detail(id, as.employee);
-    expect(mine.comments.map((c) => c.body)).toEqual(['공개']);
-    expect(mine.assets[0]?.staff).toBeUndefined();
-    const theirs = await detail(id);
-    expect(theirs.comments).toHaveLength(2);
-    expect(theirs.assets[0]?.staff?.ips[0]).toMatchObject({
-      address: '10.251.0.10',
-      subnetCidr: '10.251.0.0/24',
+  it('상세에서 요청 → 장비 → IP·서브넷이 한 번에 보인다', async () => {
+    const first = await create({ assetIds: [myPc] });
+    const t = await detail(await create({ assetIds: [myPc] }));
+    expect(t.assets[0]).toMatchObject({
+      id: myPc,
+      userName: '김직원',
+      ips: [{ address: '10.251.0.10', subnetCidr: '10.251.0.0/24' }],
     });
-    const denied = await send('POST', `/tickets/${id}/comments`, as.employee, {
-      body: 'x',
-      isInternal: true,
-    });
-    expect(denied.statusCode).toBe(403);
+    expect(t.assets[0]?.history.map((h) => h.id)).toContain(first);
   });
 
   it('검색·상태·담당자 조건이 함께 적용되고 % 같은 문자는 글자로 찾는다', async () => {
@@ -253,23 +260,23 @@ describe('조회 범위', () => {
 });
 
 describe('처리 흐름', () => {
-  it('배정 → 처리 → 해결 → 재오픈 → 해결 → 종결이 이력·알림과 함께 남는다', async () => {
+  it('배정 → 처리 → 해결 → 재오픈 → 해결이 이력·알림과 함께 남는다', async () => {
     const id = await create();
     await resolve(id);
     expect(await detail(id)).toMatchObject({
       status: 'RESOLVED',
       resolutionSummary: '전원부 교체',
     });
-    expect(code(await move(id, as.employee, { to: 'IN_PROGRESS' }))).toBe('REASON_REQUIRED');
-    const reopened = await move(id, as.employee, { to: 'IN_PROGRESS', reason: '또 꺼져요' });
+    // 직원이 전화로 재발생을 알리면 IT팀이 다시 연다. 사유는 반드시 남긴다.
+    expect(code(await move(id, as.lead, { to: 'IN_PROGRESS' }))).toBe('REASON_REQUIRED');
+    const reopened = await move(id, as.lead, { to: 'IN_PROGRESS', reason: '또 꺼진다고 전화 옴' });
     expect(reopened.statusCode).toBe(204);
     expect(await detail(id)).toMatchObject({ reopenCount: 1, resolvedAt: null });
     await move(id, as.agent, { to: 'RESOLVED', resolution: '메인보드 교체' });
-    expect((await move(id, as.employee, { to: 'CLOSED' })).statusCode).toBe(204);
+    // 종결은 요청자의 확인이거나 자동 종결이다.
+    expect(code(await move(id, as.agent, { to: 'CLOSED' }))).toBe('TRANSITION_NOT_ALLOWED');
 
     const t = await detail(id);
-    expect(t.status).toBe('CLOSED');
-    expect(t.transitions).toEqual([]);
     expect(t.events.map((e) => e.type)).toEqual([
       'CREATED',
       'ASSIGNEE',
@@ -278,14 +285,40 @@ describe('처리 흐름', () => {
       'STATUS',
       'REOPEN',
       'STATUS',
-      'STATUS',
     ]);
     expect(t.events[1]).toMatchObject({ fromValue: null, toValue: '박담당' });
     const forAgent = (await notices(as.agent)).items.filter((n) => n.ticketId === id);
-    expect(forAgent.map((n) => n.type)).toEqual(['STATUS', 'REOPENED', 'ASSIGNED']);
+    expect(forAgent.map((n) => n.type)).toEqual(['REOPENED', 'ASSIGNED']);
+  });
 
-    const late = await send('POST', `/tickets/${id}/comments`, as.employee, { body: '추가' });
-    expect(code(late)).toBe('TICKET_CLOSED');
+  it('계정·권한 요청은 본인 확인을 기록해야 처리할 수 있다', async () => {
+    const id = await create({ categoryId: accountCategory });
+    await assign(id);
+    expect(code(await move(id, as.agent, { to: 'IN_PROGRESS' }))).toBe('IDENTITY_CHECK_REQUIRED');
+    const { version } = await detail(id);
+    const verify = { method: 'CALLBACK', version };
+    expect((await send('POST', `/tickets/${id}/identity`, as.agent, verify)).statusCode).toBe(204);
+    expect((await move(id, as.agent, { to: 'IN_PROGRESS' })).statusCode).toBe(204);
+    expect(await detail(id)).toMatchObject({
+      identityMethod: 'CALLBACK',
+      identityVerifiedByName: '박담당',
+    });
+    const audits = await app.db
+      .select()
+      .from(auditLogs)
+      .where(and(eq(auditLogs.action, 'IDENTITY_VERIFY'), eq(auditLogs.entityId, String(id))));
+    expect(audits).toHaveLength(1);
+  });
+
+  it('처리 중에 계정 업무로 바꿔도 본인 확인 없이는 해결할 수 없다', async () => {
+    const id = await create();
+    await assign(id);
+    await move(id, as.agent, { to: 'IN_PROGRESS' });
+    const { version } = await detail(id);
+    await send('PATCH', `/tickets/${id}`, as.agent, { categoryId: accountCategory, version });
+    expect(code(await move(id, as.agent, { to: 'RESOLVED', resolution: '초기화' }))).toBe(
+      'IDENTITY_CHECK_REQUIRED',
+    );
   });
 
   it('허용되지 않은 전이와 권한 없는 전이를 거부한다', async () => {
@@ -294,18 +327,10 @@ describe('처리 흐름', () => {
       'TRANSITION_NOT_ALLOWED',
     );
     await assign(id);
-    expect(code(await move(id, as.employee, { to: 'IN_PROGRESS' }))).toBe('TRANSITION_NOT_ALLOWED');
     await move(id, as.agent, { to: 'IN_PROGRESS' });
     expect(code(await move(id, as.agent, { to: 'ON_HOLD', reason: ' ' }))).toBe('REASON_REQUIRED');
     expect(code(await move(id, as.agent, { to: 'RESOLVED' }))).toBe('RESOLUTION_REQUIRED');
-    expect(code(await move(id, as.employee, { to: 'CANCELED' }))).toBe('TRANSITION_NOT_ALLOWED');
-  });
-
-  it('버튼 목록은 사용자별로 할 수 있는 전이만 준다', async () => {
-    const id = await create();
-    const to = async (headers: Headers) => (await detail(id, headers)).transitions.map((t) => t.to);
-    expect(await to(as.employee)).toEqual(['CANCELED']);
-    expect(await to(as.agent)).toEqual(['ASSIGNED', 'CANCELED']);
+    expect(code(await move(id, as.agent, { to: 'CANCELED' }))).toBe('TRANSITION_NOT_ALLOWED');
   });
 
   it('두 담당자가 동시에 배정하면 한 명만 성공하고 나머지는 409', async () => {
@@ -317,19 +342,30 @@ describe('처리 흐름', () => {
     expect(results.map((r) => r.statusCode).toSorted()).toEqual([204, 409]);
   });
 
-  it('직원에게는 배정할 수 없고 직원이 배정할 수도 없다', async () => {
+  it('담당자 목록에 지금 맡은 미완료 건수가 나온다', async () => {
+    const openCount = async () => {
+      const agents = (await send('GET', '/agents', as.lead)).json() as Record<string, number>[];
+      return agents.find((a) => a.id === agentUser.id)?.openCount ?? NaN;
+    };
+    const before = await openCount();
+    await assign(await create());
+    expect(await openCount()).toBe(before + 1);
+    await resolve(await create()); // 해결한 건은 세지 않는다.
+    expect(await openCount()).toBe(before + 1);
+  });
+
+  it('비활성 계정에는 배정할 수 없다', async () => {
     const id = await create();
-    const body = { assigneeId: employee.id, version: 1 };
+    const left = await createUser(app.db, { isActive: false });
+    const body = { assigneeId: left.id, version: 1 };
     expect(code(await send('POST', `/tickets/${id}/assignee`, as.lead, body))).toBe(
       'INVALID_ASSIGNEE',
     );
-    expect((await send('POST', `/tickets/${id}/assignee`, as.employee, body)).statusCode).toBe(403);
   });
 
   it('우선순위를 바꾸면 등록 시각 기준으로 목표를 다시 계산한다', async () => {
     const id = await create();
     const body = { priority: 'P1', version: 1 };
-    expect((await send('PATCH', `/tickets/${id}`, as.employee, body)).statusCode).toBe(403);
     expect((await send('PATCH', `/tickets/${id}`, as.agent, body)).statusCode).toBe(204);
     const t = await detail(id);
     expect((t.dueAt as Date).getTime() - t.createdAt.getTime()).toBe(4 * 3_600_000);
@@ -361,18 +397,16 @@ describe('작업 시간·자산 연결', () => {
     };
   };
 
-  it('분으로 합산되고, 잘못된 기간·미배정·직원은 거부한다', async () => {
+  it('분으로 합산되고, 잘못된 기간·미배정은 거부한다', async () => {
     const id = await create();
     const url = `/tickets/${id}/work-logs`;
     expect(code(await send('POST', url, as.agent, log(30)))).toBe('WORK_LOG_NOT_ASSIGNED');
     await assign(id);
-    expect((await send('POST', url, as.employee, log(30))).statusCode).toBe(403);
     expect(code(await send('POST', url, as.agent, log(-5)))).toBe('WORK_LOG_PERIOD');
     expect(code(await send('POST', url, as.agent, log(30, 3_600_000)))).toBe('WORK_LOG_PERIOD');
     expect(code(await send('POST', url, as.agent, log(25 * 60)))).toBe('WORK_LOG_PERIOD');
     expect((await send('POST', url, as.agent, log(45))).statusCode).toBe(201);
     expect((await detail(id)).workLogs).toMatchObject([{ minutes: 45, agentName: '박담당' }]);
-    expect((await detail(id, as.employee)).workLogs).toEqual([]);
   });
 
   it('본인 기록만 지울 수 있고 감사 로그가 남는다', async () => {
@@ -393,7 +427,6 @@ describe('작업 시간·자산 연결', () => {
   it('자산을 연결·해제하면 이력이 한 번씩만 남는다', async () => {
     const id = await create();
     const url = `/tickets/${id}/assets/${othersPc}`;
-    expect((await send('PUT', url, as.employee)).statusCode).toBe(403);
     await send('PUT', url, as.agent);
     await send('PUT', url, as.agent);
     expect((await detail(id)).assets.map((a) => a.id)).toEqual([othersPc]);
@@ -402,12 +435,14 @@ describe('작업 시간·자산 연결', () => {
     expect(events.map((e) => e.type)).toEqual(['CREATED', 'ASSET_LINK', 'ASSET_UNLINK']);
   });
 
-  it('직원은 본인 장비와 같은 위치의 프린터만 고를 수 있다', async () => {
-    const list = (await send('GET', `/my-assets?userId=${agentUser.id}`, as.employee)).json();
+  it('대신 등록할 때 그 직원의 장비와 같은 위치의 프린터를 제시한다', async () => {
+    const list = (await send('GET', `/people/${employee.id}/devices`, as.agent)).json();
     expect(list.map((a: { id: number; shared: boolean }) => [a.id, a.shared])).toEqual([
       [myPc, false],
       [printer, true],
     ]);
+    const people = await send('GET', `/people?q=${encodeURIComponent(`부서-${key}`)}`, as.agent);
+    expect(people.json()).toMatchObject([{ id: employee.id, name: '김직원' }]);
   });
 });
 
@@ -432,15 +467,14 @@ describe('첨부', () => {
 
   it('올린 그대로 내려받고, 항상 다운로드로만 제공한다', async () => {
     const id = await create();
-    const res = await upload(`/tickets/${id}/attachments`, as.employee, '화면 캡처.png', PNG);
+    const res = await upload(`/tickets/${id}/attachments`, as.agent, '화면 캡처.png', PNG);
     expect(res.statusCode, res.body).toBe(204);
-    const [file] = (await detail(id, as.employee)).attachments;
+    const [file] = (await detail(id)).attachments;
     expect(file).toMatchObject({ originalName: '화면 캡처.png', sizeBytes: PNG.length });
     const down = await send('GET', `/attachments/${file?.id}`, as.agent);
     expect(down.rawPayload.equals(PNG)).toBe(true);
     expect(down.headers['content-disposition']).toMatch(/^attachment; filename\*=UTF-8''%ED/);
     expect(down.headers['x-content-type-options']).toBe('nosniff');
-    expect((await send('GET', `/attachments/${file?.id}`, as.other)).statusCode).toBe(404);
   });
 
   it('허용되지 않은 종류, 내용이 다른 파일, 20MB 초과를 거부하고 파일을 남기지 않는다', async () => {
@@ -449,42 +483,30 @@ describe('첨부', () => {
     const stored = () => readdirSync(attachmentDir, { recursive: true }).length;
     const before = stored();
     const svg = Buffer.from('<svg onload="alert(1)"/>');
-    expect(code(await upload(url, as.employee, 'a.svg', svg))).toBe('FILE_TYPE_NOT_ALLOWED');
-    expect(code(await upload(url, as.employee, 'a.png', svg))).toBe('FILE_TYPE_NOT_ALLOWED');
-    expect(code(await upload(url, as.employee, 'constructor', PNG))).toBe('FILE_TYPE_NOT_ALLOWED');
+    expect(code(await upload(url, as.agent, 'a.svg', svg))).toBe('FILE_TYPE_NOT_ALLOWED');
+    expect(code(await upload(url, as.agent, 'a.png', svg))).toBe('FILE_TYPE_NOT_ALLOWED');
+    expect(code(await upload(url, as.agent, 'constructor', PNG))).toBe('FILE_TYPE_NOT_ALLOWED');
     const big = Buffer.concat([PNG, Buffer.alloc(20 * 1024 * 1024)]);
-    expect(code(await upload(url, as.employee, 'a.png', big))).toBe('FILE_TOO_LARGE');
-    expect((await upload(url, as.other, 'a.png', PNG)).statusCode).toBe(404);
+    expect(code(await upload(url, as.agent, 'a.png', big))).toBe('FILE_TOO_LARGE');
     expect(stored()).toBe(before);
   });
 
   it('한 건에 10개까지, 이름 속 경로는 버린다', async () => {
     const id = await create();
     const url = `/tickets/${id}/attachments`;
-    for (let i = 0; i < 10; i += 1) await upload(url, as.employee, `../../etc/${i}.png`, PNG);
-    expect(code(await upload(url, as.employee, 'x.png', PNG))).toBe('TOO_MANY_FILES');
+    for (let i = 0; i < 10; i += 1) await upload(url, as.agent, `../../etc/${i}.png`, PNG);
+    expect(code(await upload(url, as.agent, 'x.png', PNG))).toBe('TOO_MANY_FILES');
     expect((await detail(id)).attachments.map((a) => a.originalName)).toContain('0.png');
   });
 
-  it('작업 증빙은 요청자에게 이름도 보이지 않는다', async () => {
-    const id = await create();
-    await assign(id);
-    const end = Date.now() - 60_000;
-    const { id: logId } = (
-      await send('POST', `/tickets/${id}/work-logs`, as.agent, {
-        startedAt: new Date(end - 600_000),
-        endedAt: new Date(end),
-        activity: '점검',
-      })
-    ).json();
-    const url = `/tickets/${id}/attachments?workLogId=${logId}`;
-    expect((await upload(url, as.employee, 'a.png', PNG)).statusCode).toBe(404);
-    expect((await upload(url, as.agent, 'proof.png', PNG)).statusCode).toBe(204);
-    const [proof] = (await detail(id)).attachments;
-    expect(proof?.workLogId).toBe(logId);
-    const mine = await detail(id, as.employee);
-    expect(JSON.stringify(mine)).not.toContain('proof.png');
-    expect((await send('GET', `/attachments/${proof?.id}`, as.employee)).statusCode).toBe(404);
+  it('볼 수 없는 민감 요청의 첨부는 올리지도 받지도 못한다', async () => {
+    const id = await create({ isSensitive: true });
+    const url = `/tickets/${id}/attachments`;
+    expect((await upload(url, as.agent, 'a.png', PNG)).statusCode).toBe(404);
+    await upload(url, as.lead, 'a.png', PNG);
+    const [file] = (await detail(id, as.lead)).attachments;
+    expect((await send('GET', `/attachments/${file?.id}`, as.agent)).statusCode).toBe(404);
+    expect((await send('GET', `/attachments/${file?.id}`, as.lead)).statusCode).toBe(200);
   });
 });
 
@@ -492,12 +514,12 @@ describe('알림·유사 요청', () => {
   it('본인 알림만 읽음 처리된다', async () => {
     const id = await create();
     await assign(id);
-    await send('POST', `/tickets/${id}/comments`, as.agent, { body: '확인 중입니다' });
     const before = await notices(as.agent);
-    expect((await notices(as.employee)).unread).toBeGreaterThan(0);
-    await send('POST', '/notifications/read', as.employee);
-    expect((await notices(as.employee)).unread).toBe(0);
+    expect(before.unread).toBeGreaterThan(0);
+    await send('POST', '/notifications/read', as.agent2);
     expect((await notices(as.agent)).unread).toBe(before.unread);
+    await send('POST', '/notifications/read', as.agent);
+    expect((await notices(as.agent)).unread).toBe(0);
   });
 
   it('해결된 비슷한 요청을 제안한다', async () => {
@@ -507,6 +529,5 @@ describe('알림·유사 요청', () => {
     const id = await create({ title: `${title} 고장` });
     const res = await send('GET', `/tickets/${id}/similar`, as.agent);
     expect(res.json().map((t: { id: number }) => t.id)).toContain(solved);
-    expect((await send('GET', `/tickets/${id}/similar`, as.employee)).statusCode).toBe(403);
   });
 });

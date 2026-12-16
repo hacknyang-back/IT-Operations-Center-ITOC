@@ -18,7 +18,15 @@ function handleExpiredSession(err: Error) {
 
 const queryClient = new QueryClient({
   queryCache: new QueryCache({ onError: handleExpiredSession }),
-  mutationCache: new MutationCache({ onError: handleExpiredSession }),
+  mutationCache: new MutationCache({
+    onError: handleExpiredSession,
+    // 저장에 성공했든 충돌로 실패했든 화면을 최신 상태로 맞춘다.
+    onSettled: () =>
+      queryClient.invalidateQueries({
+        // 접수 화면의 토큰은 바꾸지 않는다. 응답을 못 받아 다시 보낼 때 같은 토큰이어야 중복 접수가 막힌다.
+        predicate: ({ queryKey }) => queryKey[0] !== 'session' && queryKey[0] !== 'intake-context',
+      }),
+  }),
   defaultOptions: { queries: { retry: 1 } },
 });
 const router = createRouter({ routeTree, context: { queryClient } });

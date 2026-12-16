@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import type { UserRole } from '@itoc/shared';
 import { buildApp } from '../src/app.ts';
 import { createDb, type Db } from '../src/db/client.ts';
-import { users } from '../src/db/schema.ts';
+import { employees, users } from '../src/db/schema.ts';
 import { createSession, csrfTokenFor, SESSION_COOKIE } from '../src/plugins/auth.ts';
 import { testAppUrl, testOwnerUrl } from './db-urls.ts';
 
@@ -17,7 +17,7 @@ function connect(url: string) {
 export const connectApp = () => connect(testAppUrl);
 export const connectOwner = () => connect(testOwnerUrl);
 
-/** 테스트끼리 겹치지 않는 사용자를 만든다. */
+/** 테스트끼리 겹치지 않는 IT팀 계정을 만든다. */
 export async function createUser(
   db: Db,
   values: Partial<typeof users.$inferInsert> & { role?: UserRole } = {},
@@ -26,9 +26,9 @@ export async function createUser(
   const [user] = await db
     .insert(users)
     .values({
-      employeeNo: key,
       loginId: key,
       name: '테스트',
+      role: 'AGENT',
       passwordHash: 'x',
       mustChangePassword: false,
       ...values,
@@ -38,8 +38,17 @@ export async function createUser(
   return user;
 }
 
+export async function createEmployee(db: Db, values: Partial<typeof employees.$inferInsert> = {}) {
+  const [employee] = await db
+    .insert(employees)
+    .values({ employeeNo: randomUUID().slice(0, 8), name: '김직원', ...values })
+    .returning();
+  if (!employee) throw new Error('직원을 만들지 못했습니다.');
+  return employee;
+}
+
 export const attachmentDir = mkdtempSync(join(tmpdir(), 'itoc-test-'));
-const sessionSecret = 'test-secret-test-secret-test-secret';
+export const sessionSecret = 'test-secret-test-secret-test-secret';
 
 export function buildTestApp(databaseUrl = testAppUrl) {
   return buildApp({ databaseUrl, attachmentDir, sessionSecret, cookieSecure: true });

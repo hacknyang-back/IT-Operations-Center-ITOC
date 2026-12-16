@@ -10,12 +10,23 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as AppRouteImport } from './routes/_app'
+import { Route as PortalRouteImport } from './routes/_portal'
 import { Route as ChangePasswordRouteImport } from './routes/change-password'
 import { Route as LoginRouteImport } from './routes/login'
-import { Route as AppIndexRouteImport } from './routes/_app/index'
+import { Route as AppNotificationsRouteImport } from './routes/_app/notifications'
+import { Route as PortalIndexRouteImport } from './routes/_portal/index'
+import { Route as PortalLookupRouteImport } from './routes/_portal/lookup'
+import { Route as AppTicketsIndexRouteImport } from './routes/_app/tickets.index'
+import { Route as AppTicketsIdRouteImport } from './routes/_app/tickets.$id'
+import { Route as AppTicketsNewRouteImport } from './routes/_app/tickets.new'
+import { Route as PortalRequestsTicketNoRouteImport } from './routes/_portal/requests.$ticketNo'
 
 const AppRoute = AppRouteImport.update({
   id: '/_app',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PortalRoute = PortalRouteImport.update({
+  id: '/_portal',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ChangePasswordRoute = ChangePasswordRouteImport.update({
@@ -28,39 +39,119 @@ const LoginRoute = LoginRouteImport.update({
   path: '/login',
   getParentRoute: () => rootRouteImport,
 } as any)
-const AppIndexRoute = AppIndexRouteImport.update({
+const AppNotificationsRoute = AppNotificationsRouteImport.update({
+  id: '/notifications',
+  path: '/notifications',
+  getParentRoute: () => AppRoute,
+} as any)
+const PortalIndexRoute = PortalIndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => PortalRoute,
+} as any)
+const PortalLookupRoute = PortalLookupRouteImport.update({
+  id: '/lookup',
+  path: '/lookup',
+  getParentRoute: () => PortalRoute,
+} as any)
+const AppTicketsIndexRoute = AppTicketsIndexRouteImport.update({
+  id: '/tickets/',
+  path: '/tickets/',
   getParentRoute: () => AppRoute,
+} as any)
+const AppTicketsIdRoute = AppTicketsIdRouteImport.update({
+  id: '/tickets/$id',
+  path: '/tickets/$id',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppTicketsNewRoute = AppTicketsNewRouteImport.update({
+  id: '/tickets/new',
+  path: '/tickets/new',
+  getParentRoute: () => AppRoute,
+} as any)
+const PortalRequestsTicketNoRoute = PortalRequestsTicketNoRouteImport.update({
+  id: '/requests/$ticketNo',
+  path: '/requests/$ticketNo',
+  getParentRoute: () => PortalRoute,
 } as any)
 
 export interface FileRoutesByFullPath {
-  '/': typeof AppIndexRoute
+  '/': typeof PortalIndexRoute
   '/change-password': typeof ChangePasswordRoute
   '/login': typeof LoginRoute
+  '/notifications': typeof AppNotificationsRoute
+  '/lookup': typeof PortalLookupRoute
+  '/tickets/$id': typeof AppTicketsIdRoute
+  '/tickets/new': typeof AppTicketsNewRoute
+  '/requests/$ticketNo': typeof PortalRequestsTicketNoRoute
+  '/tickets/': typeof AppTicketsIndexRoute
 }
 export interface FileRoutesByTo {
+  '/': typeof PortalIndexRoute
   '/change-password': typeof ChangePasswordRoute
   '/login': typeof LoginRoute
-  '/': typeof AppIndexRoute
+  '/notifications': typeof AppNotificationsRoute
+  '/lookup': typeof PortalLookupRoute
+  '/tickets/$id': typeof AppTicketsIdRoute
+  '/tickets/new': typeof AppTicketsNewRoute
+  '/requests/$ticketNo': typeof PortalRequestsTicketNoRoute
+  '/tickets': typeof AppTicketsIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/_app': typeof AppRouteWithChildren
+  '/_portal': typeof PortalRouteWithChildren
   '/change-password': typeof ChangePasswordRoute
   '/login': typeof LoginRoute
-  '/_app/': typeof AppIndexRoute
+  '/_app/notifications': typeof AppNotificationsRoute
+  '/_portal/lookup': typeof PortalLookupRoute
+  '/_portal/': typeof PortalIndexRoute
+  '/_app/tickets/$id': typeof AppTicketsIdRoute
+  '/_app/tickets/new': typeof AppTicketsNewRoute
+  '/_portal/requests/$ticketNo': typeof PortalRequestsTicketNoRoute
+  '/_app/tickets/': typeof AppTicketsIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/change-password' | '/login'
+  fullPaths:
+    | '/'
+    | '/change-password'
+    | '/login'
+    | '/notifications'
+    | '/lookup'
+    | '/tickets/$id'
+    | '/tickets/new'
+    | '/requests/$ticketNo'
+    | '/tickets/'
   fileRoutesByTo: FileRoutesByTo
-  to: '/change-password' | '/login' | '/'
-  id: '__root__' | '/_app' | '/change-password' | '/login' | '/_app/'
+  to:
+    | '/'
+    | '/change-password'
+    | '/login'
+    | '/notifications'
+    | '/lookup'
+    | '/tickets/$id'
+    | '/tickets/new'
+    | '/requests/$ticketNo'
+    | '/tickets'
+  id:
+    | '__root__'
+    | '/_app'
+    | '/_portal'
+    | '/change-password'
+    | '/login'
+    | '/_app/notifications'
+    | '/_portal/lookup'
+    | '/_portal/'
+    | '/_app/tickets/$id'
+    | '/_app/tickets/new'
+    | '/_portal/requests/$ticketNo'
+    | '/_app/tickets/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   AppRoute: typeof AppRouteWithChildren
+  PortalRoute: typeof PortalRouteWithChildren
   ChangePasswordRoute: typeof ChangePasswordRoute
   LoginRoute: typeof LoginRoute
 }
@@ -72,6 +163,13 @@ declare module '@tanstack/react-router' {
       path: ''
       fullPath: '/'
       preLoaderRoute: typeof AppRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/_portal': {
+      id: '/_portal'
+      path: ''
+      fullPath: '/'
+      preLoaderRoute: typeof PortalRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/change-password': {
@@ -88,28 +186,92 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LoginRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/_app/': {
-      id: '/_app/'
+    '/_app/notifications': {
+      id: '/_app/notifications'
+      path: '/notifications'
+      fullPath: '/notifications'
+      preLoaderRoute: typeof AppNotificationsRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_portal/': {
+      id: '/_portal/'
       path: '/'
       fullPath: '/'
-      preLoaderRoute: typeof AppIndexRouteImport
+      preLoaderRoute: typeof PortalIndexRouteImport
+      parentRoute: typeof PortalRoute
+    }
+    '/_portal/lookup': {
+      id: '/_portal/lookup'
+      path: '/lookup'
+      fullPath: '/lookup'
+      preLoaderRoute: typeof PortalLookupRouteImport
+      parentRoute: typeof PortalRoute
+    }
+    '/_app/tickets/': {
+      id: '/_app/tickets/'
+      path: '/tickets'
+      fullPath: '/tickets/'
+      preLoaderRoute: typeof AppTicketsIndexRouteImport
       parentRoute: typeof AppRoute
+    }
+    '/_app/tickets/$id': {
+      id: '/_app/tickets/$id'
+      path: '/tickets/$id'
+      fullPath: '/tickets/$id'
+      preLoaderRoute: typeof AppTicketsIdRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/tickets/new': {
+      id: '/_app/tickets/new'
+      path: '/tickets/new'
+      fullPath: '/tickets/new'
+      preLoaderRoute: typeof AppTicketsNewRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_portal/requests/$ticketNo': {
+      id: '/_portal/requests/$ticketNo'
+      path: '/requests/$ticketNo'
+      fullPath: '/requests/$ticketNo'
+      preLoaderRoute: typeof PortalRequestsTicketNoRouteImport
+      parentRoute: typeof PortalRoute
     }
   }
 }
 
 interface AppRouteChildren {
-  AppIndexRoute: typeof AppIndexRoute
+  AppNotificationsRoute: typeof AppNotificationsRoute
+  AppTicketsIdRoute: typeof AppTicketsIdRoute
+  AppTicketsNewRoute: typeof AppTicketsNewRoute
+  AppTicketsIndexRoute: typeof AppTicketsIndexRoute
 }
 
 const AppRouteChildren: AppRouteChildren = {
-  AppIndexRoute: AppIndexRoute,
+  AppNotificationsRoute: AppNotificationsRoute,
+  AppTicketsIdRoute: AppTicketsIdRoute,
+  AppTicketsNewRoute: AppTicketsNewRoute,
+  AppTicketsIndexRoute: AppTicketsIndexRoute,
 }
 
 const AppRouteWithChildren = AppRoute._addFileChildren(AppRouteChildren)
 
+interface PortalRouteChildren {
+  PortalLookupRoute: typeof PortalLookupRoute
+  PortalIndexRoute: typeof PortalIndexRoute
+  PortalRequestsTicketNoRoute: typeof PortalRequestsTicketNoRoute
+}
+
+const PortalRouteChildren: PortalRouteChildren = {
+  PortalLookupRoute: PortalLookupRoute,
+  PortalIndexRoute: PortalIndexRoute,
+  PortalRequestsTicketNoRoute: PortalRequestsTicketNoRoute,
+}
+
+const PortalRouteWithChildren =
+  PortalRoute._addFileChildren(PortalRouteChildren)
+
 const rootRouteChildren: RootRouteChildren = {
   AppRoute: AppRouteWithChildren,
+  PortalRoute: PortalRouteWithChildren,
   ChangePasswordRoute: ChangePasswordRoute,
   LoginRoute: LoginRoute,
 }

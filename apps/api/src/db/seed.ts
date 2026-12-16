@@ -1,4 +1,10 @@
-import type { TicketKind, TicketPriority, TicketStatus, UserRole } from '@itoc/shared';
+import type {
+  IdentityMethod,
+  TicketKind,
+  TicketPriority,
+  TicketStatus,
+  UserRole,
+} from '@itoc/shared';
 import { count, sql } from 'drizzle-orm';
 import type { PgTable } from 'drizzle-orm/pg-core';
 import { requireEnv } from '../env.ts';
@@ -19,6 +25,8 @@ const REQUEST_COUNT = 1200;
 const INTERNAL_COUNT = 150;
 
 type Row<T extends PgTable> = T['$inferInsert'];
+/** 숫자는 IT팀 계정 id */
+type SeedActor = number | 'REQUESTER' | 'SYSTEM';
 
 export interface SeedInput {
   seed: number;
@@ -113,40 +121,49 @@ export function generateSeed({ seed, now, passwordHash, categories, slaMinutes }
   const storageId = data.DEPARTMENTS.length + 2;
   const itDepartmentId = data.DEPARTMENTS.length;
 
-  const users: (Row<typeof s.users> & { id: number })[] = [];
-  const addUser = (
-    loginId: string,
+  // 직원 대장에는 IT팀도 있지만, 로그인 계정(users)은 IT팀만 갖는다.
+  const employees: (Row<typeof s.employees> & { id: number })[] = [];
+  const addEmployee = (
     employeeNo: string,
-    role: UserRole,
     departmentId: number,
     name = rng.pick(data.SURNAMES) + rng.pick(data.GIVEN_NAMES),
   ) => {
-    const id = users.length + 1;
-    users.push({
+    const id = employees.length + 1;
+    employees.push({
       id,
       employeeNo,
-      loginId,
       name,
-      email: `${loginId}@itoc.example`,
       phone: `내선 ${2000 + id}`,
       departmentId,
       locationId: departmentId,
+    });
+    return id;
+  };
+  const users: (Row<typeof s.users> & { id: number })[] = [];
+  const addUser = (loginId: string, role: UserRole, name: string) => {
+    const id = users.length + 1;
+    const employeeId = addEmployee(`IT${pad(id, 3)}`, itDepartmentId, name);
+    users.push({
+      id,
+      loginId,
+      name,
       role,
+      employeeId,
       passwordHash,
-      mustChangePassword: role === 'EMPLOYEE' && loginId !== 'emp001',
+      mustChangePassword: loginId === 'agent04', // 최초 비밀번호 변경을 시연하는 계정
     });
     return id;
   };
   const agentIds = ['A', 'B', 'C', 'D'].map((letter, i) =>
-    addUser(`agent0${i + 1}`, `IT${pad(i + 1, 3)}`, 'AGENT', itDepartmentId, `담당자 ${letter}`),
+    addUser(`agent0${i + 1}`, 'AGENT', `담당자 ${letter}`),
   );
-  const leadId = addUser('lead', 'IT005', 'LEAD', itDepartmentId, '이팀장');
-  const adminId = addUser('admin', 'IT006', 'ADMIN', itDepartmentId, '김관리');
+  const leadId = addUser('lead', 'LEAD', '이팀장');
+  const adminId = addUser('admin', 'ADMIN', '김관리');
+  const employeeIdOf = (userId: number | undefined) => users[(userId ?? 0) - 1]?.employeeId;
   const employeeIds: number[] = [];
   data.DEPARTMENTS.forEach(({ headcount }, i) => {
     for (let n = 0; n < headcount; n += 1) {
-      const no = pad(employeeIds.length + 1, 3);
-      employeeIds.push(addUser(`emp${no}`, `E${no}`, 'EMPLOYEE', i + 1));
+      employeeIds.push(addEmployee(`E${pad(employeeIds.length + 1, 3)}`, i + 1));
     }
   });
 
@@ -177,14 +194,14 @@ export function generateSeed({ seed, now, passwordHash, categories, slaMinutes }
     assets.push(asset);
     return asset;
   };
-  const addAssignment = (assetId: number, userId: number, from: number, until?: number) => {
-    const user = users[userId - 1];
+  const addAssignment = (assetId: number, employeeId: number, from: number, until?: number) => {
+    const employee = employees[employeeId - 1];
     assetAssignments.push({
       id: assetAssignments.length + 1,
       assetId,
-      userId,
-      departmentId: user?.departmentId,
-      locationId: user?.locationId,
+      employeeId,
+      departmentId: employee?.departmentId,
+      locationId: employee?.locationId,
       assignedAt: at(from),
       returnedAt: until ? at(until) : undefined,
       assignedBy: adminId,
@@ -203,23 +220,23 @@ export function generateSeed({ seed, now, passwordHash, categories, slaMinutes }
   };
 
   /** 직원 → 현재 쓰는 PC */
-  const pcByUser = new Map<number, { id: number; since: number }>();
-  for (const user of users) {
+  const pcByEmployee = new Map<number, { id: number; since: number }>();
+  for (const employee of employees) {
     const since = toBusinessTime(today - rng.int(120, 800) * DAY + rng.int(0, 8) * HOUR);
     const reused = rng.chance(0.12);
     const acquired = since - (reused ? rng.int(200, 500) : rng.int(3, 30)) * DAY;
     const pc = addPc(acquired, {
       status: 'IN_USE',
-      currentUserId: user.id,
-      departmentId: user.departmentId,
-      locationId: user.locationId,
+      currentEmployeeId: employee.id,
+      departmentId: employee.departmentId,
+      locationId: employee.locationId,
       updatedAt: at(since),
     });
     if (reused) {
       addAssignment(pc.id, rng.pick(employeeIds), acquired + 2 * DAY, since - rng.int(1, 20) * DAY);
     }
-    addAssignment(pc.id, user.id, since);
-    pcByUser.set(user.id, { id: pc.id, since });
+    addAssignment(pc.id, employee.id, since);
+    pcByEmployee.set(employee.id, { id: pc.id, since });
   }
   for (const status of [
     'SPARE',
@@ -314,29 +331,33 @@ export function generateSeed({ seed, now, passwordHash, categories, slaMinutes }
   for (const asset of assets) {
     const common = { assetId: asset.id, hostname: asset.hostname, macAddress: mac(asset.id) };
     const role = networkDeviceDetails.find((d) => d.assetId === asset.id);
-    if (asset.currentUserId) {
-      const since = pcByUser.get(asset.currentUserId)?.since ?? today;
+    if (asset.currentEmployeeId) {
+      const since = pcByEmployee.get(asset.currentEmployeeId)?.since ?? today;
       const upperFloor = ['4층', '5층'].includes(
         locations[(asset.locationId ?? 1) - 1]?.floor ?? '',
       );
       addIp(
         upperFloor ? 'OFFICE_B' : 'OFFICE_A',
-        { ...common, ownerUserId: asset.currentUserId, purpose: 'USER' },
+        { ...common, ownerEmployeeId: asset.currentEmployeeId, purpose: 'USER' },
         at(since),
       );
     } else if (asset.type === 'PRINTER') {
-      addIp('PRINTER', { ...common, ownerUserId: agentIds[2], purpose: 'PRINTER' });
+      addIp('PRINTER', {
+        ...common,
+        ownerEmployeeId: employeeIdOf(agentIds[2]),
+        purpose: 'PRINTER',
+      });
     } else if (asset.type === 'SERVER') {
-      addIp('SERVER', { ...common, ownerUserId: agentIds[2], purpose: 'SERVER' });
+      addIp('SERVER', { ...common, ownerEmployeeId: employeeIdOf(agentIds[2]), purpose: 'SERVER' });
       addIp('MGMT', {
         ...common,
         hostname: `${asset.hostname}-mgmt`,
         macAddress: mac(asset.id, 1),
-        ownerUserId: agentIds[2],
+        ownerEmployeeId: employeeIdOf(agentIds[2]),
         purpose: 'MGMT',
       });
     } else if (role) {
-      addIp('MGMT', { ...common, ownerUserId: agentIds[1], purpose: 'MGMT' });
+      addIp('MGMT', { ...common, ownerEmployeeId: employeeIdOf(agentIds[1]), purpose: 'MGMT' });
     }
   }
   nextHost.set('WIFI', 200);
@@ -402,7 +423,7 @@ export function generateSeed({ seed, now, passwordHash, categories, slaMinutes }
     const agentId = agentIds[agent] as number;
     const book = agendas[agent] as ReturnType<typeof createAgenda>;
     const byPhone = isRequest && rng.chance(0.1); // 전화 접수를 담당자가 대신 등록
-    const requester = requesterId ? users[requesterId - 1] : undefined;
+    const requester = requesterId ? employees[requesterId - 1] : undefined;
 
     const ticket = {
       id,
@@ -414,8 +435,13 @@ export function generateSeed({ seed, now, passwordHash, categories, slaMinutes }
       priority: category.defaultPriority,
       status: 'NEW' as TicketStatus,
       requesterId,
+      requesterName: requester?.name,
       requesterDepartmentId: requester?.departmentId,
-      createdBy: isRequest && !byPhone ? (requesterId as number) : agentId,
+      channel: !isRequest ? undefined : byPhone ? ('PHONE' as const) : ('PORTAL' as const),
+      createdBy: isRequest && !byPhone ? undefined : agentId,
+      identityMethod: undefined as IdentityMethod | undefined,
+      identityVerifiedBy: undefined as number | undefined,
+      identityVerifiedAt: undefined as Date | undefined,
       assigneeId: undefined as number | undefined,
       isSensitive: code === 'ACCOUNT' && rng.chance(0.05),
       contactPhone: requester?.phone,
@@ -434,24 +460,24 @@ export function generateSeed({ seed, now, passwordHash, categories, slaMinutes }
     /** 아직 오지 않은 시각의 일은 일어나지 않은 것으로 하고 false를 돌려준다. */
     const event = (
       ms: number,
-      actorId: number | null,
+      actor: SeedActor,
       values: Omit<Row<typeof s.ticketEvents>, 'id' | 'ticketId' | 'actorId' | 'createdAt'>,
     ) => {
       if (ms > nowMs) return false;
       ticketEvents.push({
         id: ticketEvents.length + 1,
         ticketId: id,
-        actorId,
+        actorId: typeof actor === 'number' ? actor : null,
+        byRequester: actor === 'REQUESTER',
         createdAt: at(ms),
         ...values,
       });
       ticket.updatedAt = at(ms);
       return true;
     };
-    const move = (ms: number, actorId: number | null, to: TicketStatus, reason?: string) => {
+    const move = (ms: number, actor: SeedActor, to: TicketStatus, reason?: string) => {
       const type = ticket.status === 'RESOLVED' && to === 'IN_PROGRESS' ? 'REOPEN' : 'STATUS';
-      if (!event(ms, actorId, { type, fromValue: ticket.status, toValue: to, reason }))
-        return false;
+      if (!event(ms, actor, { type, fromValue: ticket.status, toValue: to, reason })) return false;
       ticket.status = to;
       if (to === 'RESOLVED') {
         ticket.resolvedAt = at(ms);
@@ -464,12 +490,12 @@ export function generateSeed({ seed, now, passwordHash, categories, slaMinutes }
       }
       return true;
     };
-    const comment = (ms: number, authorId: number, body: string, isInternal = false) => {
+    const comment = (ms: number, author: SeedActor, body: string, isInternal = false) => {
       if (ms > nowMs) return;
       ticketComments.push({
         id: ticketComments.length + 1,
         ticketId: id,
-        authorId,
+        authorId: typeof author === 'number' ? author : null,
         body,
         isInternal,
         createdAt: at(ms),
@@ -491,10 +517,10 @@ export function generateSeed({ seed, now, passwordHash, categories, slaMinutes }
     const dueFrom = (priority: TicketPriority) => at(created + slaMinutes[priority] * MINUTE);
 
     ticket.dueAt = dueFrom(ticket.priority);
-    event(created, ticket.createdBy, { type: 'CREATED', toValue: 'NEW' });
+    event(created, ticket.createdBy ?? 'REQUESTER', { type: 'CREATED', toValue: 'NEW' });
 
     if (requester && code !== 'ACCOUNT' && rng.chance(0.85)) {
-      const pc = pcByUser.get(requester.id);
+      const pc = pcByEmployee.get(requester.id);
       const assetId =
         code === 'PRINTER' ? printerByLocation.get(requester.locationId ?? 0) : pc?.id;
       if (assetId) {
@@ -510,7 +536,7 @@ export function generateSeed({ seed, now, passwordHash, categories, slaMinutes }
     const recent = created > today - 14 * DAY;
     if (requesterId && created > today - 2 * DAY && rng.chance(0.3)) return; // 미배정
     if (requesterId && rng.chance(0.03)) {
-      move(created + rng.int(5, 60) * MINUTE, requesterId, 'CANCELED');
+      move(created + rng.int(5, 60) * MINUTE, 'REQUESTER', 'CANCELED');
       return;
     }
 
@@ -536,13 +562,20 @@ export function generateSeed({ seed, now, passwordHash, categories, slaMinutes }
     if (requesterId && rng.chance(0.4)) {
       comment(assigned + MINUTE, agentId, rng.pick(data.AGENT_COMMENTS));
       if (rng.chance(0.4)) {
-        comment(assigned + rng.int(3, 30) * MINUTE, requesterId, rng.pick(data.REQUESTER_COMMENTS));
+        comment(assigned + rng.int(3, 30) * MINUTE, 'REQUESTER', rng.pick(data.REQUESTER_COMMENTS));
       }
     }
     if (recent && rng.chance(0.06)) return; // 착수 지연
 
     // 처리
     let slot = session(assigned + rng.int(5, 120) * MINUTE);
+    if (code === 'ACCOUNT') {
+      const method = rng.pick(['CALLBACK', 'CALLBACK', 'IN_PERSON'] as const);
+      if (!event(slot.start, agentId, { type: 'IDENTITY', toValue: method })) return;
+      ticket.identityMethod = method;
+      ticket.identityVerifiedBy = agentId;
+      ticket.identityVerifiedAt = at(slot.start);
+    }
     if (!move(slot.start, agentId, 'IN_PROGRESS')) return;
     work(slot);
     if (rng.chance(0.15)) comment(slot.end, agentId, rng.pick(data.INTERNAL_NOTES), true);
@@ -558,19 +591,20 @@ export function generateSeed({ seed, now, passwordHash, categories, slaMinutes }
 
     if (requesterId && rng.chance(0.06)) {
       const reopened = slot.end + rng.int(1, 20) * HOUR;
-      if (!move(reopened, requesterId, 'IN_PROGRESS', rng.pick(data.REOPEN_REASONS))) return;
+      if (!move(reopened, 'REQUESTER', 'IN_PROGRESS', rng.pick(data.REOPEN_REASONS))) return;
       slot = session(reopened + rng.int(10, 120) * MINUTE);
       work(slot);
       if (!move(slot.end, agentId, 'RESOLVED')) return;
     }
     if (!requesterId) move(slot.end + rng.int(1, 30) * MINUTE, agentId, 'CLOSED');
-    else if (rng.chance(0.75)) move(slot.end + rng.int(10, 2880) * MINUTE, requesterId, 'CLOSED');
-    else move(slot.end + 7 * DAY, null, 'CLOSED');
+    else if (rng.chance(0.75)) move(slot.end + rng.int(10, 2880) * MINUTE, 'REQUESTER', 'CLOSED');
+    else move(slot.end + 7 * DAY, 'SYSTEM', 'CLOSED');
   }
 
   return {
     departments,
     locations,
+    employees,
     users,
     assets,
     assetAssignments,

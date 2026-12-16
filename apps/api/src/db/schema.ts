@@ -3,11 +3,13 @@ import {
   ASSET_STATUSES,
   ASSET_TYPES,
   DATA_MODES,
+  IDENTITY_METHODS,
   IP_ACTIONS,
   IP_STATUSES,
   LOCALES,
   REPORT_FORMATS,
   THEMES,
+  TICKET_CHANNELS,
   TICKET_EVENT_TYPES,
   TICKET_KINDS,
   TICKET_PRIORITIES,
@@ -36,6 +38,7 @@ import {
   timestamp,
   unique,
   uniqueIndex,
+  uuid,
 } from 'drizzle-orm/pg-core';
 
 const citext = customType<{ data: string }>({ dataType: () => 'citext' });
@@ -81,18 +84,33 @@ export const locations = pgTable(
   (t) => [unique('locations_place_unique').on(t.building, t.floor, t.room).nullsNotDistinct()],
 );
 
+/** 직원 대장. 로그인 계정이 아니라 요청·장비·IP를 사람과 연결하는 업무 정보다. */
+export const employees = pgTable(
+  'employees',
+  {
+    id: serial().primaryKey(),
+    employeeNo: citext().notNull().unique('employees_employee_no_unique'),
+    name: text().notNull(),
+    phone: text(),
+    departmentId: integer().references(() => departments.id),
+    locationId: integer().references(() => locations.id),
+    isActive: boolean().notNull().default(true),
+    ...mutable(),
+  },
+  (t) => [index().on(t.departmentId)],
+);
+
+/** IT팀(담당자·팀장·관리자)의 로그인 계정 */
 export const users = pgTable(
   'users',
   {
     id: serial().primaryKey(),
-    employeeNo: text().notNull().unique('users_employee_no_unique'),
     loginId: citext().notNull().unique('users_login_id_unique'),
     name: text().notNull(),
-    email: citext().unique(),
-    phone: text(),
-    departmentId: integer().references(() => departments.id),
-    locationId: integer().references(() => locations.id),
-    role: userRole().notNull().default('EMPLOYEE'),
+    role: userRole().notNull(),
+    employeeId: integer()
+      .unique('users_employee_unique')
+      .references(() => employees.id),
     passwordHash: text().notNull(),
     mustChangePassword: boolean().notNull().default(true),
     isActive: boolean().notNull().default(true),
@@ -124,6 +142,19 @@ export const sessions = pgTable(
   (t) => [index().on(t.userId)],
 );
 
+/** 로그인하지 않은 요청자의 브라우저. 확인코드를 맞히거나 직접 접수한 요청만 볼 수 있다. */
+export const requesterSessions = pgTable(
+  'requester_sessions',
+  {
+    id: text().primaryKey(), // sha256(token)
+    /** true = "이 PC에서 기억하기" */
+    remember: boolean().notNull(),
+    expiresAt: tstz().notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [index().on(t.expiresAt)],
+);
+
 // ── 요청·자체 업무 ───────────────────────────────────────────────
 
 export const categories = pgTable('categories', {
@@ -132,6 +163,8 @@ export const categories = pgTable('categories', {
   code: text().notNull().unique(),
   name: text().notNull(),
   defaultPriority: ticketPriority().notNull().default('P3'),
+  /** 계정 초기화·권한 변경처럼 본인 확인을 기록해야 처리할 수 있는 분류 */
+  requiresIdentityCheck: boolean().notNull().default(false),
   keywords: text().array().notNull().default([]),
   sortOrder: integer().notNull().default(0),
   isActive: boolean().notNull().default(true),
@@ -170,12 +203,23 @@ export const tickets = pgTable(
       .references(() => categories.id),
     priority: ticketPriority().notNull(),
     status: ticketStatus().notNull().default('NEW'),
-    requesterId: integer().references(() => users.id),
+    /** 직원 대장과 연결되지 않았으면 NULL. 이름은 requesterName에 항상 있다. */
+    requesterId: integer().references(() => employees.id),
+    /** 접수 시점 이름. 직원 대장에서 찾지 못한 요청도 이 이름으로 접수된다. */
+    requesterName: text(),
     /** 접수 시점 부서. 이후 부서 이동이 과거 보고서를 바꾸지 않게 한다. */
     requesterDepartmentId: integer().references(() => departments.id),
-    createdBy: integer()
-      .notNull()
-      .references(() => users.id),
+    /** 대신 등록한 IT 담당자. NULL = 직원이 직접 접수 */
+    createdBy: integer().references(() => users.id),
+    channel: text({ enum: TICKET_CHANNELS }),
+    /** 접수한 PC의 주소. 참고 정보이며 본인 인증이 아니다. */
+    clientIp: inet(),
+    /** 같은 접수 화면에서 두 번 보내도 한 건만 만든다. */
+    submissionId: uuid().unique('tickets_submission_unique'),
+    accessCodeHash: text(),
+    identityMethod: text({ enum: IDENTITY_METHODS }),
+    identityVerifiedBy: integer().references(() => users.id),
+    identityVerifiedAt: tstz(),
     assigneeId: integer().references(() => users.id),
     isSensitive: boolean().notNull().default(false),
     contactPhone: text(),
@@ -193,7 +237,16 @@ export const tickets = pgTable(
   (t) => [
     check(
       'tickets_requester_by_kind',
-      sql`(${t.kind} = 'REQUEST') = (${t.requesterId} IS NOT NULL)`,
+      sql`(${t.kind} = 'REQUEST') = (${t.requesterName} IS NOT NULL) AND (${t.kind} = 'REQUEST' OR ${t.requesterId} IS NULL)`,
+    ),
+    check(
+      'tickets_channel_by_kind',
+      sql`(${t.kind} = 'REQUEST') = (${t.channel} IS NOT NULL) AND (${t.createdBy} IS NOT NULL OR ${t.channel} = 'PORTAL')`,
+    ),
+    check('tickets_channel', sql`${t.channel} IN ('PORTAL','PHONE','IN_PERSON')`),
+    check(
+      'tickets_identity_complete',
+      sql`num_nonnulls(${t.identityMethod}, ${t.identityVerifiedBy}, ${t.identityVerifiedAt}) IN (0, 3)`,
     ),
     check(
       'tickets_resolution_required',
@@ -211,14 +264,25 @@ const ticketRef = () =>
     .notNull()
     .references(() => tickets.id, { onDelete: 'cascade' });
 
+export const requesterSessionTickets = pgTable(
+  'requester_session_tickets',
+  {
+    sessionId: text()
+      .notNull()
+      .references(() => requesterSessions.id, { onDelete: 'cascade' }),
+    ticketId: ticketRef(),
+    /** 이 브라우저가 마지막으로 본 시각. 이후의 IT팀 답변을 '새 소식'으로 표시한다. */
+    seenAt: createdAt(),
+  },
+  (t) => [primaryKey({ columns: [t.sessionId, t.ticketId] }), index().on(t.ticketId)],
+);
+
 export const ticketComments = pgTable(
   'ticket_comments',
   {
     id: bigserial({ mode: 'number' }).primaryKey(),
     ticketId: ticketRef(),
-    authorId: integer()
-      .notNull()
-      .references(() => users.id),
+    authorId: integer().references(() => users.id), // NULL = 요청자
     body: text().notNull(),
     isInternal: boolean().notNull().default(false),
     createdAt: createdAt(),
@@ -231,7 +295,8 @@ export const ticketEvents = pgTable(
   {
     id: bigserial({ mode: 'number' }).primaryKey(),
     ticketId: ticketRef(),
-    actorId: integer().references(() => users.id), // NULL = 시스템
+    actorId: integer().references(() => users.id), // NULL = 요청자 또는 시스템
+    byRequester: boolean().notNull().default(false),
     type: text({ enum: TICKET_EVENT_TYPES }).notNull(),
     fromValue: text(),
     toValue: text(),
@@ -274,9 +339,7 @@ export const attachments = pgTable(
     ticketId: ticketRef(),
     commentId: bigint({ mode: 'number' }).references(() => ticketComments.id),
     workLogId: bigint({ mode: 'number' }).references(() => workLogs.id),
-    uploaderId: integer()
-      .notNull()
-      .references(() => users.id),
+    uploaderId: integer().references(() => users.id), // NULL = 요청자
     originalName: text().notNull(),
     storageKey: text().notNull().unique('attachments_storage_key_unique'),
     mimeType: text().notNull(),
@@ -303,7 +366,7 @@ export const assets = pgTable(
     serialNo: text(),
     hostname: text(),
     status: assetStatus().notNull().default('SPARE'),
-    currentUserId: integer().references(() => users.id), // 열린 지급 이력의 캐시
+    currentEmployeeId: integer().references(() => employees.id), // 열린 지급 이력의 캐시
     departmentId: integer().references(() => departments.id),
     locationId: integer().references(() => locations.id),
     acquiredOn: date(),
@@ -315,7 +378,7 @@ export const assets = pgTable(
   },
   (t) => [
     unique('assets_serial_unique').on(t.manufacturer, t.serialNo),
-    index().on(t.currentUserId),
+    index().on(t.currentEmployeeId),
   ],
 );
 
@@ -336,7 +399,7 @@ export const assetAssignments = pgTable(
     assetId: integer()
       .notNull()
       .references(() => assets.id),
-    userId: integer().references(() => users.id),
+    employeeId: integer().references(() => employees.id),
     departmentId: integer().references(() => departments.id),
     locationId: integer().references(() => locations.id),
     assignedAt: tstz().notNull(),
@@ -356,7 +419,7 @@ export const assetAssignments = pgTable(
     uniqueIndex('one_open_assignment_per_asset')
       .on(t.assetId)
       .where(sql`${t.returnedAt} IS NULL`),
-    index().on(t.userId),
+    index().on(t.employeeId),
   ],
 );
 
@@ -367,9 +430,7 @@ export const ticketAssets = pgTable(
     assetId: integer()
       .notNull()
       .references(() => assets.id),
-    linkedBy: integer()
-      .notNull()
-      .references(() => users.id),
+    linkedBy: integer().references(() => users.id), // NULL = 요청자
     linkedAt: createdAt(),
   },
   (t) => [primaryKey({ columns: [t.ticketId, t.assetId] }), index().on(t.assetId)],
@@ -417,7 +478,7 @@ export const ipAddresses = pgTable(
     hostname: text(),
     macAddress: macaddr(),
     assetId: integer().references(() => assets.id),
-    ownerUserId: integer().references(() => users.id),
+    ownerEmployeeId: integer().references(() => employees.id),
     purpose: text(),
     note: text(),
     ...mutable(),
@@ -456,8 +517,9 @@ export const auditLogs = pgTable(
   'audit_logs',
   {
     id: bigserial({ mode: 'number' }).primaryKey(),
-    actorId: integer().references(() => users.id),
-    actorRole: userRole(),
+    // 외래 키와 enum을 쓰지 않는다. 계정이 지워지거나 역할 종류가 바뀌어도 기록은 그대로 남아야 한다.
+    actorId: integer(),
+    actorRole: text(),
     action: text().notNull(),
     entityType: text(),
     entityId: text(),

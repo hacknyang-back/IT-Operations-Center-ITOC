@@ -8,7 +8,7 @@ import {
 import { and, eq, isNull, lte, ne, or, sql } from 'drizzle-orm';
 import type { FastifyRequest } from 'fastify';
 import type { Db } from '../../db/client.ts';
-import { departments, sessions, users } from '../../db/schema.ts';
+import { sessions, users } from '../../db/schema.ts';
 import { writeAudit } from '../../lib/audit.ts';
 import { AppError } from '../../lib/errors.ts';
 import { hashPassword, verifyPassword } from '../../lib/password.ts';
@@ -47,12 +47,7 @@ async function recordFailure(
 }
 
 export async function login(db: Db, req: FastifyRequest, { loginId, password }: LoginRequest) {
-  const [found] = await db
-    .select({ user: users, departmentName: departments.name })
-    .from(users)
-    .leftJoin(departments, eq(departments.id, users.departmentId))
-    .where(eq(users.loginId, loginId));
-  const user = found?.user;
+  const [user] = await db.select().from(users).where(eq(users.loginId, loginId));
 
   const matches = await verifyPassword(user?.passwordHash ?? dummyHash, password);
   if (!user?.isActive || isLocked(user)) {
@@ -93,7 +88,7 @@ export async function login(db: Db, req: FastifyRequest, { loginId, password }: 
     });
     return createSession(tx, user.id, { ip: req.ip, userAgent: req.headers['user-agent'] });
   });
-  return { ...session, user: { ...user, departmentName: found?.departmentName ?? null } };
+  return { ...session, user };
 }
 
 export async function logout(db: Db, req: FastifyRequest) {
