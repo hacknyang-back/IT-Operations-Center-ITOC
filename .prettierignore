@@ -1,0 +1,9 @@
+*.md
+docs/
+dist/
+pnpm-lock.yaml
+routeTree.gen.ts
+db/migrations/meta/
+playwright-report/
+test-results/
+.data/
