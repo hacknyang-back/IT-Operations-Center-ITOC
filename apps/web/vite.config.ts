@@ -15,7 +15,10 @@ export default defineConfig({
     host: '0.0.0.0',
     port: 5173,
     strictPort: true,
-    proxy: { '/api': 'http://127.0.0.1:3000' },
+    proxy: {
+      // xfwd: 감사 로그와 속도 제한이 실제 접속 IP를 쓰도록 전달한다.
+      '/api': { target: `http://127.0.0.1:${process.env.API_PORT ?? 3000}`, xfwd: true },
+    },
     // 기본값은 저장소 전체라서 사내망에 .data/(첨부 파일)까지 노출된다.
     fs: { allow: ['.', '../../packages/shared', '../../node_modules'] },
   },
