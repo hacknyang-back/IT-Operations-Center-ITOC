@@ -23,7 +23,7 @@
 |---|---|---|
 | 런타임 | **Node.js 26 LTS** | 2026-12 기준 Active LTS. 프론트·백엔드를 TypeScript 하나로 통일해 Claude가 타입을 끝까지 추적할 수 있다. |
 | 패키지/모노레포 | **pnpm workspaces** | `apps/api`, `apps/web`, `packages/shared`로 나누고 enum·Zod 스키마를 공유. (Node 25+부터 corepack 미포함 → `npm i -g pnpm`) |
-| API 서버 | **Fastify 5 + Zod** (`fastify-type-provider-zod`) | 가볍고 빠름, 스키마 기반 검증, pino 로그가 journald와 잘 맞음. NestJS는 이 규모에 과함. |
+| API 서버 | **Fastify 5 + Zod** (`@fastify/type-provider-zod`) | 가볍고 빠름, 스키마 기반 검증, pino 로그가 journald와 잘 맞음. NestJS는 이 규모에 과함. |
 | DB | **PostgreSQL 18** (PGDG 저장소) | `inet`/`cidr`/`macaddr` 타입, 서브넷 겹침 방지 `EXCLUDE` 제약, 부분 유니크 인덱스, JSONB 감사 로그. IP 대장에 MariaDB보다 확실히 유리. |
 | ORM/마이그레이션 | **Drizzle ORM + drizzle-kit** | SQL에 가까워 집계 쿼리 작성이 쉽고, `inet`/`cidr` 지원. EXCLUDE·트리거는 커스텀 SQL 마이그레이션으로 추가. |
 | 인증 | 자체 계정 + **DB 세션 테이블** (랜덤 토큰, DB엔 SHA-256 해시 저장), **argon2id** 비밀번호 | 계정 비활성화 시 즉시 세션 폐기 가능. AD 연동은 `AuthProvider` 인터페이스로 확장 지점만 둔다. |
@@ -116,6 +116,8 @@ NEW ─배정─▶ ASSIGNED ─착수─▶ IN_PROGRESS ⇄ ON_HOLD(사유 필�
                          재오픈(사유 필수, reopen_count+1) ─▶ IN_PROGRESS
 ```
 - 자체 업무(`kind=INTERNAL`)는 요청자 확인 단계 없이 `RESOLVED → CLOSED`를 담당자/팀장이 처리.
+- 직원은 **본인 요청에 한해** 취소·완료 확인·재오픈만 할 수 있다(4장의 "상태변경"은 그 외 전이). 전이표는 `이전→이후`와 함께 **허용 행위자**도 정의한다.
+- 재오픈하면 `resolved_at`을 NULL로 되돌린다. 다시 해결되면 새 시각을 기록한다.
 - 허용 전이는 `packages/shared/ticketTransitions.ts` 한 곳에 표로 정의하고, 서버는 표에 없는 전이를 409로 거부.
 - 모든 전이는 `ticket_events`에 기록 (누가·언제·이전→이후·사유).
 
@@ -155,7 +157,7 @@ CREATE TABLE departments (
 CREATE TABLE locations (               -- 설치 위치 (건물/층/실)
   id serial PRIMARY KEY,
   building text NOT NULL, floor text, room text,
-  UNIQUE (building, floor, room)
+  UNIQUE NULLS NOT DISTINCT (building, floor, room)   -- 층·실이 NULL이어도 중복 금지
 );
 
 CREATE TABLE users (
@@ -200,6 +202,11 @@ CREATE TABLE categories (               -- PC, 네트워크, SW설치, 프린터
   keywords text[] NOT NULL DEFAULT '{}',   -- 규칙 기반 자동 분류용
   sort_order int NOT NULL DEFAULT 0,
   is_active boolean NOT NULL DEFAULT true
+);
+
+CREATE TABLE sla_targets (               -- 우선순위별 목표 시간(관리자가 변경). due_at 계산의 유일한 원천
+  priority ticket_priority PRIMARY KEY,
+  target_minutes int NOT NULL CHECK (target_minutes > 0)
 );
 
 CREATE TABLE ticket_counters (          -- 연도별 요청번호 채번 (동시성 안전)
@@ -255,7 +262,7 @@ CREATE TABLE ticket_comments (
 CREATE TABLE ticket_events (           -- 타임라인 + 상태/담당자/우선순위 변경 이력
   id bigserial PRIMARY KEY,
   ticket_id bigint NOT NULL REFERENCES tickets(id) ON DELETE CASCADE,
-  actor_id int NOT NULL REFERENCES users(id),
+  actor_id int REFERENCES users(id),                     -- NULL = 시스템(7일 무응답 자동 종결 등)
   type text NOT NULL,      -- CREATED, STATUS, ASSIGNEE, PRIORITY, CATEGORY, ASSET_LINK, ASSET_UNLINK, REOPEN, ATTACHMENT
   from_value text, to_value text, reason text,
   created_at timestamptz NOT NULL DEFAULT now()
@@ -378,11 +385,13 @@ CREATE TABLE ip_addresses (             -- "등록된" 주소만 저장. 미할�
   note text,
   version int NOT NULL DEFAULT 1,
   created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now(),
-  CHECK (masklen(address) = 32)
+  CHECK (family(address) = 4 AND masklen(address) = 32)  -- IPv4 단일 주소만 (IPv6 /32 차단)
 );
 CREATE UNIQUE INDEX ip_mac_unique ON ip_addresses (mac_address) WHERE mac_address IS NOT NULL AND status = 'ASSIGNED';
 CREATE INDEX ON ip_addresses (asset_id);
 -- 트리거 ip_in_subnet: address << subnets.cidr 이고 네트워크/브로드캐스트 주소가 아닌지 검사
+-- 트리거 subnet_covers_ips: subnets.cidr 변경 시 이미 등록된 IP가 새 범위를 벗어나면 거부
+-- 반납(RELEASE) = ip_addresses 행 삭제(= 미할당). 이력은 ip_events.address로 계속 조회한다
 
 CREATE TABLE ip_events (                -- 할당·반납·변경 이력
   id bigserial PRIMARY KEY,
@@ -451,7 +460,7 @@ users(직원) ─requester─▶ tickets ◀─ticket_assets─▶ assets ◀─
 |---|---|---|
 | `itoc_owner` | 스키마 소유 | 마이그레이션 전용 |
 | `itoc_app` | SELECT/INSERT/UPDATE/DELETE (audit_logs는 SELECT/INSERT만) | 런타임 API |
-| `itoc_backup` | `pg_read_all_data` | 백업 스크립트 |
+| `itoc_backup` | `pg_read_all_data` | 백업 스크립트 (슈퍼유저만 만들 수 있으므로 Phase 6 `deploy/` 스크립트에서 생성) |
 
 ---
 
@@ -468,7 +477,8 @@ users(직원) ─requester─▶ tickets ◀─ticket_assets─▶ assets ◀─
 | 실제 작업시간 | 기간 내 `work_logs.minutes` 합 (작업 시작일 기준, 담당자 귀속) |
 | 재오픈율 | 기간 내 완료 중 `reopen_count > 0` 비율 |
 | 반복 장애 | 같은 자산 또는 같은 카테고리+부서에서 30일 내 3건 이상 |
-| 목표시간(SLA) | P1 4h, P2 8h, P3 3일, P4 5일 (`categories`·설정에서 변경 가능) |
+| 목표시간(SLA) | P1 4h, P2 8h, P3 3일, P4 5일 (`sla_targets` 테이블에서 변경 가능) |
+| 중복 IP 경고 | 중복은 DB가 차단하므로 대장에는 존재하지 않는다. 기간 내 **차단된 중복 등록 시도**(`audit_logs`) 건수를 표시 |
 
 - 모든 집계는 `apps/api/src/modules/reports/metrics.ts` 하나에 SQL로 구현하고 대시보드·보고서가 공유한다.
 - **합계 검증**: 보고서 생성 시 `담당자별 합계 = 전체 합계`, `유형별 합계 = 전체 합계`를 서버에서 검사하고 결과를 보고서 하단에 표시. 테스트에서 독립 쿼리로 재계산해 일치 확인.
@@ -495,8 +505,8 @@ users(직원) ─requester─▶ tickets ◀─ticket_assets─▶ assets ◀─
 - 수정 요청은 `version`을 함께 보내고 불일치 시 **409 CONFLICT** (다른 사용자가 먼저 수정).
 - 오류 형식: `{ error: { code, message, details? } }`, 메시지는 한국어.
 - 상태 변경은 전용 엔드포인트: `POST /api/tickets/:id/transitions { to, reason, version }`.
-- 첨부 다운로드는 `GET /api/attachments/:id` → 권한 확인 후 `X-Accel-Redirect`.
-- 보안: 세션 쿠키 `HttpOnly; Secure; SameSite=Lax`, 변경 요청은 CSRF 토큰 헤더, 로그인 5회 실패 시 10분 잠금, `@fastify/rate-limit`, `@fastify/helmet`, 업로드 MIME 허용목록 + 크기 제한.
+- 첨부 다운로드는 `GET /api/attachments/:id` → 권한 확인 후 `X-Accel-Redirect`. nginx가 없는 개발 환경에서는 API가 직접 스트리밍한다.
+- 보안: 세션 쿠키 `HttpOnly; Secure; SameSite=Lax`(`Secure`는 개발용 HTTP 접속에서만 환경변수로 끄고 운영은 항상 켠다), 변경 요청은 CSRF 토큰 헤더, 로그인 5회 실패 시 10분 잠금, `@fastify/rate-limit`, `@fastify/helmet`, 업로드 MIME 허용목록 + 크기 제한.
 
 ---
 
@@ -541,3 +551,4 @@ users(직원) ─requester─▶ tickets ◀─ticket_assets─▶ assets ◀─
 
 ## 변경 기록
 - v1 (2026-12-16): 최초 작성
+- v1.1 (2026-12-16): 구현 전 검토 반영 — `ticket_events.actor_id` NULL 허용, `sla_targets` 추가, IPv4 전용 CHECK, `locations` NULL 중복 차단, 서브넷 변경 트리거, IP 반납·재오픈·중복 IP 경고·개발 환경 동작 정의 (이유는 DECISIONS.md)
