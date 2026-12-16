@@ -14,9 +14,11 @@ import {
   FilePlus2,
   Inbox,
   KeyRound,
+  Laptop,
   LogOut,
   type LucideIcon,
   Menu,
+  Users,
   X,
 } from 'lucide-react';
 import { useEffect, useRef } from 'react';
@@ -41,7 +43,7 @@ export const Route = createFileRoute('/_app')({
 
 const NAV: {
   link: LinkProps;
-  label: 'nav.tickets' | 'nav.register';
+  label: 'nav.tickets' | 'nav.register' | 'nav.assets' | 'nav.employees';
   icon: LucideIcon;
   permission: Permission;
 }[] = [
@@ -57,6 +59,8 @@ const NAV: {
     icon: FilePlus2,
     permission: 'ticket.work',
   },
+  { link: { to: '/assets' }, label: 'nav.assets', icon: Laptop, permission: 'asset.read' },
+  { link: { to: '/employees' }, label: 'nav.employees', icon: Users, permission: 'employee.read' },
 ];
 
 function AppLayout() {

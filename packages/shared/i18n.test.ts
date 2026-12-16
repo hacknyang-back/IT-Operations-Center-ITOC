@@ -1,5 +1,6 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
+import { LABELS } from './labels.ts';
 
 const dir = new URL('../../apps/web/src/i18n/', import.meta.url);
 const load = (locale: string, file: string): unknown =>
@@ -19,7 +20,12 @@ it.each(readdirSync(new URL('ko/', dir)))('%s의 한국어·영어 키와 자리
   expect(entries(load('en', file)).sort()).toEqual(entries(load('ko', file)).sort());
 });
 
+it('공용 라벨의 한국어·영어 키가 같다', () => {
+  expect(entries(LABELS.en).sort()).toEqual(entries(LABELS.ko).sort());
+});
+
 it('영어 번역에 한글이 남아 있지 않다', () => {
+  expect(JSON.stringify(LABELS.en)).not.toMatch(/[가-힣]/);
   for (const file of readdirSync(new URL('en/', dir))) {
     expect(JSON.stringify(load('en', file))).not.toMatch(/[가-힣]/);
   }

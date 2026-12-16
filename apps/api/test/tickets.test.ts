@@ -310,6 +310,24 @@ describe('처리 흐름', () => {
     expect(audits).toHaveLength(1);
   });
 
+  it('대장에 연결하지 않은 요청자와 번호가 없는 직원의 전화 확인은 기록할 수 없다', async () => {
+    const id = await create({
+      categoryId: accountCategory,
+      employeeId: undefined,
+      requesterName: '방문자',
+    });
+    const verify = async (method: string) => {
+      const { version } = await detail(id);
+      return send('POST', `/tickets/${id}/identity`, as.agent, { method, version });
+    };
+    expect(code(await verify('IN_PERSON'))).toBe('IDENTITY_NEEDS_EMPLOYEE');
+    const noPhone = await createEmployee(app.db);
+    const body = { employeeId: noPhone.id, version: (await detail(id)).version };
+    expect((await send('POST', `/tickets/${id}/requester`, as.agent, body)).statusCode).toBe(204);
+    expect(code(await verify('CALLBACK'))).toBe('IDENTITY_NEEDS_EMPLOYEE');
+    expect((await verify('IN_PERSON')).statusCode).toBe(204);
+  });
+
   it('처리 중에 계정 업무로 바꿔도 본인 확인 없이는 해결할 수 없다', async () => {
     const id = await create();
     await assign(id);

@@ -7,8 +7,10 @@ import {
 } from '@itoc/shared';
 import { useQuery } from '@tanstack/react-query';
 import { createFileRoute, Link } from '@tanstack/react-router';
-import { useEffect, useRef } from 'react';
+import { useRef } from 'react';
 import { useTranslation } from 'react-i18next';
+import { EmptyState } from '@/components/empty-state';
+import { FilterSelect, useRowKeys } from '@/components/filters';
 import { Field, FormError } from '@/components/form';
 import { Pager } from '@/components/pager';
 import { Due, PriorityBadge, StatusBadge, Time } from '@/components/ticket-bits';
@@ -110,13 +112,13 @@ function Inbox() {
             maxLength={100}
             className="col-span-2"
           />
-          <Select
+          <FilterSelect
             label={t('filter.kind')}
             value={filter.kind}
             onChange={(v) => set({ kind: TICKET_KINDS.find((k) => k === v) })}
             options={TICKET_KINDS.map((k) => [k, te(`kind.${k}`)])}
           />
-          <Select
+          <FilterSelect
             label={t('filter.status')}
             value={filter.status}
             onChange={(v) =>
@@ -127,26 +129,26 @@ function Inbox() {
               ...TICKET_STATUSES.map((s) => [s, te(`status.${s}`)] as const),
             ]}
           />
-          <Select
+          <FilterSelect
             label={t('filter.priority')}
             value={filter.priority}
             onChange={(v) => set({ priority: TICKET_PRIORITIES.find((p) => p === v) })}
             options={TICKET_PRIORITIES.map((p) => [p, te(`priority.${p}`)])}
           />
-          <Select
+          <FilterSelect
             label={t('filter.category')}
             value={filter.categoryId}
             onChange={(v) => set({ categoryId: v ? Number(v) : undefined })}
             options={categories.map((c) => [c.id, categoryLabel(c.code, c.name)])}
           />
-          <Select
+          <FilterSelect
             label={t('filter.department')}
             value={filter.departmentId}
             onChange={(v) => set({ departmentId: v ? Number(v) : undefined })}
             options={departments.map((d) => [d.id, d.name])}
             isName
           />
-          <Select
+          <FilterSelect
             label={t('filter.assignee')}
             value={filter.assignee}
             onChange={(v) =>
@@ -274,12 +276,7 @@ function Inbox() {
             </tbody>
           </table>
         </div>
-        {list.data?.items.length === 0 && (
-          <div className="hn-empty">
-            <img src="/brand/atlas-empty.svg" alt="" width="200" height="143" className="mx-auto" />
-            <p className="text-fg-2">{t('empty')}</p>
-          </div>
-        )}
+        {list.data?.items.length === 0 && <EmptyState>{t('empty')}</EmptyState>}
         {list.data && (
           <Pager
             page={page}
@@ -299,55 +296,3 @@ const sorted = (o: object) =>
       .filter(([, v]) => v !== undefined)
       .toSorted(([a], [b]) => a.localeCompare(b)),
   );
-
-function Select({
-  label,
-  value,
-  options,
-  onChange,
-  isName = false,
-}: {
-  label: string;
-  value: string | number | undefined;
-  options: readonly (readonly [string | number, string])[];
-  onChange: (value: string) => void;
-  isName?: boolean;
-}) {
-  const { t } = useTranslation('tickets');
-  return (
-    <Field label={label}>
-      {(control) => (
-        <select
-          {...control}
-          className="hn-input"
-          value={value ?? ''}
-          onChange={(e) => onChange(e.currentTarget.value)}
-        >
-          <option value="">{t('filter.any')}</option>
-          {options.map(([v, text]) => (
-            <option key={v} value={v} translate={isName ? 'no' : undefined}>
-              {text}
-            </option>
-          ))}
-        </select>
-      )}
-    </Field>
-  );
-}
-
-/** J·K로 목록의 제목 링크 사이를 옮긴다. 입력 중이거나 조합 키를 누른 때는 건드리지 않는다. */
-function useRowKeys(body: React.RefObject<HTMLElement | null>) {
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      const step = { j: 1, k: -1 }[e.key];
-      if (!step || e.ctrlKey || e.metaKey || e.altKey) return;
-      if (e.target instanceof Element && e.target.closest('input, textarea, select, dialog'))
-        return;
-      const links = [...(body.current?.querySelectorAll<HTMLElement>('[data-row-link]') ?? [])];
-      const current = links.indexOf(document.activeElement as HTMLElement);
-      links[Math.max(0, Math.min(links.length - 1, current + step))]?.focus();
-    };
-    document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
-  }, [body]);
-}

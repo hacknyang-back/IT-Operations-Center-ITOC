@@ -1,3 +1,5 @@
+import type { ErrorCode } from '@itoc/shared';
+
 /** Drizzle이 감싼 PostgreSQL 오류. 메시지는 한국어라 비교하지 않고 SQLSTATE와 제약 이름으로 구분한다. */
 export function dbError(err: unknown): { code?: string; constraint?: string } {
   const cause = err instanceof Error ? err.cause : undefined;
@@ -5,3 +7,13 @@ export function dbError(err: unknown): { code?: string; constraint?: string } {
 }
 
 export const FOREIGN_KEY_VIOLATION = '23503';
+
+/** DB가 막은 값. 미리 조회해서 막으면 동시에 저장할 때 뚫리므로, 제약 위반을 그대로 문구로 바꾼다. */
+export const CONSTRAINT_ERRORS: Record<string, ErrorCode> = {
+  assets_asset_tag_unique: 'ASSET_TAG_TAKEN',
+  assets_serial_unique: 'SERIAL_TAKEN',
+  one_open_assignment_per_asset: 'ASSET_ALREADY_ASSIGNED',
+  employees_employee_no_unique: 'EMPLOYEE_NO_TAKEN',
+  departments_code_unique: 'NAME_TAKEN',
+  locations_place_unique: 'NAME_TAKEN',
+};

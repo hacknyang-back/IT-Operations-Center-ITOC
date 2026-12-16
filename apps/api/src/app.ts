@@ -10,9 +10,11 @@ import { type ErrorCode, type ErrorResponse, ERRORS } from '@itoc/shared';
 import Fastify, { type FastifyError, type FastifyServerOptions } from 'fastify';
 import { z } from 'zod';
 import { createDb, type Db } from './db/client.ts';
-import { dbError, FOREIGN_KEY_VIOLATION } from './lib/db-errors.ts';
+import { CONSTRAINT_ERRORS, dbError, FOREIGN_KEY_VIOLATION } from './lib/db-errors.ts';
 import { AppError } from './lib/errors.ts';
+import { assetRoutes } from './modules/assets/routes.ts';
 import { authRoutes } from './modules/auth/routes.ts';
+import { directoryRoutes } from './modules/directory/routes.ts';
 import { healthRoutes } from './modules/health/routes.ts';
 import { intakeRoutes } from './modules/intake/routes.ts';
 import { notificationRoutes } from './modules/notifications/routes.ts';
@@ -56,7 +58,10 @@ export function buildApp(
     }
     if (err instanceof AppError) return send(err.code, err.details);
     // 없는 부서·위치 등을 가리키는 값
-    if (dbError(err).code === FOREIGN_KEY_VIOLATION) return send('INVALID_REFERENCE');
+    const { code: sqlState, constraint } = dbError(err);
+    if (sqlState === FOREIGN_KEY_VIOLATION) return send('INVALID_REFERENCE');
+    const blocked = constraint && CONSTRAINT_ERRORS[constraint];
+    if (blocked) return send(blocked);
     const status = err.statusCode ?? 500;
     if (status === 429) return send('TOO_MANY_REQUESTS');
     if (status === 413) return send('FILE_TOO_LARGE');
@@ -77,6 +82,8 @@ export function buildApp(
   app.register(authRoutes, { prefix: '/api/auth', ...auth });
   app.register(ticketRoutes, { prefix: '/api', attachmentDir });
   app.register(intakeRoutes, { prefix: '/api/intake', attachmentDir, ...auth });
+  app.register(assetRoutes, { prefix: '/api' });
+  app.register(directoryRoutes, { prefix: '/api' });
   app.register(notificationRoutes, { prefix: '/api' });
   return app;
 }

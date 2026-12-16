@@ -42,7 +42,7 @@ pnpm build               # 타입 검사 + 웹 빌드 (API는 빌드 없이 Node
 - 권한은 서버에서 강제: 모든 라우트에 `config.access`(`public`/`requester`/`authenticated`/권한 이름) 선언 필수 + 서비스 쿼리 범위 필터. 볼 수 없는 단건 조회는 404. 직원 대장(`employees`)과 계정(`users`)을 섞지 않는다.
 - 수정 API는 `version`을 받아 불일치 시 409. 오류 문구와 HTTP 상태는 `packages/shared/errors.ts` 한 곳(한/영)에만 두고 `new AppError('코드')`로 던진다. DB 제약 위반도 이 코드로 변환.
 - 시간은 DB `timestamptz`, 화면은 Asia/Seoul.
-- 화면 문구는 하드코딩 금지 → `apps/web/src/i18n/{ko,en}/*.json` 키(둘 다). 색은 디자인 시스템 토큰만. ITOC 전용 값은 `apps/web/src/styles/`에만. 사람 이름처럼 번역하지 않는 데이터에는 `translate="no"`.
+- 화면 문구는 하드코딩 금지 → `apps/web/src/i18n/{ko,en}/*.json` 키(둘 다). enum·CSV 열 이름은 서버도 쓰므로 `packages/shared/labels/{ko,en}.json`. 색은 디자인 시스템 토큰만. ITOC 전용 값은 `apps/web/src/styles/`에만. 사람 이름처럼 번역하지 않는 데이터에는 `translate="no"`.
 - 대시보드·보고서 수치에는 데이터 출처(지표 함수·필터·기준 시각)와 근거 목록 링크.
 - 마스코트 Atlas는 로고·로그인·빈 상태·화면당 안내 1개에만. 반복 카드는 기능 아이콘, 상태는 배지. `docs/brand/`의 원본 카드는 수정 금지.
 - 감사 대상 변경(사용자·권한·자산·IP·보고서 내보내기·로그인)은 `audit_logs`에 기록.

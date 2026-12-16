@@ -66,5 +66,33 @@
     "RESERVED": "예약",
     "DHCP_POOL": "DHCP",
     "DEPRECATED": "회수 예정"
+  },
+  "assetColumn": {
+    "assetTag": "자산번호",
+    "type": "유형",
+    "manufacturer": "제조사",
+    "model": "모델",
+    "serialNo": "시리얼",
+    "hostname": "호스트명",
+    "status": "상태",
+    "employeeNo": "사용자 사번",
+    "employeeName": "사용자",
+    "department": "부서",
+    "building": "건물",
+    "floor": "층",
+    "room": "실",
+    "acquiredOn": "취득일",
+    "warrantyUntil": "보증 만료일",
+    "notes": "비고"
+  },
+  "employeeColumn": {
+    "employeeNo": "사번",
+    "name": "이름",
+    "phone": "연락처",
+    "department": "부서",
+    "building": "건물",
+    "floor": "층",
+    "room": "실",
+    "isActive": "재직"
   }
 }

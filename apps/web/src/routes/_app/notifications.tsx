@@ -1,6 +1,7 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
+import { EmptyState } from '@/components/empty-state';
 import { FormError } from '@/components/form';
 import { Time } from '@/components/ticket-bits';
 import { apiSend } from '@/lib/api';
@@ -29,12 +30,7 @@ function Notifications() {
       </div>
       <FormError error={error ?? readAll.error} />
       <div className="hn-panel">
-        {data?.items.length === 0 && (
-          <div className="hn-empty">
-            <img src="/brand/atlas-empty.svg" alt="" width="200" height="143" className="mx-auto" />
-            <p className="text-fg-2">{t('notifications.empty')}</p>
-          </div>
-        )}
+        {data?.items.length === 0 && <EmptyState>{t('notifications.empty')}</EmptyState>}
         {data?.items.map((n) => (
           <div key={n.id} className="hn-row">
             <span className={`hn-dot ${n.readAt ? 'invisible' : 'err'}`} aria-hidden />

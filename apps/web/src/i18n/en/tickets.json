@@ -171,7 +171,9 @@
     "noIp": "No IP on record",
     "history": "Earlier requests for this device",
     "unlink": "Unlink {{tag}}",
-    "ledgerNote": "IP data comes from the ledger. It is not a live network scan."
+    "ledgerNote": "IP data comes from the ledger. It is not a live network scan.",
+    "link": "Link an asset",
+    "linkHint": "Search by tag, model, hostname, or user"
   },
   "worklog": {
     "title": "Work time",

@@ -113,6 +113,11 @@ export const ERRORS = {
     ko: '계정·권한 업무는 본인 확인을 기록한 뒤 처리할 수 있습니다.',
     en: 'Record an identity check before working on account or access requests.',
   },
+  IDENTITY_NEEDS_EMPLOYEE: {
+    status: 409,
+    ko: '요청자를 직원 대장과 먼저 연결해 주세요. 전화 확인은 대장에 연락처가 있어야 합니다.',
+    en: 'Link the requester to an employee record first. A callback needs a phone number on record.',
+  },
   // 요청·업무
   INVALID_REFERENCE: {
     status: 400,
@@ -168,6 +173,52 @@ export const ERRORS = {
     status: 409,
     ko: '한 건에 파일을 10개까지 첨부할 수 있습니다.',
     en: 'Up to 10 files can be attached.',
+  },
+  // 자산·직원 대장
+  ASSET_TAG_TAKEN: {
+    status: 409,
+    ko: '이미 등록된 자산번호입니다.',
+    en: 'This asset tag is already registered.',
+  },
+  SERIAL_TAKEN: {
+    status: 409,
+    ko: '같은 제조사의 같은 시리얼 번호가 이미 등록되어 있습니다.',
+    en: 'This manufacturer and serial number are already registered.',
+  },
+  ASSET_ALREADY_ASSIGNED: {
+    status: 409,
+    ko: '이미 지급된 장비입니다. 먼저 회수해 주세요.',
+    en: 'This asset is already assigned. Return it first.',
+  },
+  ASSET_NOT_ASSIGNED: {
+    status: 409,
+    ko: '지급된 장비가 아닙니다.',
+    en: 'This asset is not assigned.',
+  },
+  ASSET_NOT_AVAILABLE: {
+    status: 409,
+    ko: '수리 중이거나 폐기·분실된 장비는 지급할 수 없습니다.',
+    en: 'Assets in repair, retired, or lost cannot be assigned.',
+  },
+  EMPLOYEE_NO_TAKEN: {
+    status: 409,
+    ko: '이미 등록된 사번입니다.',
+    en: 'This employee number is already registered.',
+  },
+  NAME_TAKEN: {
+    status: 409,
+    ko: '같은 이름이 이미 있습니다.',
+    en: 'This name already exists.',
+  },
+  IMPORT_HEADER: {
+    status: 400,
+    ko: 'CSV의 첫 줄에 필요한 열 이름이 없습니다. 내려받은 양식의 첫 줄을 그대로 사용해 주세요.',
+    en: 'The first line of the CSV is missing required columns. Keep the header of the downloaded template.',
+  },
+  IMPORT_TOO_LARGE: {
+    status: 400,
+    ko: '한 번에 5,000줄까지 가져올 수 있습니다.',
+    en: 'Up to 5,000 rows can be imported at once.',
   },
 } as const satisfies Record<string, { status: number; ko: string; en: string }>;
 

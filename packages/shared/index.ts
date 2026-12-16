@@ -6,3 +6,6 @@ export * from './errors.ts';
 export * from './common.ts';
 export * from './tickets.ts';
 export * from './intake.ts';
+export * from './labels.ts';
+export * from './assets.ts';
+export * from './employees.ts';

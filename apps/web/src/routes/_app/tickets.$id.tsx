@@ -41,6 +41,7 @@ import {
   toSeoulInput,
 } from '@/lib/format';
 import { categoryLabel } from '@/lib/labels';
+import { searchAssets } from '@/lib/ledger';
 import {
   agentsQuery,
   categoriesQuery,
@@ -505,6 +506,9 @@ function Assets({ ticket }: { ticket: TicketDetail }) {
     mutationFn: (assetId: number) =>
       apiSend('DELETE', `/api/tickets/${ticket.id}/assets/${assetId}`),
   });
+  const link = useMutation({
+    mutationFn: (assetId: number) => apiSend('PUT', `/api/tickets/${ticket.id}/assets/${assetId}`),
+  });
   return (
     <Panel title={t('assets.title')} icon={Laptop}>
       <div className="grid gap-4">
@@ -513,8 +517,10 @@ function Assets({ ticket }: { ticket: TicketDetail }) {
           <article key={a.id} className="grid gap-2 border-b border-line pb-3 last:border-0">
             <div className="flex items-start gap-2">
               <div className="min-w-0 flex-1">
-                <h3 className="font-semibold" translate="no">
-                  {a.assetTag}
+                <h3 className="font-semibold">
+                  <Link to="/assets/$id" params={{ id: a.id }} className="text-fg" translate="no">
+                    {a.assetTag}
+                  </Link>
                 </h3>
                 <p className="text-sm text-fg-2">
                   {te(`assetType.${a.type}`)} · {te(`assetStatus.${a.status}`)} ·{' '}
@@ -573,7 +579,17 @@ function Assets({ ticket }: { ticket: TicketDetail }) {
             )}
           </article>
         ))}
-        <FormError error={unlink.error} />
+        {!closed(ticket) && (
+          <SearchSelect
+            label={t('assets.link')}
+            hint={t('assets.linkHint')}
+            value={null}
+            onChange={(option) => option && link.mutate(option.id)}
+            queryKey={['asset-search']}
+            search={searchAssets}
+          />
+        )}
+        <FormError error={link.error ?? unlink.error} />
         {ticket.assets.some((a) => a.ips.length > 0) && (
           <p className="text-xs text-fg-2">{t('assets.ledgerNote')}</p>
         )}

@@ -66,5 +66,33 @@
     "RESERVED": "Reserved",
     "DHCP_POOL": "DHCP",
     "DEPRECATED": "Deprecated"
+  },
+  "assetColumn": {
+    "assetTag": "Asset tag",
+    "type": "Type",
+    "manufacturer": "Manufacturer",
+    "model": "Model",
+    "serialNo": "Serial number",
+    "hostname": "Hostname",
+    "status": "Status",
+    "employeeNo": "User employee no.",
+    "employeeName": "User",
+    "department": "Department",
+    "building": "Building",
+    "floor": "Floor",
+    "room": "Room",
+    "acquiredOn": "Acquired on",
+    "warrantyUntil": "Warranty until",
+    "notes": "Notes"
+  },
+  "employeeColumn": {
+    "employeeNo": "Employee no.",
+    "name": "Name",
+    "phone": "Phone",
+    "department": "Department",
+    "building": "Building",
+    "floor": "Floor",
+    "room": "Room",
+    "isActive": "Active"
   }
 }

@@ -273,6 +273,10 @@ export function verifyIdentity(
     const ticket = await lockVersion(tx, user, ticketId, body.version);
     assertEditable(ticket);
     if (ticket.kind !== 'REQUEST') throw new AppError('TRANSITION_NOT_ALLOWED');
+    // 누구인지 정해지지 않았거나 대장에 번호가 없으면, 요청에 적힌 정보로만 확인하게 된다.
+    const employee = ticket.requesterId ? await findEmployee(tx, ticket.requesterId) : null;
+    if (!employee || (body.method === 'CALLBACK' && !employee.phone))
+      throw new AppError('IDENTITY_NEEDS_EMPLOYEE');
     await update(tx, ticket, {
       identityMethod: body.method,
       identityVerifiedBy: user.id,

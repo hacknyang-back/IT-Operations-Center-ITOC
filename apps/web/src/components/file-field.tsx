@@ -10,11 +10,15 @@ export function FileField({
   hint,
   files,
   onChange,
+  accept = ACCEPT,
+  multiple = true,
 }: {
   label: string;
   hint?: string;
   files: readonly File[];
   onChange: (files: File[]) => void;
+  accept?: string;
+  multiple?: boolean;
 }) {
   const { t } = useTranslation();
   const id = useId();
@@ -28,13 +32,13 @@ export function FileField({
         <input
           id={id}
           type="file"
-          multiple
-          accept={ACCEPT}
+          multiple={multiple}
+          accept={accept}
           className="peer sr-only"
           aria-labelledby={`${id}-label`}
           aria-describedby={hint && `${id}-hint`}
           onChange={(e) => {
-            onChange([...files, ...(e.currentTarget.files ?? [])]);
+            onChange([...(multiple ? files : []), ...(e.currentTarget.files ?? [])]);
             e.currentTarget.value = ''; // 같은 파일을 다시 고를 수 있게
           }}
         />

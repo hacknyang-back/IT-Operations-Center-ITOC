@@ -168,23 +168,24 @@ export const basicAsset = z.object({
   model: z.string(),
 });
 
+/** 장비에 연결된 IP → 서브넷 → VLAN */
+export const assetIp = z.object({
+  id: z.int(),
+  address: z.string(),
+  status: z.enum(IP_STATUSES),
+  subnetId: z.int(),
+  subnetCidr: z.string(),
+  subnetName: z.string(),
+  vlanNo: z.int().nullable(),
+  vlanName: z.string().nullable(),
+});
+
 export const ticketAsset = basicAsset.extend({
   status: z.enum(ASSET_STATUSES),
   hostname: z.string().nullable(),
   userName: z.string().nullable(),
   location: z.string().nullable(),
-  ips: z.array(
-    z.object({
-      id: z.int(),
-      address: z.string(),
-      status: z.enum(IP_STATUSES),
-      subnetId: z.int(),
-      subnetCidr: z.string(),
-      subnetName: z.string(),
-      vlanNo: z.int().nullable(),
-      vlanName: z.string().nullable(),
-    }),
-  ),
+  ips: z.array(assetIp),
   history: z.array(
     z.object({
       id: z.int(),

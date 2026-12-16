@@ -13,9 +13,13 @@ import { Route as AppRouteImport } from './routes/_app'
 import { Route as PortalRouteImport } from './routes/_portal'
 import { Route as ChangePasswordRouteImport } from './routes/change-password'
 import { Route as LoginRouteImport } from './routes/login'
+import { Route as AppEmployeesRouteImport } from './routes/_app/employees'
 import { Route as AppNotificationsRouteImport } from './routes/_app/notifications'
 import { Route as PortalIndexRouteImport } from './routes/_portal/index'
 import { Route as PortalLookupRouteImport } from './routes/_portal/lookup'
+import { Route as AppAssetsIndexRouteImport } from './routes/_app/assets.index'
+import { Route as AppAssetsIdRouteImport } from './routes/_app/assets.$id'
+import { Route as AppAssetsNewRouteImport } from './routes/_app/assets.new'
 import { Route as AppTicketsIndexRouteImport } from './routes/_app/tickets.index'
 import { Route as AppTicketsIdRouteImport } from './routes/_app/tickets.$id'
 import { Route as AppTicketsNewRouteImport } from './routes/_app/tickets.new'
@@ -39,6 +43,11 @@ const LoginRoute = LoginRouteImport.update({
   path: '/login',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AppEmployeesRoute = AppEmployeesRouteImport.update({
+  id: '/employees',
+  path: '/employees',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppNotificationsRoute = AppNotificationsRouteImport.update({
   id: '/notifications',
   path: '/notifications',
@@ -53,6 +62,21 @@ const PortalLookupRoute = PortalLookupRouteImport.update({
   id: '/lookup',
   path: '/lookup',
   getParentRoute: () => PortalRoute,
+} as any)
+const AppAssetsIndexRoute = AppAssetsIndexRouteImport.update({
+  id: '/assets/',
+  path: '/assets/',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppAssetsIdRoute = AppAssetsIdRouteImport.update({
+  id: '/assets/$id',
+  path: '/assets/$id',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppAssetsNewRoute = AppAssetsNewRouteImport.update({
+  id: '/assets/new',
+  path: '/assets/new',
+  getParentRoute: () => AppRoute,
 } as any)
 const AppTicketsIndexRoute = AppTicketsIndexRouteImport.update({
   id: '/tickets/',
@@ -79,22 +103,30 @@ export interface FileRoutesByFullPath {
   '/': typeof PortalIndexRoute
   '/change-password': typeof ChangePasswordRoute
   '/login': typeof LoginRoute
+  '/employees': typeof AppEmployeesRoute
   '/notifications': typeof AppNotificationsRoute
   '/lookup': typeof PortalLookupRoute
+  '/assets/$id': typeof AppAssetsIdRoute
+  '/assets/new': typeof AppAssetsNewRoute
   '/tickets/$id': typeof AppTicketsIdRoute
   '/tickets/new': typeof AppTicketsNewRoute
   '/requests/$ticketNo': typeof PortalRequestsTicketNoRoute
+  '/assets/': typeof AppAssetsIndexRoute
   '/tickets/': typeof AppTicketsIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof PortalIndexRoute
   '/change-password': typeof ChangePasswordRoute
   '/login': typeof LoginRoute
+  '/employees': typeof AppEmployeesRoute
   '/notifications': typeof AppNotificationsRoute
   '/lookup': typeof PortalLookupRoute
+  '/assets/$id': typeof AppAssetsIdRoute
+  '/assets/new': typeof AppAssetsNewRoute
   '/tickets/$id': typeof AppTicketsIdRoute
   '/tickets/new': typeof AppTicketsNewRoute
   '/requests/$ticketNo': typeof PortalRequestsTicketNoRoute
+  '/assets': typeof AppAssetsIndexRoute
   '/tickets': typeof AppTicketsIndexRoute
 }
 export interface FileRoutesById {
@@ -103,12 +135,16 @@ export interface FileRoutesById {
   '/_portal': typeof PortalRouteWithChildren
   '/change-password': typeof ChangePasswordRoute
   '/login': typeof LoginRoute
+  '/_app/employees': typeof AppEmployeesRoute
   '/_app/notifications': typeof AppNotificationsRoute
   '/_portal/lookup': typeof PortalLookupRoute
   '/_portal/': typeof PortalIndexRoute
+  '/_app/assets/$id': typeof AppAssetsIdRoute
+  '/_app/assets/new': typeof AppAssetsNewRoute
   '/_app/tickets/$id': typeof AppTicketsIdRoute
   '/_app/tickets/new': typeof AppTicketsNewRoute
   '/_portal/requests/$ticketNo': typeof PortalRequestsTicketNoRoute
+  '/_app/assets/': typeof AppAssetsIndexRoute
   '/_app/tickets/': typeof AppTicketsIndexRoute
 }
 export interface FileRouteTypes {
@@ -117,22 +153,30 @@ export interface FileRouteTypes {
     | '/'
     | '/change-password'
     | '/login'
+    | '/employees'
     | '/notifications'
     | '/lookup'
+    | '/assets/$id'
+    | '/assets/new'
     | '/tickets/$id'
     | '/tickets/new'
     | '/requests/$ticketNo'
+    | '/assets/'
     | '/tickets/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
     | '/change-password'
     | '/login'
+    | '/employees'
     | '/notifications'
     | '/lookup'
+    | '/assets/$id'
+    | '/assets/new'
     | '/tickets/$id'
     | '/tickets/new'
     | '/requests/$ticketNo'
+    | '/assets'
     | '/tickets'
   id:
     | '__root__'
@@ -140,12 +184,16 @@ export interface FileRouteTypes {
     | '/_portal'
     | '/change-password'
     | '/login'
+    | '/_app/employees'
     | '/_app/notifications'
     | '/_portal/lookup'
     | '/_portal/'
+    | '/_app/assets/$id'
+    | '/_app/assets/new'
     | '/_app/tickets/$id'
     | '/_app/tickets/new'
     | '/_portal/requests/$ticketNo'
+    | '/_app/assets/'
     | '/_app/tickets/'
   fileRoutesById: FileRoutesById
 }
@@ -186,6 +234,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LoginRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/_app/employees': {
+      id: '/_app/employees'
+      path: '/employees'
+      fullPath: '/employees'
+      preLoaderRoute: typeof AppEmployeesRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/notifications': {
       id: '/_app/notifications'
       path: '/notifications'
@@ -206,6 +261,27 @@ declare module '@tanstack/react-router' {
       fullPath: '/lookup'
       preLoaderRoute: typeof PortalLookupRouteImport
       parentRoute: typeof PortalRoute
+    }
+    '/_app/assets/': {
+      id: '/_app/assets/'
+      path: '/assets'
+      fullPath: '/assets/'
+      preLoaderRoute: typeof AppAssetsIndexRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/assets/$id': {
+      id: '/_app/assets/$id'
+      path: '/assets/$id'
+      fullPath: '/assets/$id'
+      preLoaderRoute: typeof AppAssetsIdRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/assets/new': {
+      id: '/_app/assets/new'
+      path: '/assets/new'
+      fullPath: '/assets/new'
+      preLoaderRoute: typeof AppAssetsNewRouteImport
+      parentRoute: typeof AppRoute
     }
     '/_app/tickets/': {
       id: '/_app/tickets/'
@@ -239,16 +315,24 @@ declare module '@tanstack/react-router' {
 }
 
 interface AppRouteChildren {
+  AppEmployeesRoute: typeof AppEmployeesRoute
   AppNotificationsRoute: typeof AppNotificationsRoute
+  AppAssetsIdRoute: typeof AppAssetsIdRoute
+  AppAssetsNewRoute: typeof AppAssetsNewRoute
   AppTicketsIdRoute: typeof AppTicketsIdRoute
   AppTicketsNewRoute: typeof AppTicketsNewRoute
+  AppAssetsIndexRoute: typeof AppAssetsIndexRoute
   AppTicketsIndexRoute: typeof AppTicketsIndexRoute
 }
 
 const AppRouteChildren: AppRouteChildren = {
+  AppEmployeesRoute: AppEmployeesRoute,
   AppNotificationsRoute: AppNotificationsRoute,
+  AppAssetsIdRoute: AppAssetsIdRoute,
+  AppAssetsNewRoute: AppAssetsNewRoute,
   AppTicketsIdRoute: AppTicketsIdRoute,
   AppTicketsNewRoute: AppTicketsNewRoute,
+  AppAssetsIndexRoute: AppAssetsIndexRoute,
   AppTicketsIndexRoute: AppTicketsIndexRoute,
 }
 

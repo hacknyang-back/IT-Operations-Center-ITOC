@@ -1,5 +1,13 @@
-import { healthResponse, type SessionResponse, sessionResponse } from '@itoc/shared';
+import {
+  can,
+  type CurrentUser,
+  healthResponse,
+  type Permission,
+  type SessionResponse,
+  sessionResponse,
+} from '@itoc/shared';
 import { queryOptions } from '@tanstack/react-query';
+import { notFound } from '@tanstack/react-router';
 import { ApiError, apiGet, setCsrfToken } from './api';
 import { applyPreferences } from './preferences';
 
@@ -30,3 +38,8 @@ export const healthQuery = queryOptions({
   queryFn: () => apiGet('/api/health', healthResponse),
   staleTime: 5 * 60_000,
 });
+
+/** 권한이 없는 화면은 없는 주소처럼 보인다. 실제로 막는 것은 서버다. */
+export function requirePermission(user: CurrentUser, permission: Permission) {
+  if (!can(user.role, permission)) throw notFound();
+}

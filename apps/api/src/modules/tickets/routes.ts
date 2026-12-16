@@ -15,7 +15,6 @@ import {
   linkRequesterRequest,
   listOf,
   myAsset,
-  person,
   similarTicket,
   ticketDetail,
   ticketListItem,
@@ -24,13 +23,13 @@ import {
   updateTicketRequest,
   workLogRequest,
 } from '@itoc/shared';
-import { and, eq, ilike, or } from 'drizzle-orm';
+import { eq } from 'drizzle-orm';
 import { z } from 'zod';
-import { categories, departments, employees } from '../../db/schema.ts';
+import { categories } from '../../db/schema.ts';
 import { requireSession } from '../../plugins/auth.ts';
 import { employeeDevices } from '../intake/service.ts';
 import { removeFiles, saveAttachment, sendAttachment } from './attachments.ts';
-import { likePattern, visibleTickets } from './filter.ts';
+import { visibleTickets } from './filter.ts';
 import { getTicket, listAgents, listTickets, similarTickets } from './queries.ts';
 import * as service from './service.ts';
 
@@ -55,50 +54,8 @@ export const ticketRoutes: FastifyPluginAsyncZod<{ attachmentDir: string }> = as
         .where(eq(categories.isActive, true))
         .orderBy(categories.sortOrder),
   );
-  app.get(
-    '/departments',
-    {
-      config: work,
-      schema: { response: { 200: z.array(z.object({ id: z.int(), name: z.string() })) } },
-    },
-    async () => db.select().from(departments).orderBy(departments.name),
-  );
   app.get('/agents', { config: work, schema: { response: { 200: z.array(agent) } } }, async () =>
     listAgents(db),
-  );
-  app.get(
-    '/people',
-    {
-      config: work,
-      schema: {
-        querystring: z.object({ q: z.string().trim().min(1).max(50) }),
-        response: { 200: z.array(person) },
-      },
-    },
-    async (req) => {
-      const pattern = likePattern(req.query.q);
-      return db
-        .select({
-          id: employees.id,
-          employeeNo: employees.employeeNo,
-          name: employees.name,
-          departmentName: departments.name,
-        })
-        .from(employees)
-        .leftJoin(departments, eq(departments.id, employees.departmentId))
-        .where(
-          and(
-            eq(employees.isActive, true),
-            or(
-              ilike(employees.name, pattern),
-              ilike(employees.employeeNo, pattern),
-              ilike(departments.name, pattern),
-            ),
-          ),
-        )
-        .orderBy(employees.name, employees.id)
-        .limit(20);
-    },
   );
   app.get(
     '/people/:id/devices',

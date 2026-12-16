@@ -7,6 +7,7 @@ import { useTranslation } from 'react-i18next';
 import { apiSend } from '@/lib/api';
 import { myTicketsQuery } from '@/lib/intake';
 import { Dialog } from './dialog';
+import { EmptyState } from './empty-state';
 import { FormError } from './form';
 import { Panel } from './panel';
 import { StatusBadge, Time } from './ticket-bits';
@@ -27,12 +28,7 @@ export function MyRequests() {
       <div className="px-4 empty:hidden">
         <FormError error={error ?? forget.error} />
       </div>
-      {data?.length === 0 && (
-        <div className="hn-empty">
-          <img src="/brand/atlas-empty.svg" alt="" width="160" height="114" className="mx-auto" />
-          <p className="text-fg-2">{t('mine.empty')}</p>
-        </div>
-      )}
+      {data?.length === 0 && <EmptyState>{t('mine.empty')}</EmptyState>}
       {data?.map((ticket) => (
         <Row
           key={ticket.ticketNo}
