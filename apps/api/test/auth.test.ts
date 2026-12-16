@@ -1,0 +1,182 @@
+import { sessionResponse } from '@itoc/shared';
+import { and, eq } from 'drizzle-orm';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { auditLogs, sessions, users } from '../src/db/schema.ts';
+import { hashPassword, verifyPassword } from '../src/lib/password.ts';
+import { buildTestApp, createUser, sessionHeaders } from './helpers.ts';
+
+const PASSWORD = '올바른-비밀번호-1';
+const app = buildTestApp();
+let passwordHash: string;
+let user: typeof users.$inferSelect;
+// 테스트마다 다른 IP를 써서 속도 제한이 서로 영향을 주지 않게 한다.
+let ip = 0;
+
+beforeAll(async () => {
+  await app.ready();
+  passwordHash = await hashPassword(PASSWORD);
+});
+beforeEach(async () => {
+  ip += 1;
+  user = await createUser(app.db, { passwordHash });
+});
+afterAll(() => app.close());
+
+const login = (loginId: string, password: string) =>
+  app.inject({
+    method: 'POST',
+    url: '/api/auth/login',
+    payload: { loginId, password },
+    remoteAddress: `10.9.0.${ip}`,
+  });
+const me = (headers: Record<string, string>) => app.inject({ url: '/api/auth/me', headers });
+const reload = async () => {
+  const [row] = await app.db.select().from(users).where(eq(users.id, user.id));
+  return row;
+};
+const auditActions = async () => {
+  const rows = await app.db
+    .select({ action: auditLogs.action })
+    .from(auditLogs)
+    .where(and(eq(auditLogs.entityType, 'user'), eq(auditLogs.entityId, String(user.id))))
+    .orderBy(auditLogs.id);
+  return rows.map((r) => r.action);
+};
+
+describe('비밀번호 해시', () => {
+  it('같은 비밀번호도 매번 다른 해시가 되고, 맞는 비밀번호만 통과한다', async () => {
+    const again = await hashPassword(PASSWORD);
+    expect(again).not.toBe(passwordHash);
+    expect(again).toMatch(/^\$argon2id\$v=19\$m=19456,t=2,p=1\$/);
+    expect(await verifyPassword(again, PASSWORD)).toBe(true);
+    expect(await verifyPassword(again, `${PASSWORD} `)).toBe(false);
+    expect(await verifyPassword('x', PASSWORD)).toBe(false);
+  });
+});
+
+describe('로그인', () => {
+  it('성공하면 안전한 쿠키를 주고, 토큰 원본과 비밀번호 해시는 어디에도 노출하지 않는다', async () => {
+    const res = await login(user.loginId.toUpperCase(), PASSWORD);
+    expect(res.statusCode).toBe(200);
+    expect(sessionResponse.parse(res.json()).user).toMatchObject({ id: user.id, role: 'EMPLOYEE' });
+    expect(res.body).not.toContain('argon2');
+    const [cookie] = res.cookies;
+    expect(cookie).toMatchObject({ httpOnly: true, secure: true, sameSite: 'Lax', path: '/' });
+    const [row] = await app.db.select().from(sessions).where(eq(sessions.userId, user.id));
+    expect(row?.id).not.toBe(cookie?.value);
+    expect(await auditActions()).toEqual(['LOGIN']);
+
+    const check = await me({ cookie: `${cookie?.name}=${cookie?.value}` });
+    expect(check.json()).toEqual(res.json());
+  });
+
+  it('틀린 비밀번호, 없는 아이디, 비활성 계정은 같은 응답을 받는다', async () => {
+    const inactive = await createUser(app.db, { passwordHash, isActive: false });
+    const responses = [
+      await login(user.loginId, '틀림'),
+      await login('없는-아이디', PASSWORD),
+      await login(inactive.loginId, PASSWORD),
+    ];
+    expect(responses.map((r) => r.statusCode)).toEqual([401, 401, 401]);
+    expect(new Set(responses.map((r) => r.body)).size).toBe(1);
+  });
+
+  it('빈 입력은 400', async () => {
+    expect((await login('', '')).statusCode).toBe(400);
+  });
+
+  it('동시에 틀려도 횟수를 놓치지 않고 5회에 잠그며, 10분 뒤 풀린다', async () => {
+    await Promise.all(Array.from({ length: 5 }, () => login(user.loginId, '틀림')));
+    expect((await reload())?.failedLoginCount).toBe(5);
+    const locked = await login(user.loginId, PASSWORD);
+    expect(locked.statusCode).toBe(423);
+    expect((await auditActions()).filter((a) => a === 'ACCOUNT_LOCK')).toHaveLength(1);
+
+    await app.db
+      .update(users)
+      .set({ lockedUntil: new Date(Date.now() - 1000) })
+      .where(eq(users.id, user.id));
+    expect((await login(user.loginId, '틀림')).statusCode).toBe(401);
+    expect(await reload()).toMatchObject({ failedLoginCount: 1, lockedUntil: null });
+    expect((await login(user.loginId, PASSWORD)).statusCode).toBe(200);
+    expect((await reload())?.failedLoginCount).toBe(0);
+  });
+
+  it('한 IP에서 1분에 30회를 넘기면 429', async () => {
+    const codes = [];
+    for (let i = 0; i < 31; i += 1) codes.push((await login('', '')).statusCode);
+    expect(codes.slice(0, 30)).toEqual(Array(30).fill(400));
+    expect(codes[30]).toBe(429);
+  });
+});
+
+describe('세션', () => {
+  it('쿠키가 없거나 위조되었거나 만료되면 401', async () => {
+    expect((await me({})).statusCode).toBe(401);
+    expect((await me({ cookie: 'itoc_session=forged' })).statusCode).toBe(401);
+    const headers = await sessionHeaders(app.db, user.id);
+    expect((await me(headers)).statusCode).toBe(200);
+    await app.db
+      .update(sessions)
+      .set({ expiresAt: new Date(Date.now() - 1000) })
+      .where(eq(sessions.userId, user.id));
+    expect((await me(headers)).statusCode).toBe(401);
+  });
+
+  it('계정을 비활성화하면 기존 세션도 즉시 막힌다', async () => {
+    const headers = await sessionHeaders(app.db, user.id);
+    await app.db.update(users).set({ isActive: false }).where(eq(users.id, user.id));
+    expect((await me(headers)).statusCode).toBe(401);
+  });
+
+  it('로그아웃하면 같은 쿠키를 다시 쓸 수 없다', async () => {
+    const headers = await sessionHeaders(app.db, user.id);
+    const res = await app.inject({ method: 'POST', url: '/api/auth/logout', headers });
+    expect(res.statusCode).toBe(204);
+    expect((await me(headers)).statusCode).toBe(401);
+    expect(await auditActions()).toEqual(['LOGOUT']);
+  });
+
+  it('CSRF 토큰이 없거나 다른 세션의 것이면 변경 요청을 거부한다', async () => {
+    const { cookie } = await sessionHeaders(app.db, user.id);
+    const other = await sessionHeaders(app.db, user.id);
+    for (const headers of [{ cookie }, { ...other, cookie }]) {
+      const res = await app.inject({ method: 'POST', url: '/api/auth/logout', headers });
+      expect(res.statusCode).toBe(403);
+      expect(res.json().error.code).toBe('CSRF_INVALID');
+    }
+  });
+});
+
+describe('비밀번호 변경', () => {
+  const change = (headers: Record<string, string>, currentPassword: string, newPassword: string) =>
+    app.inject({
+      method: 'POST',
+      url: '/api/auth/change-password',
+      headers,
+      payload: { currentPassword, newPassword },
+      remoteAddress: `10.9.0.${ip}`,
+    });
+
+  it('바꾸면 변경 의무와 다른 세션이 사라지고 새 비밀번호로 로그인된다', async () => {
+    await app.db.update(users).set({ mustChangePassword: true }).where(eq(users.id, user.id));
+    const mine = await sessionHeaders(app.db, user.id);
+    const other = await sessionHeaders(app.db, user.id);
+    expect((await change(mine, PASSWORD, '새로운-비밀번호-2')).statusCode).toBe(204);
+    expect((await me(mine)).json().user.mustChangePassword).toBe(false);
+    expect((await me(other)).statusCode).toBe(401);
+    expect((await login(user.loginId, PASSWORD)).statusCode).toBe(401);
+    expect((await login(user.loginId, '새로운-비밀번호-2')).statusCode).toBe(200);
+    expect(await auditActions()).toContain('PASSWORD_CHANGE');
+  });
+
+  it.each([
+    ['현재 비밀번호 불일치', '틀림', '새로운-비밀번호-2'],
+    ['짧은 새 비밀번호', PASSWORD, '짧음'],
+    ['같은 비밀번호', PASSWORD, PASSWORD],
+  ])('%s는 400', async (_name, current, next) => {
+    const headers = await sessionHeaders(app.db, user.id);
+    expect((await change(headers, current, next)).statusCode).toBe(400);
+    expect((await reload())?.passwordHash).toBe(passwordHash);
+  });
+});

@@ -1,0 +1,128 @@
+import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
+import { can, type CurrentUser, type Permission } from '@itoc/shared';
+import { and, eq, gt, lt } from 'drizzle-orm';
+import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
+import type { Db } from '../db/client.ts';
+import { departments, sessions, users } from '../db/schema.ts';
+import { AppError } from '../lib/errors.ts';
+
+export interface AuthOptions {
+  sessionSecret: string;
+  cookieSecure: boolean;
+}
+
+interface Session {
+  id: string;
+  user: CurrentUser;
+  csrfToken: string;
+}
+
+declare module 'fastify' {
+  interface FastifyContextConfig {
+    /** 모든 라우트가 반드시 선언한다. 빠뜨리면 서버가 기동하지 않는다. */
+    access?: 'public' | 'authenticated' | Permission;
+    /** 최초 비밀번호를 바꾸기 전에도 쓸 수 있는 라우트 */
+    allowPasswordChangePending?: boolean;
+  }
+  interface FastifyRequest {
+    session: Session | null;
+  }
+}
+
+export const SESSION_COOKIE = 'itoc_session';
+const SESSION_HOURS = 12;
+const SAFE_METHODS = ['GET', 'HEAD', 'OPTIONS'];
+
+const hashToken = (token: string) => createHash('sha256').update(token).digest('hex');
+const csrfTokenFor = (token: string, secret: string) =>
+  createHmac('sha256', secret).update(token).digest('base64url');
+
+function safeEqual(a: string, b: string) {
+  const [x, y] = [Buffer.from(a), Buffer.from(b)];
+  return x.length === y.length && timingSafeEqual(x, y);
+}
+
+/** 원본 토큰은 쿠키에만 있고 DB에는 해시만 저장한다. */
+export async function createSession(
+  db: Pick<Db, 'insert' | 'delete'>,
+  userId: number,
+  client: { ip?: string; userAgent?: string } = {},
+) {
+  const token = randomBytes(32).toString('base64url');
+  const expiresAt = new Date(Date.now() + SESSION_HOURS * 3_600_000);
+  await db
+    .delete(sessions)
+    .where(and(eq(sessions.userId, userId), lt(sessions.expiresAt, new Date())));
+  await db.insert(sessions).values({
+    id: hashToken(token),
+    userId,
+    expiresAt,
+    ipAddress: client.ip,
+    userAgent: client.userAgent,
+  });
+  return { token, expiresAt };
+}
+
+async function findSession(db: Db, token: string, secret: string): Promise<Session | null> {
+  const id = hashToken(token);
+  // 요청마다 확인하므로 계정 비활성화와 역할 변경이 즉시 적용된다.
+  const [user] = await db
+    .select({
+      id: users.id,
+      loginId: users.loginId,
+      name: users.name,
+      role: users.role,
+      departmentName: departments.name,
+      mustChangePassword: users.mustChangePassword,
+    })
+    .from(sessions)
+    .innerJoin(users, eq(users.id, sessions.userId))
+    .leftJoin(departments, eq(departments.id, users.departmentId))
+    .where(and(eq(sessions.id, id), gt(sessions.expiresAt, new Date()), eq(users.isActive, true)));
+  return user ? { id, user, csrfToken: csrfTokenFor(token, secret) } : null;
+}
+
+/** 루트 인스턴스에 직접 훅을 건다. 이후 등록되는 모든 라우트에 적용된다. */
+export function setupAuth(app: FastifyInstance, { sessionSecret }: AuthOptions) {
+  app.decorateRequest('session', null);
+
+  app.addHook('onRoute', (route) => {
+    if (!route.config?.access) {
+      throw new Error(`${String(route.method)} ${route.url}: config.access를 선언해야 합니다.`);
+    }
+  });
+
+  app.addHook('onRequest', async (req: FastifyRequest, reply: FastifyReply) => {
+    void reply.header('cache-control', 'no-store');
+    if (req.is404) return;
+    const { access, allowPasswordChangePending } = req.routeOptions.config;
+    if (access === 'public') return;
+
+    const token = app.parseCookie(req.headers.cookie ?? '')[SESSION_COOKIE];
+    req.session = token ? await findSession(app.db, token, sessionSecret) : null;
+    if (!req.session || !access) {
+      throw new AppError(401, 'UNAUTHENTICATED', '로그인이 필요합니다.');
+    }
+    const { user, csrfToken } = req.session;
+    if (user.mustChangePassword && !allowPasswordChangePending) {
+      throw new AppError(403, 'PASSWORD_CHANGE_REQUIRED', '비밀번호를 먼저 변경해 주세요.');
+    }
+    if (access !== 'authenticated' && !can(user.role, access)) {
+      throw new AppError(403, 'FORBIDDEN', '권한이 없습니다.');
+    }
+    if (
+      !SAFE_METHODS.includes(req.method) &&
+      !safeEqual(String(req.headers['x-csrf-token'] ?? ''), csrfToken)
+    ) {
+      throw new AppError(403, 'CSRF_INVALID', '요청을 확인할 수 없습니다. 새로고침해 주세요.');
+    }
+  });
+}
+
+/** access가 public이 아닌 라우트의 핸들러에서 쓴다. */
+export function requireSession(req: FastifyRequest): Session {
+  if (!req.session) throw new AppError(401, 'UNAUTHENTICATED', '로그인이 필요합니다.');
+  return req.session;
+}
+
+export { csrfTokenFor };

@@ -1,7 +1,14 @@
 import { buildApp } from './app.ts';
 import { config } from './config.ts';
 
-const app = buildApp(config.DATABASE_URL, { logger: true });
+const app = buildApp(
+  {
+    databaseUrl: config.DATABASE_URL,
+    sessionSecret: config.SESSION_SECRET,
+    cookieSecure: config.COOKIE_SECURE,
+  },
+  { logger: true },
+);
 
 for (const signal of ['SIGINT', 'SIGTERM'] as const) {
   process.once(signal, () => void app.close());

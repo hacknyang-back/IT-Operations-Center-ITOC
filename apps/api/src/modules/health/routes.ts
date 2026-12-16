@@ -5,7 +5,10 @@ import { sql } from 'drizzle-orm';
 export const healthRoutes: FastifyPluginAsyncZod = async (app) => {
   app.get(
     '/health',
-    { schema: { response: { 200: healthResponse, 503: errorResponse } } },
+    {
+      config: { access: 'public' },
+      schema: { response: { 200: healthResponse, 503: errorResponse } },
+    },
     async (req, reply) => {
       try {
         const { rows } = await app.db.execute<{ now: string }>(sql`select now()::text as now`);

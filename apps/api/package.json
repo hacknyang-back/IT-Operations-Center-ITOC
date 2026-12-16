@@ -9,6 +9,8 @@
     "typecheck": "tsc"
   },
   "dependencies": {
+    "@fastify/cookie": "^11.1.5",
+    "@fastify/rate-limit": "^11.3.0",
     "@fastify/type-provider-zod": "^1.0.4",
     "@itoc/shared": "workspace:*",
     "drizzle-orm": "^0.45.4",

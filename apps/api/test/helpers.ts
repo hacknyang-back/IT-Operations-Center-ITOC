@@ -1,7 +1,9 @@
 import { randomUUID } from 'node:crypto';
 import type { UserRole } from '@itoc/shared';
+import { buildApp } from '../src/app.ts';
 import { createDb, type Db } from '../src/db/client.ts';
 import { users } from '../src/db/schema.ts';
+import { createSession, csrfTokenFor, SESSION_COOKIE } from '../src/plugins/auth.ts';
 import { testAppUrl, testOwnerUrl } from './db-urls.ts';
 
 function connect(url: string) {
@@ -31,4 +33,19 @@ export async function createUser(
     .returning();
   if (!user) throw new Error('사용자를 만들지 못했습니다.');
   return user;
+}
+
+const sessionSecret = 'test-secret-test-secret-test-secret';
+
+export function buildTestApp(databaseUrl = testAppUrl) {
+  return buildApp({ databaseUrl, sessionSecret, cookieSecure: true });
+}
+
+/** 로그인 과정을 거치지 않고 세션을 만들어, 요청에 붙일 헤더를 돌려준다. */
+export async function sessionHeaders(db: Db, userId: number) {
+  const { token } = await createSession(db, userId);
+  return {
+    cookie: `${SESSION_COOKIE}=${token}`,
+    'x-csrf-token': csrfTokenFor(token, sessionSecret),
+  };
 }

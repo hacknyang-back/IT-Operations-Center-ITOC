@@ -2,18 +2,17 @@ import type { FastifyPluginAsyncZod } from '@fastify/type-provider-zod';
 import { errorResponse, healthResponse } from '@itoc/shared';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { z } from 'zod';
-import { buildApp } from '../src/app.ts';
-import { testAppUrl } from './db-urls.ts';
+import { buildTestApp } from './helpers.ts';
 
-describe('buildApp', () => {
-  const app = buildApp(testAppUrl);
+describe('공통 처리', () => {
+  const app = buildTestApp();
   const probes: FastifyPluginAsyncZod = async (scope) => {
     scope.post(
       '/probe',
-      { schema: { body: z.object({ title: z.string().min(1) }) } },
+      { config: { access: 'public' }, schema: { body: z.object({ title: z.string().min(1) }) } },
       async () => ({}),
     );
-    scope.get('/boom', async () => {
+    scope.get('/boom', { config: { access: 'public' } }, async () => {
       throw new Error('내부 비밀 정보');
     });
   };
@@ -66,7 +65,7 @@ describe('buildApp', () => {
 });
 
 it('DB에 연결할 수 없으면 503', async () => {
-  const app = buildApp('postgresql://nobody:x@127.0.0.1:1/none');
+  const app = buildTestApp('postgresql://nobody:x@127.0.0.1:1/none');
   const res = await app.inject('/api/health');
   expect(res.statusCode).toBe(503);
   expect(errorResponse.parse(res.json()).error.code).toBe('DB_UNAVAILABLE');

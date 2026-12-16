@@ -1,3 +1,5 @@
+import cookie from '@fastify/cookie';
+import rateLimit from '@fastify/rate-limit';
 import {
   hasZodFastifySchemaValidationErrors,
   serializerCompiler,
@@ -7,7 +9,10 @@ import type { ErrorResponse } from '@itoc/shared';
 import Fastify, { type FastifyError, type FastifyServerOptions } from 'fastify';
 import { z } from 'zod';
 import { createDb, type Db } from './db/client.ts';
+import { AppError } from './lib/errors.ts';
+import { authRoutes } from './modules/auth/routes.ts';
 import { healthRoutes } from './modules/health/routes.ts';
+import { type AuthOptions, setupAuth } from './plugins/auth.ts';
 
 declare module 'fastify' {
   interface FastifyInstance {
@@ -17,8 +22,13 @@ declare module 'fastify' {
 
 z.config(z.locales.ko());
 
-export function buildApp(databaseUrl: string, options: FastifyServerOptions = {}) {
-  const app = Fastify(options);
+export interface AppOptions extends AuthOptions {
+  databaseUrl: string;
+}
+
+export function buildApp({ databaseUrl, ...auth }: AppOptions, options: FastifyServerOptions = {}) {
+  // 같은 서버의 nginx·Vite 프록시가 보낸 X-Forwarded-For만 믿는다.
+  const app = Fastify({ trustProxy: 'loopback', ...options });
   app.setValidatorCompiler(validatorCompiler);
   app.setSerializerCompiler(serializerCompiler);
 
@@ -36,7 +46,20 @@ export function buildApp(databaseUrl: string, options: FastifyServerOptions = {}
         },
       } satisfies ErrorResponse);
     }
+    if (err instanceof AppError) {
+      return reply
+        .code(err.statusCode)
+        .send({ error: { code: err.code, message: err.message } } satisfies ErrorResponse);
+    }
     const status = err.statusCode ?? 500;
+    if (status === 429) {
+      return reply.code(429).send({
+        error: {
+          code: 'TOO_MANY_REQUESTS',
+          message: '요청이 너무 많습니다. 잠시 후 다시 시도해 주세요.',
+        },
+      } satisfies ErrorResponse);
+    }
     if (status >= 400 && status < 500) {
       return reply.code(status).send({
         error: { code: err.code ?? 'BAD_REQUEST', message: '요청을 처리할 수 없습니다.' },
@@ -54,6 +77,10 @@ export function buildApp(databaseUrl: string, options: FastifyServerOptions = {}
     } satisfies ErrorResponse),
   );
 
+  app.register(cookie);
+  app.register(rateLimit, { global: false });
+  setupAuth(app, auth);
   app.register(healthRoutes, { prefix: '/api' });
+  app.register(authRoutes, { prefix: '/api/auth', ...auth });
   return app;
 }
