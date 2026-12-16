@@ -1,0 +1,74 @@
+import type { FastifyPluginAsyncZod } from '@fastify/type-provider-zod';
+import { errorResponse, healthResponse } from '@itoc/shared';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { z } from 'zod';
+import { buildApp } from '../src/app.ts';
+import { testAppUrl } from './db-urls.ts';
+
+describe('buildApp', () => {
+  const app = buildApp(testAppUrl);
+  const probes: FastifyPluginAsyncZod = async (scope) => {
+    scope.post(
+      '/probe',
+      { schema: { body: z.object({ title: z.string().min(1) }) } },
+      async () => ({}),
+    );
+    scope.get('/boom', async () => {
+      throw new Error('내부 비밀 정보');
+    });
+  };
+
+  beforeAll(async () => {
+    app.register(probes);
+    await app.ready();
+  });
+  afterAll(() => app.close());
+
+  it('헬스체크가 실제 DB 시각을 돌려준다', async () => {
+    const res = await app.inject('/api/health');
+    expect(res.statusCode).toBe(200);
+    const { dbTime } = healthResponse.parse(res.json());
+    expect(Math.abs(Date.now() - Date.parse(dbTime))).toBeLessThan(60_000);
+  });
+
+  it('없는 경로는 공통 오류 형식의 404', async () => {
+    const res = await app.inject('/api/none');
+    expect(res.statusCode).toBe(404);
+    expect(errorResponse.parse(res.json()).error.code).toBe('NOT_FOUND');
+  });
+
+  it('검증 실패는 필드 위치를 담은 400', async () => {
+    const res = await app.inject({ method: 'POST', url: '/probe', payload: { title: '' } });
+    expect(res.statusCode).toBe(400);
+    expect(res.json().error).toMatchObject({
+      code: 'VALIDATION_ERROR',
+      details: [{ path: '/title' }],
+    });
+  });
+
+  it('깨진 JSON은 500이 아니라 400', async () => {
+    const res = await app.inject({
+      method: 'POST',
+      url: '/probe',
+      headers: { 'content-type': 'application/json' },
+      payload: '{',
+    });
+    expect(res.statusCode).toBe(400);
+    errorResponse.parse(res.json());
+  });
+
+  it('예상 못 한 오류는 내부 메시지를 숨긴 500', async () => {
+    const res = await app.inject('/boom');
+    expect(res.statusCode).toBe(500);
+    expect(res.body).not.toContain('비밀');
+    expect(errorResponse.parse(res.json()).error.code).toBe('INTERNAL_ERROR');
+  });
+});
+
+it('DB에 연결할 수 없으면 503', async () => {
+  const app = buildApp('postgresql://nobody:x@127.0.0.1:1/none');
+  const res = await app.inject('/api/health');
+  expect(res.statusCode).toBe(503);
+  expect(errorResponse.parse(res.json()).error.code).toBe('DB_UNAVAILABLE');
+  await app.close();
+});
