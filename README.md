@@ -6,7 +6,7 @@
 
 직원 200명 회사의 IT팀이 쓰는 사내 IT 요청·업무·자산·IP 통합 운영 시스템. 직원은 로그인 없이 요청을 접수하고, IT팀만 로그인해 관리한다.
 
-> **개발 중 (`0.1.0-dev`)** — 요청 접수·처리, 자산·IP 대장, 대시보드·보고서까지 개발했고 통합 검증 중이다. 현재 상태는 [PROJECT_STATUS.md](PROJECT_STATUS.md).
+> **개발 중 (`0.1.0-dev`)** — 요청 접수·처리, 자산·IP 대장, 대시보드·보고서까지 동작한다. 운영 배포와 보안 화면은 아직 없다. 현재 상태는 [PROJECT_STATUS.md](PROJECT_STATUS.md).
 
 ## 주요 기능
 
@@ -15,28 +15,37 @@
 | IT팀 로그인, 3개 역할, 서버 권한 검사, 로그인 감사 기록 | 동작 |
 | 디자인 시스템, 한국어/English, 라이트/다크 | 동작 |
 | 직원 간편 접수(로그인 없음, 요청번호 + 확인코드), 배정·처리, 자체 업무·작업시간 | 동작 |
-| PC·장비 대장 | 개발됨 (E2E·UI 감사 전) |
-| IP·VLAN·서브넷 대장 (대장에 등록된 데이터 기준이며 실제 네트워크를 탐지하지 않음) | 개발됨 (E2E·UI 감사 전) |
-| 대시보드, Excel·CSV·PDF 보고서 | 개발됨 (E2E·UI 감사 전) |
+| PC·장비 대장 | 동작 |
+| IP·VLAN·서브넷 대장 (대장에 등록된 데이터 기준이며 실제 네트워크를 탐지하지 않음) | 동작 |
+| 대시보드, Excel·CSV·PDF 보고서 | 동작 |
 | 사용자 관리·감사 로그 화면, Security & Trust, 운영 배포 | 예정 (Phase 6) |
 
-화면 이미지는 Phase 5 뒤 일괄 검증에서 넣는다.
+| 직원 접수 | 대시보드 |
+|---|---|
+| ![직원 접수 화면](docs/images/portal.png) | ![대시보드](docs/images/dashboard.png) |
+| 요청 상세 | IP 대장 |
+| ![요청 상세 화면](docs/images/ticket.png) | ![IP 대장의 주소 맵](docs/images/network.png) |
+
+화면의 사람·장비·수치는 모두 예시 데이터다.
 
 ## 검증 기록 요약
 
-2026-12-16 · 커밋 `63be5bd` · 개발 VM(2 vCPU / RAM 3.8GB, Ubuntu 22.04)
+2026-12-16 · 커밋 `1968ecb` · 개발 VM(2 vCPU / RAM 3.8GB, Ubuntu 22.04)
 
 | 항목 | 판정 | 결과 |
 |---|---|---|
-| 단위·API 테스트 (Vitest) | PASS | 108개 통과 |
-| E2E (Playwright) | PASS | 9개 통과 (로그인 관련. 시연 시나리오 ①~⑩은 아직 없음) |
-| 보안 10개 분야 점검, 부하 시험, 백업·복원, UI 감사 | NOT TESTED | 해당 Phase에서 실행 |
+| 단위·API 테스트 (Vitest) | PASS | 201개 통과 |
+| E2E (Playwright) | PASS | 15개 통과 (로그인, 시연 시나리오 ①~⑧) |
+| UI 감사 | PASS | 화면·역할 조합 47개를 720회 방문, 문제 0건 |
+| Semgrep, Gitleaks, pnpm audit, OSV-Scanner | PASS | 0건 |
+| OWASP ZAP, ClamAV | BLOCKED | 설치에 `sudo` 필요 |
+| 서비스 격리, TLS, 백업·복원, 재부팅 후 기동, 부하 시험 | NOT TESTED | 해당 Phase에서 실행 |
 
 전체 기록과 검증하지 않은 것: [VERIFICATION.md](VERIFICATION.md)
 
 ## Security & Trust
 
-보안 점검 도구는 아직 실행하지 않았다. 취약점 신고와 지금까지 고친 문제는 [SECURITY.md](SECURITY.md).
+코드·의존성·비밀정보 점검은 0건이고, 동적 점검(ZAP)과 악성코드 검사(ClamAV)는 아직 하지 못했다. 취약점 신고와 지금까지 고친 문제는 [SECURITY.md](SECURITY.md).
 
 ## 빠른 시작 (개발)
 

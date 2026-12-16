@@ -26,9 +26,13 @@
 | 중간 | 로그인 응답으로 계정 잠금 여부와 잠금 중 정답 여부가 드러남 | `8535e64` | PASS (`63be5bd`) |
 | 중간 | 비밀번호 변경에서 현재 비밀번호를 무제한 시도할 수 있음 | `8535e64` | PASS (`63be5bd`) |
 | 중간 | 비밀번호가 바뀌는 순간 이전 비밀번호로 세션이 만들어질 수 있음 | `8535e64` | PASS (`63be5bd`) |
+| 중간 | 확인코드를 재발급한 뒤에도 옛 접수 양식을 다시 보내면 요청이 열림 | `1f46ec1` | PASS (`1968ecb`) |
+| 높음 | 하위 의존성 `unzipper` 0.10.14 (GHSA-2756-j7rr-9464), `uuid` 8.3.2 (GHSA-w5hq-g745-h8pq). 엑셀 파일을 읽지 않으므로 실제로 닿는 경로는 확인되지 않음 | `aa9bfc3` | PASS (`1968ecb`) |
+| 중간 | 하위 의존성 `glob` 7.2.3 (GHSA-c6wh-w8c3-cv3g), `esbuild` 0.18.20 (GHSA-67mh-4wv8-2f99, 개발 도구) | `aa9bfc3` | PASS (`1968ecb`) |
 
 ## 알려진 한계
 
 - 계정 잠금은 아이디 기준이라, 남의 아이디로 일부러 5회 틀려 10분간 잠글 수 있다. 감사 로그(`ACCOUNT_LOCK`)로 추적한다.
 - 개발 서버는 HTTP다. HTTPS는 Phase 6에서 구성한다.
-- 보안 도구 점검은 아직 하지 않았다(NOT TESTED). Phase 6 결과를 `docs/SECURITY_AND_TRUST.md`에 남길 예정이다.
+- 직원 접수는 로그인이 없어 남의 사번으로도 접수할 수 있다. 그래서 사번으로 보이는 이름은 가리고, 계정·권한 업무는 담당자가 본인 확인을 기록해야 처리된다.
+- Semgrep·Gitleaks·의존성 검사는 했고([VERIFICATION.md](VERIFICATION.md)), OWASP ZAP과 ClamAV는 설치에 `sudo`가 필요해 아직 하지 못했다(BLOCKED). Phase 6에서 나머지와 함께 `docs/SECURITY_AND_TRUST.md`에 남긴다.

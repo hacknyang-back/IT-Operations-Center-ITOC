@@ -1,19 +1,51 @@
 # 기능 인벤토리
 
-구현된 기능만 등록한다. 실측은 실제 앱을 직접 조작해 확인한 것으로, 자동 테스트와 따로 센다. Phase 7에서 전수 실측한다.
+구현된 기능만 등록한다. 실측은 실제 앱을 브라우저로 직접 조작해 확인한 것으로, 자동 테스트와 따로 센다. 지금까지의 실측은 시험 DB(`itoc_test`)의 예시 데이터로 했고, 적힌 커밋 시점의 결과다. Phase 7에서 최종 커밋으로 전수 실측한다.
 
-요약(2026-12-16): 기능 7개 중 2개 실측 PASS, 5개 NOT TESTED (자동 테스트는 7개 모두 통과, 커밋 `63be5bd`).
+요약(2026-12-16): 기능 36개 중 25개 실측 PASS, 11개 NOT TESTED. 자동 테스트는 36개 모두 있다.
 
 | ID | 기능 | 역할 | 화면 경로 | API | 자동 테스트 | 실측 판정 | 날짜·커밋 | 비고 |
 |---|---|---|---|---|---|---|---|---|
-| F-AUTH-01 | 로그인 | 전체 | /login | POST /api/auth/login, GET /api/auth/me | auth.test.ts, e2e/auth.spec.ts | PASS | 2026-12-16 · 63be5bd | 4개 역할, 예시 데이터 |
-| F-AUTH-02 | 로그아웃 | 전체 | 상단바 | POST /api/auth/logout | auth.test.ts, e2e/auth.spec.ts | NOT TESTED | | |
-| F-AUTH-03 | 비밀번호 변경 | 전체 | /change-password | POST /api/auth/change-password | auth.test.ts, e2e/auth.spec.ts | NOT TESTED | | |
-| F-AUTH-04 | 첫 로그인 비밀번호 변경 강제 | 전체 | /change-password | 다른 API는 403 | authz.matrix.test.ts, e2e/auth.spec.ts | NOT TESTED | | |
-| F-AUTH-05 | 5회 실패 시 10분 잠금, IP당 시도 제한 | 전체 | /login | POST /api/auth/login | auth.test.ts | NOT TESTED | | |
-| F-AUD-01 | 로그인 관련 감사 기록 | 시스템 | 없음 (조회 화면은 Phase 6) | 없음 | auth.test.ts, constraints.test.ts | PASS | 2026-12-16 · 63be5bd | 실측은 로그인 성공 기록만 |
-| F-SYS-01 | 서버 장애 안내와 다시 시도 | 전체 | 모든 화면 | GET /api/auth/me | e2e/auth.spec.ts | NOT TESTED | | |
+| F-AUTH-01 | 로그인 (로그인 전에 열려던 화면으로 복귀) | IT팀 | /login | POST /api/auth/login, GET /api/auth/me | auth.test.ts, e2e/auth.spec.ts | PASS | 2026-12-16 · 596a26b | 3개 역할 |
+| F-AUTH-02 | 로그아웃 | IT팀 | 사이드바 | POST /api/auth/logout | auth.test.ts, e2e/auth.spec.ts | NOT TESTED |  |  |
+| F-AUTH-03 | 비밀번호 변경 | IT팀 | /change-password | POST /api/auth/change-password | auth.test.ts, e2e/auth.spec.ts | NOT TESTED |  |  |
+| F-AUTH-04 | 첫 로그인 비밀번호 변경 강제 | IT팀 | /change-password | 다른 API는 403 | authz.matrix.test.ts, e2e/auth.spec.ts | NOT TESTED |  |  |
+| F-AUTH-05 | 5회 실패 시 10분 잠금, IP당 시도 제한 | IT팀 | /login | POST /api/auth/login | auth.test.ts | NOT TESTED |  |  |
+| F-UI-01 | 한국어/English, 라이트/다크 (계정에 저장) | 전체 | 상단바 | PATCH /api/auth/me | auth.test.ts, UI 감사 | PASS | 2026-12-16 · 596a26b |  |
+| F-REQ-01 | 간편 접수 (사번·이름·접속 PC 추정, 유형 자동 선택, 첨부) | 직원 | / | GET /api/intake/context, POST /api/intake/{employee,tickets} | intake.test.ts, e2e/scenarios.spec.ts | PASS | 2026-12-16 · 23e6b2d |  |
+| F-REQ-02 | 요청번호 + 확인코드로 조회 | 직원 | /lookup, /requests/:no | POST /api/intake/access | intake.test.ts, e2e/scenarios.spec.ts | PASS | 2026-12-16 · 23e6b2d | D-1 |
+| F-REQ-03 | 같은 브라우저에서 내 요청 보기·지우기 | 직원 | / | GET·DELETE /api/intake/tickets | intake.test.ts, e2e/scenarios.spec.ts | PASS | 2026-12-16 · 23e6b2d |  |
+| F-REQ-04 | 답글·완료 확인·재오픈·취소 | 직원 | /requests/:no | POST …/comments, …/transitions | intake.test.ts, e2e/scenarios.spec.ts | PASS | 2026-12-16 · 23e6b2d |  |
+| F-REQ-05 | 중복·대량 접수 방지 | 시스템 | / | POST /api/intake/tickets | intake.test.ts | NOT TESTED |  |  |
+| F-TKT-01 | 접수함 (빠른 보기·필터·검색·정렬·키보드 이동) | IT팀 | /tickets | GET /api/tickets | tickets.test.ts, e2e/scenarios.spec.ts | PASS | 2026-12-16 · 23e6b2d |  |
+| F-TKT-02 | 배정·처리·보류·해결·취소 | IT팀 | /tickets/:id | POST …/assignee, …/transitions | tickets.test.ts, e2e/scenarios.spec.ts | PASS | 2026-12-16 · 23e6b2d |  |
+| F-TKT-03 | 답변·내부 메모 | IT팀 | /tickets/:id | POST …/comments | tickets.test.ts, e2e/scenarios.spec.ts | PASS | 2026-12-16 · 23e6b2d |  |
+| F-TKT-04 | 작업 시간과 증빙 파일 | IT팀 | /tickets/:id | POST …/work-logs, …/attachments | tickets.test.ts, e2e/scenarios.spec.ts | PASS | 2026-12-16 · 23e6b2d |  |
+| F-TKT-05 | 전화·구두 요청 대리 등록, 확인코드 재발급 | IT팀 | /tickets/new | POST /api/tickets, …/access-code | tickets.test.ts, e2e/scenarios.spec.ts | PASS | 2026-12-16 · 23e6b2d | 재발급은 자동 테스트만 |
+| F-TKT-06 | 자체 업무 등록 | IT팀 | /tickets/new | POST /api/tickets/internal | tickets.test.ts, e2e/scenarios.spec.ts | NOT TESTED |  |  |
+| F-TKT-07 | 계정·권한 요청의 본인 확인 기록 | IT팀 | /tickets/:id | POST …/identity | tickets.test.ts, e2e/scenarios.spec.ts | NOT TESTED |  |  |
+| F-TKT-08 | 요청 → 장비 → IP·서브넷·VLAN, 과거 이력 | IT팀 | /tickets/:id | GET /api/tickets/:id | tickets.test.ts, e2e/scenarios.spec.ts | PASS | 2026-12-16 · 8a1c9d4 |  |
+| F-TKT-09 | 비슷한 해결 사례 제안 | IT팀 | /tickets/:id | GET …/similar | tickets.test.ts | NOT TESTED |  |  |
+| F-TKT-10 | 7일 무응답 자동 종결 | 시스템 | 없음 | 없음 | tickets.test.ts | NOT TESTED |  |  |
+| F-NTF-01 | 앱 내 알림 | IT팀 | /notifications | GET /api/notifications | tickets.test.ts | NOT TESTED |  |  |
+| F-AST-01 | 장비 목록·검색·필터·CSV 내려받기 | IT팀 | /assets | GET /api/assets, …/export | assets.test.ts | PASS | 2026-12-16 · 69f3afe |  |
+| F-AST-02 | 장비 등록·수정 | 관리자 | /assets/new, /assets/:id | POST·PATCH /api/assets | assets.test.ts, e2e/scenarios.spec.ts | PASS | 2026-12-16 · 69f3afe |  |
+| F-AST-03 | 지급·회수·상태 변경과 이력 | 관리자 | /assets/:id | POST …/{assign,return,status} | assets.test.ts, e2e/scenarios.spec.ts | PASS | 2026-12-16 · 69f3afe | 회수·상태 변경은 자동 테스트만 |
+| F-AST-04 | 장비·직원 CSV 가져오기 | 관리자 | /assets, /employees | POST …/import | assets.test.ts | PASS | 2026-12-16 · 69f3afe | 장비 파일(CP949)로 실측 |
+| F-EMP-01 | 직원 대장, 부서·위치 관리 | 관리자 | /employees | /api/{employees,departments,locations} | assets.test.ts | PASS | 2026-12-16 · 69f3afe |  |
+| F-NET-01 | VLAN·서브넷 등록·수정, 겹침 차단 | 관리자 | /network | /api/{vlans,subnets} | network.test.ts, e2e/scenarios.spec.ts | PASS | 2026-12-16 · 8a1c9d4 |  |
+| F-NET-02 | IP 할당·변경·반납과 이력, 중복 차단 | 관리자 | /network/:id | /api/ips | network.test.ts, e2e/scenarios.spec.ts | PASS | 2026-12-16 · 8a1c9d4 | 대장에 등록된 데이터 기준 |
+| F-NET-03 | 주소 맵, 빈 IP 추천, IP 검색·내려받기 | IT팀 | /network/:id, /network/ips | GET /api/{subnets,ips} | network.test.ts, e2e/scenarios.spec.ts | PASS | 2026-12-16 · 8a1c9d4 |  |
+| F-NET-04 | 막힌 중복 등록 기록 | IT팀 | /network/duplicates | GET /api/ip-duplicates | reports.test.ts, e2e/scenarios.spec.ts | PASS | 2026-12-16 · 596a26b |  |
+| F-DSH-01 | 대시보드 (숫자 → 근거 목록, 계산 조건 표시) | IT팀 | /dashboard | GET /api/dashboard | reports.test.ts, e2e/scenarios.spec.ts | PASS | 2026-12-16 · 596a26b |  |
+| F-RPT-01 | 보고서 미리보기와 합계 검증 | IT팀 | /reports | GET /api/reports | reports.test.ts, e2e/scenarios.spec.ts | PASS | 2026-12-16 · 596a26b | 담당자는 본인 실적만 |
+| F-RPT-02 | Excel·CSV·PDF 내려받기와 출력 이력 | IT팀 | /reports | GET /api/reports/export | reports.test.ts, e2e/scenarios.spec.ts | PASS | 2026-12-16 · 596a26b | 실측은 PDF 내용까지, Excel·CSV는 내려받기까지 |
+| F-AUD-01 | 로그인·대장 변경·보고서 출력 감사 기록 | 시스템 | 없음 (조회 화면은 Phase 6) | 없음 | auth.test.ts, constraints.test.ts, reports.test.ts | PASS | 2026-12-16 · 63be5bd | 실측은 로그인 기록만 |
+| F-SYS-01 | 서버 장애 안내와 다시 시도 | 전체 | 모든 화면 | GET /api/auth/me | e2e/auth.spec.ts | NOT TESTED |  |  |
 
 ## 결함
 
-실측에서 찾은 결함은 아직 없다.
+| 번호 | 심각도 | 내용 | 찾은 방법 | 수정 커밋 |
+|---|---|---|---|---|
+| D-1 | 중간 | 확인코드를 틀리면 오류 문구와 입력한 값이 함께 사라져 이유를 알 수 없음 | E2E ① | `aa9bfc3` |
+| D-2 | 낮음 | PDF 보고서에서 표가 쪽을 넘으면 합계 행이 쪽마다 반복되어 그 쪽의 합처럼 보임 | 실측 | `596a26b` |

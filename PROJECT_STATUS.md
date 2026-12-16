@@ -1,8 +1,8 @@
 # 프로젝트 상태 — 2026-12-16 · 버전 0.1.0-dev
 
-## 현재 Phase: 일괄 검증 (Phase 1.5~5) — 진행 중
+## 현재 Phase: 6 (보안·운영) — 계획 전
 
-Phase 1.5~5의 기능은 개발을 마쳤고 E2E·UI 감사·보안 점검을 한 번에 한다. 끝날 때까지 E2E 결과(63be5bd 기준)는 `RETEST NEEDED`, 새 화면의 UI 감사는 `NOT TESTED`다.
+Phase 1.5~5의 기능 개발과 일괄 검증을 마쳤다(커밋 `1968ecb`, [VERIFICATION.md](VERIFICATION.md)). Phase 6은 `sudo`가 필요한 일이 많아 계획부터 세운다.
 
 ## 완료 / 진행 중 / 남은 일
 - [x] 0. 뼈대 — 2026-12-16
@@ -13,7 +13,7 @@ Phase 1.5~5의 기능은 개발을 마쳤고 E2E·UI 감사·보안 점검을 �
 - [x] 3. 자산 대장 (기능 7) + 직원 대장 관리 — 2026-12-16 (E2E·UI 감사는 일괄 검증에서)
 - [x] 4. IP 대장 (기능 8) — 2026-12-16 (E2E·UI 감사는 일괄 검증에서)
 - [x] 5. 대시보드·보고서 (기능 4·5) — 2026-12-16 (E2E·UI 감사는 일괄 검증에서)
-- [ ] 일괄 검증 — E2E ①~⑧, UI 감사, 보안 점검, 기록
+- [x] 일괄 검증 — E2E ①~⑧, UI 감사, 보안 점검 — 2026-12-16 (ZAP·ClamAV는 `sudo`가 필요해 BLOCKED)
 - [ ] 6. 보안·운영 (기능 6, Security & Trust, 배포)
 - [ ] 7. 검증·릴리스
 
@@ -22,19 +22,19 @@ Phase 1.5~5의 기능은 개발을 마쳤고 E2E·UI 감사·보안 점검을 �
 ## 시연 시나리오 ①~⑩ 상태표
 | # | 시나리오 | 상태 |
 |---|---|---|
-| ① | 직원 요청 등록·첨부·현황·재오픈 | NOT TESTED |
-| ② | 배정·작업·투입시간·결과 기록 | NOT TESTED |
-| ③ | 자체 정기점검 → 대시보드·보고서 반영 | NOT TESTED |
-| ④ | 장비 등록·사용자/위치/상태 이력 | NOT TESTED |
-| ⑤ | 서브넷/VLAN/IP 등록·중복 차단·자산 연결 | NOT TESTED |
-| ⑥ | 요청 → 장비 → IP 관계 확인 | NOT TESTED |
-| ⑦ | 팀장 담당자별·기간별 확인, Excel/PDF | NOT TESTED |
-| ⑧ | 로그인하지 않은 직원의 관리 URL·API 접근 거부 | NOT TESTED |
+| ① | 직원 요청 등록·첨부·현황·재오픈 | PASS (E2E, `1968ecb`) |
+| ② | 배정·작업·투입시간·결과 기록 | PASS (E2E, `1968ecb`) |
+| ③ | 자체 정기점검 → 대시보드·보고서 반영 | PASS (E2E, `1968ecb`) |
+| ④ | 장비 등록·사용자/위치/상태 이력 | PASS (E2E, `1968ecb`) |
+| ⑤ | 서브넷/VLAN/IP 등록·중복 차단·자산 연결 | PASS (E2E, `1968ecb`) |
+| ⑥ | 요청 → 장비 → IP 관계 확인 | PASS (E2E, `1968ecb`) |
+| ⑦ | 팀장 담당자별·기간별 확인, Excel/PDF | PASS (E2E, `1968ecb`) |
+| ⑧ | 로그인하지 않은 직원의 관리 URL·API 접근 거부 | PASS (E2E, `1968ecb`) |
 | ⑨ | 재부팅 후 자동 기동, 백업 실제 복원 | NOT TESTED |
 | ⑩ | 동시 10명 부하 시험 실측 | NOT TESTED |
 
 ## 다음 세션 첫 작업
-위 체크박스에서 끝나지 않은 첫 Phase를 이어서 개발한다. 새 화면은 `apps/web/src/routes/_app.tsx`의 `NAV`와 i18n 파일 두 개(ko·en)에 함께 등록한다.
+Phase 6 계획을 세운다. 새 화면은 `apps/web/src/routes/_app.tsx`의 `NAV`, i18n 파일 두 개(ko·en), `scripts/ui-audit.ts`의 `ROUTES`에 함께 등록한다.
 
 ### 개발 메모
 - API 앱은 `buildApp(databaseUrl)`(`apps/api/src/app.ts`)로 만들고 테스트는 `app.inject`를 쓴다. 테스트 DB는 실행마다 초기화되며 앱은 `itoc_app` 권한으로 접속한다.
@@ -54,10 +54,12 @@ Phase 1.5~5의 기능은 개발을 마쳤고 E2E·UI 감사·보안 점검을 �
 ## 사람이 해야 할 일 (sudo 등)
 - Windows 브라우저에서 `http://<VM-IP>:5173` 접속 확인 (`pnpm dev` 실행 중)
 - 저장소는 공개로 유지하기로 결정(2026-12-16). Settings › Security에서 비공개 취약점 신고(Private vulnerability reporting)를 켜는 것을 권장
+- Phase 6에서 실행할 `sudo` 스크립트: ZAP·ClamAV, nginx·systemd·ufw, PDF 보고서용 Chromium과 그 시스템 라이브러리
 - 운영 배치(Phase 6) 전에 DB를 `itoc_dev`/`itoc`/`itoc_test`로 분리할지 결정
 
 ## 알려진 문제
 - 사용자·권한 관리 화면과 감사 로그 화면의 Phase가 MASTER_PROMPT에 명시되지 않아 Phase 6(기능 6 마무리)에서 만든다. 운영용 최초 관리자 생성 스크립트도 Phase 6.
+- 유형 자동 선택은 낱말로 고르는 제안이라 틀릴 수 있다. 예: "노트북이 회사 와이파이에 연결되지 않아요"는 네트워크가 아니라 PC·노트북으로 고른다. 직원과 담당자가 바꿀 수 있다.
 - 계정 잠금은 아이디 기준이라, 남의 아이디로 일부러 5회 틀려 10분간 잠글 수 있다. 감사 로그(`ACCOUNT_LOCK`)로 추적한다.
 - 개발과 운영이 같은 VM·같은 DB 이름(`itoc`)을 쓰도록 설계되어 있다. `db:reset`은 `/opt/itoc/current`가 있으면 거부하지만, Phase 6 배포 전에 운영 DB를 분리할지 결정해야 한다(`itoc_dev`/`itoc`/`itoc_test` 권장, 미확정).
 - `pnpm install` 때 `@tanstack/*  skills` 승인 안내가 나온다. 에이전트용 부가 기능이라 승인하지 않았고 동작에 영향 없다.

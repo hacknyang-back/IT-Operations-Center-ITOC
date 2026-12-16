@@ -29,5 +29,8 @@
 ### Changed
 - 직원 대장(`employees`)과 로그인 계정(`users`)을 분리하고 직원 로그인을 없앴다. 기존 데이터는 마이그레이션으로 옮긴다
 
+### Fixed
+- 확인코드를 틀리면 오류 문구와 입력한 값이 함께 사라지던 문제
+
 ### Security
 - [SECURITY.md](SECURITY.md)의 수정 이력 참고

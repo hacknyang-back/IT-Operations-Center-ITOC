@@ -2,6 +2,43 @@
 
 최신이 위. 판정 용어는 [docs/QUALITY_GATES.md](docs/QUALITY_GATES.md) 1절을 따른다. 실행하지 않은 검사는 통과로 세지 않는다. 이 기록은 인증이 아니다.
 
+## 2026-12-16 · 커밋 1968ecb · 개발 VM 2 vCPU / RAM 3.8GB
+Phase 1.5~5 일괄 검증. 환경: Ubuntu 22.04.5, Node 26.15.0, PostgreSQL 18. 모두 이 커밋에서 실행했고, 이후 커밋은 문서만 바꾼다. 화면과 수치는 예시 데이터 기준이다.
+
+| 항목 | 도구/방법 | 판정 | 결과 |
+|---|---|---|---|
+| 린트·포맷·타입·웹 빌드 | oxlint, Prettier, tsc, Vite | PASS | 오류 0 |
+| 단위·API 테스트 | Vitest, 실제 PostgreSQL `itoc_test` | PASS | 201개 통과, 0 실패, 건너뜀 없음 |
+| E2E | Playwright, Chromium | PASS | 15개 통과 (로그인 8개, 시나리오 ①~⑧ 7개) |
+| UI 감사 | `pnpm ui:audit` | PASS | 화면·역할 조합 47개를 720회 방문, 문제 0건(20.6분). [UI_AUDIT.md](docs/UI_AUDIT.md) |
+
+### 보안 점검 (QUALITY_GATES 3절 번호)
+| # | 분야 | 도구/방법 | 판정 | 결과 |
+|---|---|---|---|---|
+| 01 | SAST | Semgrep 1.189.0 (typescript, react, nodejs, security-audit, secrets, sql-injection) | PASS | 165개 파일, 0건 |
+| 02 | 의존성 | `pnpm audit`, OSV-Scanner 2.7.1 | PASS | 0건. 처음에는 4건이었고 `aa9bfc3`에서 고침 |
+| 03 | 비밀정보 | Gitleaks 8.30.1, 전체 이력 25커밋 + 배포 트리 | PASS | 0건 |
+| 04 | DAST | OWASP ZAP | BLOCKED | 설치에 `sudo` 필요, Phase 6 |
+| 05 | 악성코드 | ClamAV | BLOCKED | 설치에 `sudo` 필요, Phase 6 |
+| 06 | 외부 요청 | UI 감사의 요청 수집 | PASS | 외부 출처 요청 0. CSP 검사는 nginx 구성 뒤라 NOT TESTED |
+| 07·08 | 서비스 격리, 배포 트리 무결성 | | NOT TESTED | Phase 6 |
+| 09 | 입력 검증 | Vitest | PASS | 잘못된 값, 깨진 JSON, 경로가 든 파일 이름, 크기 초과, CSV 수식, 검색어의 특수문자 |
+| 10 | 접근 통제 | Vitest | PASS | 권한 매트릭스와 모든 라우트. 로그인 없이 열리는 API는 login·health·접수(`/api/intake/*`)뿐 |
+| 11 | 행 단위 격리 | Vitest | PASS | 다른 요청의 번호·첨부, 배정받지 않은 민감 요청은 404 |
+| 12 | 파일 업로드 | Vitest | PASS | 종류 위조·크기·경로 조작 거부, 거부한 파일은 남지 않음 |
+| 13 | 세션·CSRF·무차별 대입 | Vitest, 응답 시간 측정 | PASS | 로그인 응답 중앙값: 있는 아이디 39.4ms, 없는 아이디 38.6ms(각 12회, 커밋 직전 같은 코드). ZAP 검사는 BLOCKED |
+| 14 | 감사 로그 무결성 | Vitest | PASS | 앱 계정과 소유자 모두 수정·삭제 거부 |
+| 15 | 백업·TLS | | NOT TESTED | Phase 6 |
+
+### 검증하지 않은 것
+| 항목 | 판정 | 예정 |
+|---|---|---|
+| Windows 브라우저에서 접속 | NOT TESTED | 사용자 확인 필요 |
+| 시나리오 ⑨ 재부팅 후 자동 기동·백업 복원, HTTPS·systemd | NOT TESTED | Phase 6 |
+| 시나리오 ⑩ 동시 사용자 부하 시험 | NOT TESTED | Phase 7 |
+| 대화상자를 연 상태의 UI 감사, 실제 화면 낭독기 | NOT TESTED | Phase 7 |
+| 기능 전수 실측 | NOT TESTED | 일부만 실측함. [FEATURE_INVENTORY.md](docs/FEATURE_INVENTORY.md), Phase 7 |
+
 ## 2026-12-16 · 커밋 63be5bd · 개발 VM 2 vCPU / RAM 3.8GB
 환경: Ubuntu 22.04.5, Node 26.15.0, PostgreSQL 18.7. 이 커밋 이후의 v3 적용 커밋은 문서와 안내 문구만 바꾼다.
 
