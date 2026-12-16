@@ -1,11 +1,11 @@
-import type { UserRole } from '@itoc/shared';
+import type { AuditAction, AuditEntity, UserRole } from '@itoc/shared';
 import type { FastifyRequest } from 'fastify';
 import type { Db } from '../db/client.ts';
 import { auditLogs } from '../db/schema.ts';
 
 interface AuditEntry {
-  action: string;
-  entityType?: string;
+  action: AuditAction;
+  entityType?: AuditEntity;
   entityId?: string | number;
   before?: unknown;
   after?: unknown;

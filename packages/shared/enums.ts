@@ -76,3 +76,61 @@ export type Theme = (typeof THEMES)[number];
 export const DATA_MODES = ['SAMPLE', 'LIVE'] as const;
 
 export const REPORT_FORMATS = ['xlsx', 'csv', 'pdf'] as const;
+
+/** 감사 로그에 남기는 행위와 대상. 문구는 labels의 auditAction·auditEntity. */
+export const AUDIT_ACTIONS = [
+  'LOGIN',
+  'LOGIN_FAIL',
+  'LOGOUT',
+  'ACCOUNT_LOCK',
+  'PASSWORD_CHANGE',
+  'PASSWORD_CHANGE_FAIL',
+  'PASSWORD_RESET',
+  'USER_CREATE',
+  'USER_UPDATE',
+  'IDENTITY_VERIFY',
+  'ACCESS_CODE_REISSUE',
+  'WORK_LOG_DELETE',
+  'ASSET_CREATE',
+  'ASSET_UPDATE',
+  'ASSET_ASSIGN',
+  'ASSET_RETURN',
+  'ASSET_STATUS',
+  'ASSET_IMPORT',
+  'ASSET_EXPORT',
+  'EMPLOYEE_CREATE',
+  'EMPLOYEE_UPDATE',
+  'EMPLOYEE_IMPORT',
+  'EMPLOYEE_EXPORT',
+  'DEPARTMENT_CREATE',
+  'DEPARTMENT_UPDATE',
+  'LOCATION_CREATE',
+  'VLAN_CREATE',
+  'VLAN_UPDATE',
+  'VLAN_DELETE',
+  'SUBNET_CREATE',
+  'SUBNET_UPDATE',
+  'SUBNET_DELETE',
+  'IP_ASSIGN',
+  'IP_RESERVE',
+  'IP_CHANGE',
+  'IP_RELEASE',
+  'IP_DUPLICATE_BLOCKED',
+  'IP_EXPORT',
+  'REPORT_EXPORT',
+] as const;
+export type AuditAction = (typeof AUDIT_ACTIONS)[number];
+
+export const AUDIT_ENTITIES = [
+  'user',
+  'ticket',
+  'asset',
+  'employee',
+  'department',
+  'location',
+  'vlan',
+  'subnet',
+  'ip',
+  'report',
+] as const;
+export type AuditEntity = (typeof AUDIT_ENTITIES)[number];

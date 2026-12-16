@@ -87,6 +87,22 @@ export const ERRORS = {
     ko: '현재 비밀번호와 다른 비밀번호를 입력해 주세요.',
     en: 'Choose a password different from the current one.',
   },
+  // 계정 관리
+  LOGIN_ID_TAKEN: {
+    status: 409,
+    ko: '이미 쓰고 있는 아이디입니다.',
+    en: 'This sign-in ID is already in use.',
+  },
+  EMPLOYEE_HAS_ACCOUNT: {
+    status: 409,
+    ko: '이 직원과 연결된 계정이 이미 있습니다.',
+    en: 'This employee already has an account.',
+  },
+  OWN_ACCOUNT: {
+    status: 409,
+    ko: '본인 계정의 역할·사용 여부·비밀번호는 여기서 바꿀 수 없습니다. 비밀번호는 비밀번호 변경 화면에서 바꿔 주세요.',
+    en: 'You cannot change your own role, status, or password here. Use the change password screen for your password.',
+  },
   // 직원 접수
   EMPLOYEE_NOT_FOUND: {
     status: 404,

@@ -1,4 +1,5 @@
 import {
+  type AuditAction,
   type assetFields,
   type AssetFilter,
   type AssetListQuery,
@@ -218,7 +219,7 @@ function changeAsset(
   req: FastifyRequest,
   assetId: number,
   version: number,
-  action: string,
+  action: AuditAction,
   apply: (
     tx: Tx,
     asset: typeof assets.$inferSelect,

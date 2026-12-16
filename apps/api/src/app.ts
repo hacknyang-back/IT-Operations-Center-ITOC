@@ -13,6 +13,7 @@ import { createDb, type Db } from './db/client.ts';
 import { CONSTRAINT_ERRORS, dbError, FOREIGN_KEY_VIOLATION } from './lib/db-errors.ts';
 import { AppError } from './lib/errors.ts';
 import { assetRoutes } from './modules/assets/routes.ts';
+import { auditRoutes } from './modules/audit/routes.ts';
 import { authRoutes } from './modules/auth/routes.ts';
 import { directoryRoutes } from './modules/directory/routes.ts';
 import { healthRoutes } from './modules/health/routes.ts';
@@ -21,6 +22,7 @@ import { networkRoutes } from './modules/network/routes.ts';
 import { notificationRoutes } from './modules/notifications/routes.ts';
 import { reportRoutes } from './modules/reports/routes.ts';
 import { ticketRoutes } from './modules/tickets/routes.ts';
+import { userRoutes } from './modules/users/routes.ts';
 import { type AuthOptions, setupAuth } from './plugins/auth.ts';
 
 declare module 'fastify' {
@@ -89,5 +91,7 @@ export function buildApp(
   app.register(networkRoutes, { prefix: '/api' });
   app.register(reportRoutes, { prefix: '/api' });
   app.register(notificationRoutes, { prefix: '/api' });
+  app.register(userRoutes, { prefix: '/api' });
+  app.register(auditRoutes, { prefix: '/api' });
   return app;
 }

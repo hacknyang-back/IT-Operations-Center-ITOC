@@ -39,7 +39,7 @@ async function recordFailure(
       })
       .where(eq(users.id, userId))
       .returning({ count: users.failedLoginCount });
-    const target = { entityType: 'user', entityId: userId };
+    const target = { entityType: 'user', entityId: userId } as const;
     await writeAudit(tx, req, { action, ...target });
     if (row?.count === MAX_FAILURES)
       await writeAudit(tx, req, { action: 'ACCOUNT_LOCK', ...target });

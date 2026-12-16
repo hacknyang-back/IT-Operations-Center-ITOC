@@ -10,6 +10,8 @@ export const FOREIGN_KEY_VIOLATION = '23503';
 
 /** DB가 막은 값. 미리 조회해서 막으면 동시에 저장할 때 뚫리므로, 제약 위반을 그대로 문구로 바꾼다. */
 export const CONSTRAINT_ERRORS: Record<string, ErrorCode> = {
+  users_login_id_unique: 'LOGIN_ID_TAKEN',
+  users_employee_unique: 'EMPLOYEE_HAS_ACCOUNT',
   assets_asset_tag_unique: 'ASSET_TAG_TAKEN',
   assets_serial_unique: 'SERIAL_TAKEN',
   one_open_assignment_per_asset: 'ASSET_ALREADY_ASSIGNED',
