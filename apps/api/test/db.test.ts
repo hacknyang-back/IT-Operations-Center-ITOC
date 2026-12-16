@@ -1,6 +1,6 @@
 import pg from 'pg';
 import { describe, expect, it } from 'vitest';
-import { assertResettable } from '../src/db/reset.ts';
+import { assertResettable } from '../src/db/guard.ts';
 import { testAppUrl, testOwnerUrl } from './db-urls.ts';
 
 // 서버 로케일에 따라 메시지가 한국어로 나오므로 SQLSTATE로 비교한다.

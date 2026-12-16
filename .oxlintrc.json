@@ -7,6 +7,7 @@
     "typescript/no-non-null-assertion": "error",
     "react/rules-of-hooks": "error",
     "react/exhaustive-deps": "error",
+    "vitest/valid-expect": ["error", { "maxArgs": 2 }],
     "vitest/no-disabled-tests": "error",
     "vitest/no-focused-tests": "error",
     "eslint/no-console": "error",

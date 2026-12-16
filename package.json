@@ -16,6 +16,7 @@
     "test:e2e": "playwright test",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "node apps/api/src/db/migrate.ts",
+    "db:seed": "node apps/api/src/db/seed.ts",
     "db:reset": "node apps/api/src/db/reset.ts"
   },
   "devDependencies": {
