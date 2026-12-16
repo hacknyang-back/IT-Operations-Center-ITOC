@@ -1,0 +1,543 @@
+# IT Operations Center — 기술 설계안 (v1)
+
+> 이 문서는 개발의 **기준 설계**다. Claude CLI는 구현 전에 이 문서를 읽고, 설계를 바꿔야 할 이유가 생기면 코드보다 이 문서를 먼저 고친 뒤(변경 이유를 `## 변경 기록`에 남김) 구현한다.
+
+---
+
+## 1. 목표 환경 요약
+
+| 항목 | 값 |
+|---|---|
+| 서버 | Ubuntu 22.04 LTS (VMware VM) 1대, 웹+API+DB 동거 |
+| 클라이언트 | Windows PC의 Edge/Chrome, 설치 없음, HTTPS 접속 |
+| 사용자 | 직원 약 200명, IT 담당자 4명, IT 팀장 1명, 관리자 1명 이상 |
+| 동시 사용자 | 약 10명 (부하 시험은 10명 기준 + 30명 여유 확인) |
+| 네트워크 | 사내망 전용 → **외부 CDN·외부 폰트·외부 API에 의존하지 않는다** |
+| 언어·시간대 | 한국어 UI, Asia/Seoul (DB는 `timestamptz`, 표시는 KST) |
+
+---
+
+## 2. 기술 스택과 선택 이유
+
+| 영역 | 선택 | 이유 |
+|---|---|---|
+| 런타임 | **Node.js 26 LTS** | 2026-12 기준 Active LTS. 프론트·백엔드를 TypeScript 하나로 통일해 Claude가 타입을 끝까지 추적할 수 있다. |
+| 패키지/모노레포 | **pnpm workspaces** | `apps/api`, `apps/web`, `packages/shared`로 나누고 enum·Zod 스키마를 공유. (Node 25+부터 corepack 미포함 → `npm i -g pnpm`) |
+| API 서버 | **Fastify 5 + Zod** (`fastify-type-provider-zod`) | 가볍고 빠름, 스키마 기반 검증, pino 로그가 journald와 잘 맞음. NestJS는 이 규모에 과함. |
+| DB | **PostgreSQL 18** (PGDG 저장소) | `inet`/`cidr`/`macaddr` 타입, 서브넷 겹침 방지 `EXCLUDE` 제약, 부분 유니크 인덱스, JSONB 감사 로그. IP 대장에 MariaDB보다 확실히 유리. |
+| ORM/마이그레이션 | **Drizzle ORM + drizzle-kit** | SQL에 가까워 집계 쿼리 작성이 쉽고, `inet`/`cidr` 지원. EXCLUDE·트리거는 커스텀 SQL 마이그레이션으로 추가. |
+| 인증 | 자체 계정 + **DB 세션 테이블** (랜덤 토큰, DB엔 SHA-256 해시 저장), **argon2id** 비밀번호 | 계정 비활성화 시 즉시 세션 폐기 가능. AD 연동은 `AuthProvider` 인터페이스로 확장 지점만 둔다. |
+| 프론트엔드 | **React 19 + Vite + TypeScript** | SPA로 충분(SEO 불필요). 빌드 산출물을 nginx가 정적 서빙. |
+| 라우팅/데이터 | **TanStack Router + TanStack Query + TanStack Table** | 타입 안전 라우팅, 캐시·낙관적 갱신, 대량 표(자산·IP) 정렬·필터. |
+| UI | **Tailwind CSS + shadcn/ui** (Radix 기반) | 접근성 확보된 컴포넌트를 코드로 소유 → 디자인 자유도 높음. 폰트는 **Pretendard 자체 호스팅**. |
+| 차트 | **Recharts** | 대시보드 위젯 수준에 충분, 클릭 시 드릴다운 구현 쉬움. |
+| Excel | **ExcelJS** | 다중 시트, 서식, 합계 행. |
+| PDF | **Playwright(Chromium) HTML→PDF** + `fonts-noto-cjk` | 한글 표·차트가 깨지지 않는 가장 안정적인 방법. 보고서 HTML 템플릿 하나로 미리보기와 PDF 공유. |
+| 테스트 | **Vitest**(단위·API 통합, 실제 PostgreSQL 테스트 DB) + **Playwright**(E2E·권한) + **k6**(부하) | 시연 시나리오 10개를 그대로 E2E로 자동화. |
+| 운영 | **systemd** (서비스·백업 타이머) + **nginx** (HTTPS 종단, 정적 파일, 리버스 프록시) + **ufw** | 과제 요구(재시작·로그·백업/복원)를 리눅스 표준 도구로 증명. Docker는 쓰지 않는다(평가 시 리눅스 운영 역량을 직접 보여주기 위함). |
+| AI(선택) | `AiProvider` 인터페이스 + 기본값 **규칙 기반**(키워드 분류, pg_trgm 유사 요청 검색) | 사내망·비용 문제로 외부 LLM은 기본 OFF. 키가 설정될 때만 제안 표시, 담당자가 확인 후 적용. |
+
+---
+
+## 3. 아키텍처
+
+```
+[Windows 브라우저] ──HTTPS 443──▶ [nginx]
+                                   ├─ /            → /opt/itoc/current/apps/web/dist (정적)
+                                   ├─ /api/*       → 127.0.0.1:3000 (Fastify, systemd: itoc-api)
+                                   └─ /files/*     → (내부 X-Accel-Redirect, 권한 확인 후에만)
+                                                     │
+                     [itoc-api] ── pg pool ──▶ [PostgreSQL 18: itoc]
+                         │                         ▲
+                         ├─ /var/lib/itoc/attachments (첨부 원본)
+                         └─ Playwright Chromium (PDF 렌더)
+                     [itoc-backup.timer] → pg_dump + 첨부 tar → /var/backups/itoc (14일 보관)
+```
+
+### 디렉터리 구조
+
+```
+itoc/
+├─ CLAUDE.md
+├─ docs/            DESIGN.md, MASTER_PROMPT.md, SETUP_CHECKLIST.md, PROGRESS.md,
+│                   DECISIONS.md, OPERATIONS.md, TEST_REPORT.md, PERF.md
+├─ apps/
+│  ├─ api/          src/{modules/<도메인>, plugins, db, lib}, test/
+│  └─ web/          src/{routes, features/<도메인>, components/ui, lib}
+├─ packages/shared/ enums, zod 스키마, 상태 전이표, 권한 매트릭스(프론트·백 공용)
+├─ db/              migrations/, seed/
+├─ deploy/          install.sh, itoc-api.service, itoc-backup.{service,timer},
+│                   nginx/itoc.conf, backup.sh, restore.sh, make-cert.sh
+├─ e2e/             Playwright 시나리오 (시연 10개)
+└─ perf/            k6 스크립트, 결과 원본
+```
+
+API 모듈(도메인): `auth`, `users`, `departments`, `tickets`(요청+자체업무), `worklogs`, `attachments`, `assets`, `network`(vlan/subnet/ip), `dashboard`, `reports`, `audit`, `ai`(선택).
+
+---
+
+## 4. 역할과 권한 매트릭스
+
+역할: `EMPLOYEE`(직원), `AGENT`(IT 담당자), `LEAD`(IT 팀장), `ADMIN`(IT 관리자). 한 사용자에 역할 하나. ADMIN은 AGENT 기능을 포함한다.
+
+| 기능 | 직원 | 담당자 | 팀장 | 관리자 |
+|---|---|---|---|---|
+| 본인 요청 등록·조회·댓글·완료확인·재오픈 | ✅ | ✅ | ✅ | ✅ |
+| 타인 요청 조회 | ❌(404) | ✅ (민감 요청은 배정자·팀장·관리자만) | ✅ | ✅ |
+| 배정·상태변경·작업시간 기록 | ❌ | ✅ | ✅ | ✅ |
+| 내부 메모(비공개 댓글) 열람 | ❌ | ✅ | ✅ | ✅ |
+| 자체 업무 등록 | ❌ | ✅ | ✅ | ✅ |
+| 대시보드 | ❌ | ✅ (팀 현황) | ✅ | ✅ |
+| 보고서 생성·다운로드 | ❌ | 본인 실적만 | ✅ | ✅ |
+| 자산 대장 조회 | ❌ | ✅ (조회, 요청 연결) | ✅ (조회) | ✅ CRUD |
+| IP/VLAN/서브넷 대장 | ❌ | ✅ (조회) | ✅ (조회) | ✅ CRUD |
+| 사용자·권한 관리 | ❌ | ❌ | ❌ | ✅ |
+| 감사 로그 | ❌ | ❌ | ✅ (조회) | ✅ (조회) |
+
+> 과제안내서는 "장비/IP 대장 = 관리자 전용"이라고 하지만, 통합 시나리오에서 담당자가 노트북 IP를 조회해야 하므로 **담당자·팀장에게는 읽기 전용**, 수정은 관리자만으로 해석한다. (DECISIONS.md에 기록)
+
+**강제 방식**
+- 서버: 모든 라우트에 `requireRole(...)` preHandler + 서비스 계층의 **행 단위 범위 필터** (`EMPLOYEE`는 `requester_id = me` 조건이 쿼리에 항상 포함). 권한 없는 단건 조회는 존재 여부를 숨기기 위해 **404**, 역할 자체가 없는 목록·관리 API는 **403**.
+- 프론트: 같은 매트릭스(`packages/shared/permissions.ts`)로 메뉴·버튼 숨김. 단, 보안 근거는 오직 서버.
+- 테스트: 매트릭스의 모든 칸을 API 통합 테스트로 자동 검증 (`test/authz.matrix.test.ts`).
+
+---
+
+## 5. 업무 상태 흐름
+
+```
+                ┌──────────── 취소(CANCELED) ◀── (NEW/ASSIGNED에서 요청자·담당자)
+NEW ─배정─▶ ASSIGNED ─착수─▶ IN_PROGRESS ⇄ ON_HOLD(사유 필수)
+                                  │
+                                해결(조치내용 필수)
+                                  ▼
+                              RESOLVED ─요청자 확인 / 7일 무응답 자동─▶ CLOSED
+                                  │
+                         재오픈(사유 필수, reopen_count+1) ─▶ IN_PROGRESS
+```
+- 자체 업무(`kind=INTERNAL`)는 요청자 확인 단계 없이 `RESOLVED → CLOSED`를 담당자/팀장이 처리.
+- 허용 전이는 `packages/shared/ticketTransitions.ts` 한 곳에 표로 정의하고, 서버는 표에 없는 전이를 409로 거부.
+- 모든 전이는 `ticket_events`에 기록 (누가·언제·이전→이후·사유).
+
+---
+
+## 6. DB 스키마 (PostgreSQL 18)
+
+> 아래 DDL은 설계 기준이다. 실제 구현은 Drizzle 스키마로 작성하되, `EXCLUDE`·트리거·확장은 커스텀 SQL 마이그레이션으로 넣는다. 모든 테이블은 `created_at timestamptz not null default now()`, 수정 가능한 테이블은 `updated_at`, 동시 수정 충돌 방지용 `version int not null default 1`(낙관적 잠금)을 가진다.
+
+### 6.1 확장과 열거형
+
+```sql
+CREATE EXTENSION IF NOT EXISTS btree_gist;   -- 서브넷 겹침 EXCLUDE
+CREATE EXTENSION IF NOT EXISTS pg_trgm;      -- 유사 요청/자산 검색
+CREATE EXTENSION IF NOT EXISTS citext;       -- 대소문자 무시 로그인 ID
+
+CREATE TYPE user_role       AS ENUM ('EMPLOYEE','AGENT','LEAD','ADMIN');
+CREATE TYPE ticket_kind     AS ENUM ('REQUEST','INTERNAL');
+CREATE TYPE ticket_status   AS ENUM ('NEW','ASSIGNED','IN_PROGRESS','ON_HOLD','RESOLVED','CLOSED','CANCELED');
+CREATE TYPE ticket_priority AS ENUM ('P1','P2','P3','P4');   -- 긴급/높음/보통/낮음
+CREATE TYPE asset_type      AS ENUM ('DESKTOP','LAPTOP','MONITOR','PRINTER','SERVER',
+                                     'SWITCH','ROUTER','AP','FIREWALL','NAC','OTHER');
+CREATE TYPE asset_status    AS ENUM ('IN_USE','SPARE','REPAIR','RETIRED','LOST');
+CREATE TYPE ip_status       AS ENUM ('ASSIGNED','RESERVED','DHCP_POOL','DEPRECATED');
+```
+
+### 6.2 조직·사용자·세션
+
+```sql
+CREATE TABLE departments (
+  id          serial PRIMARY KEY,
+  code        text UNIQUE NOT NULL,
+  name        text NOT NULL,
+  is_active   boolean NOT NULL DEFAULT true
+);
+
+CREATE TABLE locations (               -- 설치 위치 (건물/층/실)
+  id serial PRIMARY KEY,
+  building text NOT NULL, floor text, room text,
+  UNIQUE (building, floor, room)
+);
+
+CREATE TABLE users (
+  id            serial PRIMARY KEY,
+  employee_no   text UNIQUE NOT NULL,
+  login_id      citext UNIQUE NOT NULL,
+  name          text NOT NULL,
+  email         citext UNIQUE,
+  phone         text,
+  department_id int REFERENCES departments(id),
+  location_id   int REFERENCES locations(id),
+  role          user_role NOT NULL DEFAULT 'EMPLOYEE',
+  password_hash text NOT NULL,                     -- argon2id
+  must_change_password boolean NOT NULL DEFAULT true,
+  is_active     boolean NOT NULL DEFAULT true,
+  failed_login_count int NOT NULL DEFAULT 0,
+  locked_until  timestamptz,
+  last_login_at timestamptz,
+  version int NOT NULL DEFAULT 1,
+  created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE TABLE sessions (
+  id          text PRIMARY KEY,                     -- sha256(token)
+  user_id     int NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  expires_at  timestamptz NOT NULL,
+  ip_address  inet, user_agent text,
+  created_at  timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX ON sessions (user_id);
+```
+
+### 6.3 요청·자체 업무 (하나의 `tickets` 테이블)
+
+```sql
+CREATE TABLE categories (               -- PC, 네트워크, SW설치, 프린터, 계정, 기타 / 자체업무: 정기점검, 백업검증, 장비교체...
+  id serial PRIMARY KEY,
+  kind ticket_kind NOT NULL,
+  code text UNIQUE NOT NULL,
+  name text NOT NULL,
+  default_priority ticket_priority NOT NULL DEFAULT 'P3',
+  keywords text[] NOT NULL DEFAULT '{}',   -- 규칙 기반 자동 분류용
+  sort_order int NOT NULL DEFAULT 0,
+  is_active boolean NOT NULL DEFAULT true
+);
+
+CREATE TABLE ticket_counters (          -- 연도별 요청번호 채번 (동시성 안전)
+  year int, kind ticket_kind, last_no int NOT NULL DEFAULT 0,
+  PRIMARY KEY (year, kind)
+);
+-- 채번: INSERT ... ON CONFLICT (year,kind) DO UPDATE SET last_no = ticket_counters.last_no + 1 RETURNING last_no
+-- 형식: REQ-2026-00042 / TSK-2026-00007
+
+CREATE TABLE tickets (
+  id            bigserial PRIMARY KEY,
+  ticket_no     text UNIQUE NOT NULL,
+  kind          ticket_kind NOT NULL,
+  title         text NOT NULL,
+  description   text NOT NULL,
+  category_id   int NOT NULL REFERENCES categories(id),
+  priority      ticket_priority NOT NULL,
+  status        ticket_status NOT NULL DEFAULT 'NEW',
+  requester_id  int REFERENCES users(id),               -- INTERNAL이면 NULL
+  requester_department_id int REFERENCES departments(id), -- 접수 시점 부서 스냅샷(보고서 정확성)
+  created_by    int NOT NULL REFERENCES users(id),
+  assignee_id   int REFERENCES users(id),
+  is_sensitive  boolean NOT NULL DEFAULT false,
+  contact_phone text, location_text text,
+  due_at        timestamptz,                             -- 우선순위별 목표 시간
+  scheduled_for date,                                    -- 자체 업무 예정일
+  first_response_at timestamptz,
+  resolved_at   timestamptz,
+  closed_at     timestamptz,
+  resolution_summary text,
+  reopen_count  int NOT NULL DEFAULT 0,
+  ai_suggestion jsonb,                                   -- 제안만 저장(확정값 아님)
+  version int NOT NULL DEFAULT 1,
+  created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now(),
+  CHECK ((kind = 'REQUEST') = (requester_id IS NOT NULL)),
+  CHECK (status NOT IN ('RESOLVED','CLOSED') OR resolution_summary IS NOT NULL)
+);
+CREATE INDEX ON tickets (status, assignee_id);
+CREATE INDEX ON tickets (requester_id, created_at DESC);
+CREATE INDEX ON tickets (created_at);
+CREATE INDEX ON tickets (resolved_at);
+CREATE INDEX tickets_search_trgm ON tickets USING gin ((title || ' ' || description) gin_trgm_ops);
+
+CREATE TABLE ticket_comments (
+  id bigserial PRIMARY KEY,
+  ticket_id bigint NOT NULL REFERENCES tickets(id) ON DELETE CASCADE,
+  author_id int NOT NULL REFERENCES users(id),
+  body text NOT NULL,
+  is_internal boolean NOT NULL DEFAULT false,            -- 직원에게 비공개
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE TABLE ticket_events (           -- 타임라인 + 상태/담당자/우선순위 변경 이력
+  id bigserial PRIMARY KEY,
+  ticket_id bigint NOT NULL REFERENCES tickets(id) ON DELETE CASCADE,
+  actor_id int NOT NULL REFERENCES users(id),
+  type text NOT NULL,      -- CREATED, STATUS, ASSIGNEE, PRIORITY, CATEGORY, ASSET_LINK, ASSET_UNLINK, REOPEN, ATTACHMENT
+  from_value text, to_value text, reason text,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX ON ticket_events (ticket_id, created_at);
+
+CREATE TABLE work_logs (                -- 실제 투입 시간 (실적 집계의 원천)
+  id bigserial PRIMARY KEY,
+  ticket_id bigint NOT NULL REFERENCES tickets(id) ON DELETE CASCADE,
+  agent_id int NOT NULL REFERENCES users(id),
+  started_at timestamptz NOT NULL,
+  ended_at   timestamptz NOT NULL,
+  minutes int GENERATED ALWAYS AS ((extract(epoch FROM ended_at - started_at) / 60)::int) STORED,
+  activity text NOT NULL,                                -- 수행 내용
+  created_at timestamptz NOT NULL DEFAULT now(),
+  CHECK (ended_at > started_at AND ended_at - started_at <= interval '24 hours')
+);
+CREATE INDEX ON work_logs (agent_id, started_at);
+
+CREATE TABLE attachments (
+  id bigserial PRIMARY KEY,
+  ticket_id bigint NOT NULL REFERENCES tickets(id) ON DELETE CASCADE,
+  comment_id bigint REFERENCES ticket_comments(id),
+  work_log_id bigint REFERENCES work_logs(id),          -- 작업 증빙
+  uploader_id int NOT NULL REFERENCES users(id),
+  original_name text NOT NULL,
+  storage_key text UNIQUE NOT NULL,                     -- uuid, 디스크 경로
+  mime_type text NOT NULL, size_bytes bigint NOT NULL CHECK (size_bytes <= 20*1024*1024),
+  sha256 text NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+
+-- ※ 마이그레이션에서는 assets 테이블 생성 이후에 만든다
+CREATE TABLE ticket_assets (            -- 요청 ↔ 장비 연결 (통합 시나리오의 핵심)
+  ticket_id bigint REFERENCES tickets(id) ON DELETE CASCADE,
+  asset_id  int REFERENCES assets(id),
+  linked_by int NOT NULL REFERENCES users(id),
+  linked_at timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (ticket_id, asset_id)
+);
+```
+
+### 6.4 자산 대장
+
+```sql
+CREATE TABLE assets (
+  id            serial PRIMARY KEY,
+  asset_tag     text UNIQUE NOT NULL,                   -- 자산번호, 예: NB-2024-0153
+  type          asset_type NOT NULL,
+  manufacturer  text NOT NULL,
+  model         text NOT NULL,
+  serial_no     text,
+  hostname      text,
+  status        asset_status NOT NULL DEFAULT 'SPARE',
+  current_user_id int REFERENCES users(id),            -- 현재 사용자(지급 이력의 캐시)
+  department_id int REFERENCES departments(id),
+  location_id   int REFERENCES locations(id),
+  acquired_on   date, warranty_until date, retired_on date,
+  specs         jsonb NOT NULL DEFAULT '{}',            -- CPU/RAM/OS 등 유형별 가변 정보
+  notes         text,
+  version int NOT NULL DEFAULT 1,
+  created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now(),
+  UNIQUE (manufacturer, serial_no)
+);
+CREATE INDEX assets_search_trgm ON assets USING gin ((asset_tag||' '||coalesce(hostname,'')||' '||model||' '||coalesce(serial_no,'')) gin_trgm_ops);
+
+CREATE TABLE network_device_details (   -- 스위치·AP·방화벽·NAC 전용 추가 정보
+  asset_id   int PRIMARY KEY REFERENCES assets(id) ON DELETE CASCADE,
+  role       text NOT NULL,                             -- 코어/액세스/무선/경계 등
+  firmware   text, rack_position text,
+  manager_id int REFERENCES users(id)                   -- 관리 담당자
+);  -- 관리 IP는 ip_addresses(asset_id, purpose='MGMT')로 연결
+
+CREATE TABLE asset_assignments (        -- 지급·반납 이력
+  id serial PRIMARY KEY,
+  asset_id int NOT NULL REFERENCES assets(id),
+  user_id int REFERENCES users(id),
+  department_id int REFERENCES departments(id),
+  location_id int REFERENCES locations(id),
+  assigned_at timestamptz NOT NULL, returned_at timestamptz,
+  assigned_by int NOT NULL REFERENCES users(id), returned_by int REFERENCES users(id),
+  note text,
+  CHECK (returned_at IS NULL OR returned_at >= assigned_at)
+);
+CREATE UNIQUE INDEX one_open_assignment_per_asset ON asset_assignments (asset_id) WHERE returned_at IS NULL;
+```
+
+### 6.5 네트워크·IP 대장
+
+```sql
+CREATE TABLE vlans (
+  id serial PRIMARY KEY,
+  vlan_no int UNIQUE NOT NULL CHECK (vlan_no BETWEEN 1 AND 4094),
+  name text NOT NULL, description text
+);
+
+CREATE TABLE subnets (
+  id serial PRIMARY KEY,
+  cidr cidr NOT NULL UNIQUE,
+  name text NOT NULL,
+  vlan_id int REFERENCES vlans(id),
+  gateway inet, dns_servers inet[],
+  location_id int REFERENCES locations(id),
+  purpose text,                                         -- 사무/서버/무선/관리망
+  version int NOT NULL DEFAULT 1,
+  created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now(),
+  EXCLUDE USING gist (cidr inet_ops WITH &&)            -- 서브넷 겹침 금지
+);
+
+CREATE TABLE ip_addresses (             -- "등록된" 주소만 저장. 미할당 수 = 서브넷 크기 - 등록 수
+  id serial PRIMARY KEY,
+  subnet_id int NOT NULL REFERENCES subnets(id),
+  address inet NOT NULL UNIQUE,                         -- ★ 중복 할당을 DB가 차단
+  status ip_status NOT NULL DEFAULT 'ASSIGNED',
+  hostname text,
+  mac_address macaddr,
+  asset_id int REFERENCES assets(id),
+  owner_user_id int REFERENCES users(id),               -- 담당자/사용자
+  purpose text,                                          -- 'MGMT','USER','SERVER','PRINTER'...
+  note text,
+  version int NOT NULL DEFAULT 1,
+  created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now(),
+  CHECK (masklen(address) = 32)
+);
+CREATE UNIQUE INDEX ip_mac_unique ON ip_addresses (mac_address) WHERE mac_address IS NOT NULL AND status = 'ASSIGNED';
+CREATE INDEX ON ip_addresses (asset_id);
+-- 트리거 ip_in_subnet: address << subnets.cidr 이고 네트워크/브로드캐스트 주소가 아닌지 검사
+
+CREATE TABLE ip_events (                -- 할당·반납·변경 이력
+  id bigserial PRIMARY KEY,
+  ip_address_id int REFERENCES ip_addresses(id) ON DELETE SET NULL,
+  address inet NOT NULL,
+  action text NOT NULL,                                 -- ASSIGN, RELEASE, CHANGE, RESERVE
+  before jsonb, after jsonb,
+  actor_id int NOT NULL REFERENCES users(id),
+  ticket_id bigint REFERENCES tickets(id),              -- 요청 처리 중 변경했다면 연결
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+```
+
+### 6.6 감사 로그·알림·보고서
+
+```sql
+CREATE TABLE audit_logs (               -- append-only
+  id bigserial PRIMARY KEY,
+  actor_id int REFERENCES users(id), actor_role user_role,
+  action text NOT NULL,                                 -- LOGIN, LOGIN_FAIL, USER_ROLE_CHANGE, ASSET_UPDATE, IP_ASSIGN, EXPORT_REPORT ...
+  entity_type text, entity_id text,
+  before jsonb, after jsonb,
+  ip_address inet, user_agent text, request_id text,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX ON audit_logs (entity_type, entity_id, created_at DESC);
+-- UPDATE/DELETE 시 예외를 던지는 트리거 + 앱 DB 계정에서 UPDATE/DELETE 권한 회수
+
+CREATE TABLE notifications (            -- 앱 내 알림(배정·답변·해결·지연)
+  id bigserial PRIMARY KEY,
+  user_id int NOT NULL REFERENCES users(id),
+  ticket_id bigint REFERENCES tickets(id),
+  type text NOT NULL, message text NOT NULL,
+  read_at timestamptz, created_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE TABLE report_exports (           -- 누가 어떤 조건으로 보고서를 뽑았는지
+  id bigserial PRIMARY KEY,
+  requested_by int NOT NULL REFERENCES users(id),
+  params jsonb NOT NULL, format text NOT NULL CHECK (format IN ('xlsx','csv','pdf')),
+  row_count int, checksum text,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE TABLE maintenance_plans (        -- (확장) 정기 점검 템플릿 → 예정일에 자체 업무 자동 생성
+  id serial PRIMARY KEY, title text NOT NULL, category_id int REFERENCES categories(id),
+  rrule text NOT NULL, default_assignee_id int REFERENCES users(id),
+  next_run_on date NOT NULL, is_active boolean NOT NULL DEFAULT true
+);
+```
+
+### 6.7 관계 요약 (통합 시나리오 경로)
+
+```
+users(직원) ─requester─▶ tickets ◀─ticket_assets─▶ assets ◀─asset_id─ ip_addresses ─▶ subnets ─▶ vlans
+                           │  └─assignee─▶ users(담당자)            └─asset_assignments(지급 이력)
+                           ├─ work_logs (작업시간)  ─────▶ 대시보드·보고서 집계
+                           ├─ ticket_events (이력)
+                           └─ ticket_comments / attachments
+```
+요청 상세 화면에서 한 번의 API(`GET /api/tickets/:id?include=assets.ips`)로 "요청 → 노트북 → IP/VLAN"이 보여야 한다. 요청 등록 시 직원 본인에게 지급된 자산(`asset_assignments` 열린 행)을 선택지로 자동 제시한다.
+
+### 6.8 DB 계정 분리
+
+| 계정 | 권한 | 용도 |
+|---|---|---|
+| `itoc_owner` | 스키마 소유 | 마이그레이션 전용 |
+| `itoc_app` | SELECT/INSERT/UPDATE/DELETE (audit_logs는 SELECT/INSERT만) | 런타임 API |
+| `itoc_backup` | `pg_read_all_data` | 백업 스크립트 |
+
+---
+
+## 7. 지표·집계 정의 (대시보드와 보고서가 같은 함수 사용)
+
+| 지표 | 정의 |
+|---|---|
+| 접수 | 기간 내 `created_at` |
+| 완료 | 기간 내 `resolved_at` (RESOLVED+CLOSED). 재오픈 후 다시 해결되면 **마지막 resolved_at** 기준 |
+| 미완료(현재) | 지금 `status IN (NEW, ASSIGNED, IN_PROGRESS, ON_HOLD)` — 기간 지표와 **합산하지 않는다** |
+| 지연 | 미완료이면서 `due_at < now()` |
+| 경과시간(리드타임) | `resolved_at - created_at` (벽시계), 중앙값·P90 표시 |
+| 첫 응답시간 | `first_response_at - created_at` |
+| 실제 작업시간 | 기간 내 `work_logs.minutes` 합 (작업 시작일 기준, 담당자 귀속) |
+| 재오픈율 | 기간 내 완료 중 `reopen_count > 0` 비율 |
+| 반복 장애 | 같은 자산 또는 같은 카테고리+부서에서 30일 내 3건 이상 |
+| 목표시간(SLA) | P1 4h, P2 8h, P3 3일, P4 5일 (`categories`·설정에서 변경 가능) |
+
+- 모든 집계는 `apps/api/src/modules/reports/metrics.ts` 하나에 SQL로 구현하고 대시보드·보고서가 공유한다.
+- **합계 검증**: 보고서 생성 시 `담당자별 합계 = 전체 합계`, `유형별 합계 = 전체 합계`를 서버에서 검사하고 결과를 보고서 하단에 표시. 테스트에서 독립 쿼리로 재계산해 일치 확인.
+- 대시보드의 모든 숫자는 클릭 시 해당 조건이 걸린 목록 화면으로 이동 (URL 쿼리스트링으로 필터 전달).
+
+---
+
+## 8. 주요 화면
+
+| 역할 | 화면 |
+|---|---|
+| 직원 | 내 요청 홈(진행 중 카드 + 새 요청 버튼) · 요청 등록 마법사(유형 아이콘 → 증상 → 내 장비 자동 선택 → 첨부) · 요청 상세(타임라인, 답변, 완료 확인/재오픈) |
+| 담당자 | 운영 콘솔: 접수함(미배정·내 업무·지연 탭, 키보드 단축키), 요청 상세 우측 패널에 연결 자산·IP·과거 장애 이력, 작업 시간 타이머/수기 입력, 자체 업무 등록 |
+| 팀장 | 대시보드(오늘/주간 KPI, 담당자 4명 레인, 지연 목록, 유형 분포, 반복 장애, 자산·IP 요약, 중복 IP 경고) · 보고서 빌더(기간/담당자/부서/유형 → 미리보기 → xlsx/csv/pdf) |
+| 관리자 | 자산 대장(필터·일괄 가져오기 CSV·지급/반납·이력 탭) · 네트워크(서브넷 트리 → IP 그리드 맵, 빈 IP 추천, 할당 폼) · 사용자/권한 · 감사 로그 |
+
+공통: 전역 검색(요청번호·자산번호·IP·호스트명·사람 이름), 다크모드 불필요, 1366×768 노트북 화면에서도 표가 깨지지 않을 것.
+
+---
+
+## 9. API 규칙
+
+- REST, 접두사 `/api`, JSON. 목록은 `?page&pageSize&sort&filter`, 응답 `{ items, total }`.
+- 수정 요청은 `version`을 함께 보내고 불일치 시 **409 CONFLICT** (다른 사용자가 먼저 수정).
+- 오류 형식: `{ error: { code, message, details? } }`, 메시지는 한국어.
+- 상태 변경은 전용 엔드포인트: `POST /api/tickets/:id/transitions { to, reason, version }`.
+- 첨부 다운로드는 `GET /api/attachments/:id` → 권한 확인 후 `X-Accel-Redirect`.
+- 보안: 세션 쿠키 `HttpOnly; Secure; SameSite=Lax`, 변경 요청은 CSRF 토큰 헤더, 로그인 5회 실패 시 10분 잠금, `@fastify/rate-limit`, `@fastify/helmet`, 업로드 MIME 허용목록 + 크기 제한.
+
+---
+
+## 10. 운영 설계
+
+| 항목 | 내용 |
+|---|---|
+| 배치 경로 | `/opt/itoc/releases/<git-sha>` + `/opt/itoc/current` 심볼릭 링크 |
+| 설정 | `/etc/itoc/itoc.env` (권한 600, DB 비밀번호·세션 시크릿) |
+| 데이터 | 첨부 `/var/lib/itoc/attachments`, 백업 `/var/backups/itoc` |
+| 서비스 | `itoc-api.service` (User=itoc, `Restart=on-failure`, `After=postgresql.service`, 보안 옵션 `ProtectSystem=strict` 등) |
+| 로그 | `journalctl -u itoc-api -f`, nginx `/var/log/nginx/itoc_*.log` |
+| HTTPS | `deploy/make-cert.sh`로 사내 CA + 서버 인증서 생성, CA를 Windows "신뢰할 수 있는 루트"에 설치하는 방법 문서화 |
+| 백업 | `itoc-backup.timer` 매일 02:00: `pg_dump -Fc` + 첨부 tar.zst + sha256 + 14일 보관 |
+| 복원 시험 | `restore.sh --target itoc_restore_check` → 행 수 비교 리포트 자동 생성 |
+| 헬스체크 | `GET /api/health` (DB 연결·디스크 여유·마지막 백업 시각) |
+
+---
+
+## 11. 테스트 전략
+
+| 층 | 도구 | 범위 |
+|---|---|---|
+| 단위 | Vitest | 상태 전이표, 지표 계산, IP/CIDR 유틸, 권한 매트릭스 |
+| API 통합 | Vitest + 실제 PostgreSQL(`itoc_test`) | 모든 엔드포인트 정상/권한/검증 실패, 동시 수정 409, 요청번호 동시 채번, 중복 IP |
+| E2E | Playwright | 과제안내서 **필수 시연 시나리오 10개**를 1:1로 자동화 |
+| 부하 | k6 | 10 VU 10분, 30 VU 5분. 목표 p95 < 500ms, 오류율 < 1%. CPU·RAM·디스크는 `pidstat`·`vmstat`로 실측 |
+| 운영 | 쉘 스크립트 | 재부팅 후 자동 기동, 백업→복원→행 수 비교 |
+
+결과는 `docs/TEST_REPORT.md`, `docs/PERF.md`에 **실측값과 원본 로그 경로**를 함께 남긴다. 예시 데이터로 얻은 숫자와 실측 숫자를 명확히 구분한다.
+
+---
+
+## 12. 샘플 데이터 (seed)
+
+- 부서 10개, 직원 200명, IT 담당자 4명(A: PC·계정, B: 네트워크·VPN, C: 서버·백업, D: 소프트웨어), 팀장 1, 관리자 1
+- 자산 약 260대(데스크톱·노트북·모니터·프린터·서버·스위치·AP·방화벽·NAC), VLAN 5개, 서브넷 6개, 등록 IP 약 300개
+- 최근 90일 요청 약 1,200건 + 자체 업무 약 150건, 작업 로그·재오픈·지연 포함
+- 고정 시드(`SEED=42`)로 재현 가능. 시연용 계정 4개는 `docs/OPERATIONS.md`에 명시.
+
+---
+
+## 변경 기록
+- v1 (2026-12-16): 최초 작성
