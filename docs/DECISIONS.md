@@ -18,3 +18,4 @@
 - 2026-12-16 | API는 빌드 없이 Node 26이 TS를 직접 실행 | 번들러·dist·소스맵 제거. `erasableSyntaxOnly`로 실행 불가 문법을 타입 검사에서 차단 | tsup/tsc 빌드
 - 2026-12-16 | `@fastify/type-provider-zod` 사용 | Fastify 조직의 공식 패키지 | `fastify-type-provider-zod`(개인 저장소 패키지)
 - 2026-12-16 | drizzle-orm 0.45(stable) + `pg` | 1.0은 아직 rc | 1.0 rc
+- 2026-12-16 | `db:reset`은 localhost의 `itoc`/`itoc_test`만 허용, `/opt/itoc/current`가 있으면 `itoc` 초기화 거부 | 개발·운영이 같은 VM과 DB 이름을 써서 실수로 운영 데이터를 지울 수 있음 | NODE_ENV만 확인(개발 셸에서는 설정되지 않아 무력)

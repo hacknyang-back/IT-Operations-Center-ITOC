@@ -19,19 +19,22 @@ Ubuntu 22.04 VM 한 대가 개발 서버이자 운영 서버. Windows 브라우�
 ## 명령어
 ```bash
 pnpm dev                 # api(3000) + web(5173) 동시 실행, host 0.0.0.0
-pnpm lint && pnpm typecheck
+pnpm lint && pnpm typecheck   # oxlint + prettier 검사, tsc (자동 정리: pnpm format)
 pnpm test                # 단위 + API 통합 (itoc_test DB)
 pnpm test:e2e            # Playwright 시연 시나리오
+pnpm db:generate         # schema.ts 변경분으로 마이그레이션 생성 (커스텀 SQL은 --custom --name=이름)
 pnpm db:migrate          # DATABASE_OWNER_URL로 마이그레이션
-pnpm db:seed             # SEED=42 고정 샘플 데이터
-pnpm db:reset            # 개발 DB 초기화+마이그레이션+시드 (개발 DB만)
-pnpm build
+pnpm db:seed             # (Phase 1에서 추가) SEED=42 고정 샘플 데이터
+pnpm db:reset            # 개발 DB 초기화+마이그레이션(+Phase 1부터 시드). 개발 DB만
+pnpm build               # 타입 검사 + 웹 빌드 (API는 빌드 없이 Node가 TS를 직접 실행)
 ./scripts/check-env.sh   # 환경 점검
 ```
 (Phase 0에서 위 스크립트를 실제로 만들고, 바뀌면 이 목록을 갱신한다.)
 
 ## 코드 규칙
 - TypeScript strict. `any` 금지(불가피하면 주석으로 이유).
+- Node가 TS를 직접 실행하므로 상대 import에 `.ts` 확장자를 쓰고 `enum`·`namespace`·매개변수 속성은 쓰지 않는다.
+- PostgreSQL 메시지는 한국어로 나온다. DB 오류는 메시지가 아니라 SQLSTATE(`err.code`)로 구분한다.
 - 상태 전이·권한·지표는 각각 한 곳에만 정의: `packages/shared/ticketTransitions.ts`, `packages/shared/permissions.ts`, `apps/api/src/modules/reports/metrics.ts`.
 - 권한은 서버에서 강제: 라우트 `requireRole` + 서비스 쿼리 범위 필터. 직원의 타인 데이터 단건 조회는 404.
 - 수정 API는 `version`을 받아 불일치 시 409. DB 제약 위반은 한국어 메시지로 변환.

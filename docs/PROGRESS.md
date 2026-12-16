@@ -1,13 +1,13 @@
 # 진행 상황 (Claude가 매 Phase 종료 시 갱신)
 
 ## 현재
-- Phase: 0 (뼈대) — 시작 전
-- 다음 작업: `./scripts/check-env.sh` 실행 → DESIGN.md 검토 → 모노레포 생성
+- Phase: 0 완료 → 1 (데이터·인증) 시작 전
+- 다음 작업: Plan 모드로 Phase 1 계획 → `apps/api/src/db/schema.ts`에 DESIGN.md 6장(v1.1) 전체 스키마 작성
 
 ## Phase 체크
 | Phase | 상태 | 완료일 | 비고 |
 |---|---|---|---|
-| 0. 뼈대 | ⬜ | | |
+| 0. 뼈대 | ✅ | 2026-12-16 | Vitest 13개, E2E 스모크 2개 통과. Windows 브라우저 접속은 사용자 확인 대기 |
 | 1. 데이터·인증 | ⬜ | | |
 | 2. 요청 흐름 (기능 1·2·3) | ⬜ | | |
 | 3. 자산 대장 (기능 7) | ⬜ | | |
@@ -31,10 +31,16 @@
 | ⑩ | 동시 10명 부하 시험 실측 | ⬜ |
 
 ## 다음 세션에게 남기는 메모
--
+- API 앱은 `buildApp(databaseUrl)`(`apps/api/src/app.ts`)로 만들고 테스트는 `app.inject`를 쓴다. 테스트 DB는 실행마다 초기화되며 앱은 `itoc_app` 권한으로 접속한다.
+- 테스트 파일은 병렬로 돈다. Phase 1에서 여러 파일이 같은 테이블을 쓰기 시작하면 격리 방법을 정할 것.
+- E2E는 현재 개발 DB(`itoc`)를 본다. 데이터를 쓰는 시나리오(Phase 2) 전에 `itoc_test`로 분리할 것.
+- 새 라우트는 `apps/api/src/modules/<도메인>/routes.ts`에 두고 `app.ts`에서 `/api` 접두사로 등록한다. 오류는 공통 핸들러가 `{ error: { code, message, details? } }`로 바꾼다.
+- 첫 화면(`apps/web/src/routes/index.tsx`)은 상태 확인용 임시 화면이다. Phase 1에서 로그인으로 교체한다.
 
 ## 알려진 문제
--
+- 개발과 운영이 같은 VM·같은 DB 이름(`itoc`)을 쓰도록 설계되어 있다. `db:reset`은 `/opt/itoc/current`가 있으면 거부하지만, Phase 6 배포 전에 운영 DB를 분리할지 결정해야 한다.
+- `pnpm install` 때 `@tanstack/*  skills` 승인 안내가 나온다. 에이전트용 부가 기능이라 승인하지 않았고 동작에 영향 없다.
 
 ## 사람이 해야 할 일 (sudo 등)
--
+- Windows 브라우저에서 `http://<VM-IP>:5173` 접속 확인 (`pnpm dev` 실행 중)
+- GitHub 저장소가 PUBLIC이다. 세팅 체크리스트 권장대로 비공개로 바꿀지 결정
