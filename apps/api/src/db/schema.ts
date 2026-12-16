@@ -1,2 +1,503 @@
-// 테이블 정의는 Phase 1에서 docs/DESIGN.md 6장을 기준으로 추가한다.
-export {};
+// docs/DESIGN.md 6장 기준. EXCLUDE·트리거·trgm 인덱스·권한 회수·기준 데이터는 db/migrations의 커스텀 SQL에 있다.
+import {
+  ASSET_STATUSES,
+  ASSET_TYPES,
+  IP_ACTIONS,
+  IP_STATUSES,
+  REPORT_FORMATS,
+  TICKET_EVENT_TYPES,
+  TICKET_KINDS,
+  TICKET_PRIORITIES,
+  TICKET_STATUSES,
+  USER_ROLES,
+} from '@itoc/shared';
+import { sql } from 'drizzle-orm';
+import {
+  bigint,
+  bigserial,
+  boolean,
+  check,
+  cidr,
+  customType,
+  date,
+  index,
+  inet,
+  integer,
+  jsonb,
+  macaddr,
+  pgEnum,
+  pgTable,
+  primaryKey,
+  serial,
+  text,
+  timestamp,
+  unique,
+  uniqueIndex,
+} from 'drizzle-orm/pg-core';
+
+const citext = customType<{ data: string }>({ dataType: () => 'citext' });
+const tstz = () => timestamp({ withTimezone: true });
+const createdAt = () => tstz().notNull().defaultNow();
+/** 수정 가능한 테이블 공통. version은 낙관적 잠금(불일치 시 409)에 쓴다. */
+const mutable = () => ({
+  version: integer().notNull().default(1),
+  createdAt: createdAt(),
+  updatedAt: tstz()
+    .notNull()
+    .defaultNow()
+    .$onUpdate(() => new Date()),
+});
+
+export const userRole = pgEnum('user_role', USER_ROLES);
+export const ticketKind = pgEnum('ticket_kind', TICKET_KINDS);
+export const ticketStatus = pgEnum('ticket_status', TICKET_STATUSES);
+export const ticketPriority = pgEnum('ticket_priority', TICKET_PRIORITIES);
+export const assetType = pgEnum('asset_type', ASSET_TYPES);
+export const assetStatus = pgEnum('asset_status', ASSET_STATUSES);
+export const ipStatus = pgEnum('ip_status', IP_STATUSES);
+
+// ── 조직·사용자·세션 ─────────────────────────────────────────────
+
+export const departments = pgTable('departments', {
+  id: serial().primaryKey(),
+  code: text().notNull().unique(),
+  name: text().notNull(),
+  isActive: boolean().notNull().default(true),
+  createdAt: createdAt(),
+});
+
+export const locations = pgTable(
+  'locations',
+  {
+    id: serial().primaryKey(),
+    building: text().notNull(),
+    floor: text(),
+    room: text(),
+    createdAt: createdAt(),
+  },
+  (t) => [unique('locations_place_unique').on(t.building, t.floor, t.room).nullsNotDistinct()],
+);
+
+export const users = pgTable('users', {
+  id: serial().primaryKey(),
+  employeeNo: text().notNull().unique('users_employee_no_unique'),
+  loginId: citext().notNull().unique('users_login_id_unique'),
+  name: text().notNull(),
+  email: citext().unique(),
+  phone: text(),
+  departmentId: integer().references(() => departments.id),
+  locationId: integer().references(() => locations.id),
+  role: userRole().notNull().default('EMPLOYEE'),
+  passwordHash: text().notNull(),
+  mustChangePassword: boolean().notNull().default(true),
+  isActive: boolean().notNull().default(true),
+  failedLoginCount: integer().notNull().default(0),
+  lockedUntil: tstz(),
+  lastLoginAt: tstz(),
+  ...mutable(),
+});
+
+export const sessions = pgTable(
+  'sessions',
+  {
+    id: text().primaryKey(), // sha256(token)
+    userId: integer()
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    expiresAt: tstz().notNull(),
+    ipAddress: inet(),
+    userAgent: text(),
+    createdAt: createdAt(),
+  },
+  (t) => [index().on(t.userId)],
+);
+
+// ── 요청·자체 업무 ───────────────────────────────────────────────
+
+export const categories = pgTable('categories', {
+  id: serial().primaryKey(),
+  kind: ticketKind().notNull(),
+  code: text().notNull().unique(),
+  name: text().notNull(),
+  defaultPriority: ticketPriority().notNull().default('P3'),
+  keywords: text().array().notNull().default([]),
+  sortOrder: integer().notNull().default(0),
+  isActive: boolean().notNull().default(true),
+  createdAt: createdAt(),
+});
+
+export const slaTargets = pgTable(
+  'sla_targets',
+  {
+    priority: ticketPriority().primaryKey(),
+    targetMinutes: integer().notNull(),
+  },
+  (t) => [check('sla_targets_positive', sql`${t.targetMinutes} > 0`)],
+);
+
+export const ticketCounters = pgTable(
+  'ticket_counters',
+  {
+    year: integer().notNull(),
+    kind: ticketKind().notNull(),
+    lastNo: integer().notNull().default(0),
+  },
+  (t) => [primaryKey({ columns: [t.year, t.kind] })],
+);
+
+export const tickets = pgTable(
+  'tickets',
+  {
+    id: bigserial({ mode: 'number' }).primaryKey(),
+    ticketNo: text().notNull().unique('tickets_ticket_no_unique'),
+    kind: ticketKind().notNull(),
+    title: text().notNull(),
+    description: text().notNull(),
+    categoryId: integer()
+      .notNull()
+      .references(() => categories.id),
+    priority: ticketPriority().notNull(),
+    status: ticketStatus().notNull().default('NEW'),
+    requesterId: integer().references(() => users.id),
+    /** 접수 시점 부서. 이후 부서 이동이 과거 보고서를 바꾸지 않게 한다. */
+    requesterDepartmentId: integer().references(() => departments.id),
+    createdBy: integer()
+      .notNull()
+      .references(() => users.id),
+    assigneeId: integer().references(() => users.id),
+    isSensitive: boolean().notNull().default(false),
+    contactPhone: text(),
+    locationText: text(),
+    dueAt: tstz(),
+    scheduledFor: date(),
+    firstResponseAt: tstz(),
+    resolvedAt: tstz(),
+    closedAt: tstz(),
+    resolutionSummary: text(),
+    reopenCount: integer().notNull().default(0),
+    aiSuggestion: jsonb(),
+    ...mutable(),
+  },
+  (t) => [
+    check(
+      'tickets_requester_by_kind',
+      sql`(${t.kind} = 'REQUEST') = (${t.requesterId} IS NOT NULL)`,
+    ),
+    check(
+      'tickets_resolution_required',
+      sql`${t.status} NOT IN ('RESOLVED','CLOSED') OR ${t.resolutionSummary} IS NOT NULL`,
+    ),
+    index().on(t.status, t.assigneeId),
+    index().on(t.requesterId, t.createdAt),
+    index().on(t.createdAt),
+    index().on(t.resolvedAt),
+  ],
+);
+
+const ticketRef = () =>
+  bigint({ mode: 'number' })
+    .notNull()
+    .references(() => tickets.id, { onDelete: 'cascade' });
+
+export const ticketComments = pgTable(
+  'ticket_comments',
+  {
+    id: bigserial({ mode: 'number' }).primaryKey(),
+    ticketId: ticketRef(),
+    authorId: integer()
+      .notNull()
+      .references(() => users.id),
+    body: text().notNull(),
+    isInternal: boolean().notNull().default(false),
+    createdAt: createdAt(),
+  },
+  (t) => [index().on(t.ticketId, t.createdAt)],
+);
+
+export const ticketEvents = pgTable(
+  'ticket_events',
+  {
+    id: bigserial({ mode: 'number' }).primaryKey(),
+    ticketId: ticketRef(),
+    actorId: integer().references(() => users.id), // NULL = 시스템
+    type: text({ enum: TICKET_EVENT_TYPES }).notNull(),
+    fromValue: text(),
+    toValue: text(),
+    reason: text(),
+    createdAt: createdAt(),
+  },
+  (t) => [index().on(t.ticketId, t.createdAt)],
+);
+
+export const workLogs = pgTable(
+  'work_logs',
+  {
+    id: bigserial({ mode: 'number' }).primaryKey(),
+    ticketId: ticketRef(),
+    agentId: integer()
+      .notNull()
+      .references(() => users.id),
+    startedAt: tstz().notNull(),
+    endedAt: tstz().notNull(),
+    minutes: integer().generatedAlwaysAs(
+      sql`(extract(epoch FROM ended_at - started_at) / 60)::int`,
+    ),
+    activity: text().notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    check(
+      'work_logs_period',
+      sql`${t.endedAt} > ${t.startedAt} AND ${t.endedAt} - ${t.startedAt} <= interval '24 hours'`,
+    ),
+    index().on(t.agentId, t.startedAt),
+    index().on(t.ticketId),
+  ],
+);
+
+export const attachments = pgTable(
+  'attachments',
+  {
+    id: bigserial({ mode: 'number' }).primaryKey(),
+    ticketId: ticketRef(),
+    commentId: bigint({ mode: 'number' }).references(() => ticketComments.id),
+    workLogId: bigint({ mode: 'number' }).references(() => workLogs.id),
+    uploaderId: integer()
+      .notNull()
+      .references(() => users.id),
+    originalName: text().notNull(),
+    storageKey: text().notNull().unique('attachments_storage_key_unique'),
+    mimeType: text().notNull(),
+    sizeBytes: bigint({ mode: 'number' }).notNull(),
+    sha256: text().notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    check('attachments_max_size', sql`${t.sizeBytes} <= 20*1024*1024`),
+    index().on(t.ticketId),
+  ],
+);
+
+// ── 자산 대장 ────────────────────────────────────────────────────
+
+export const assets = pgTable(
+  'assets',
+  {
+    id: serial().primaryKey(),
+    assetTag: text().notNull().unique('assets_asset_tag_unique'),
+    type: assetType().notNull(),
+    manufacturer: text().notNull(),
+    model: text().notNull(),
+    serialNo: text(),
+    hostname: text(),
+    status: assetStatus().notNull().default('SPARE'),
+    currentUserId: integer().references(() => users.id), // 열린 지급 이력의 캐시
+    departmentId: integer().references(() => departments.id),
+    locationId: integer().references(() => locations.id),
+    acquiredOn: date(),
+    warrantyUntil: date(),
+    retiredOn: date(),
+    specs: jsonb().$type<Record<string, string>>().notNull().default({}),
+    notes: text(),
+    ...mutable(),
+  },
+  (t) => [
+    unique('assets_serial_unique').on(t.manufacturer, t.serialNo),
+    index().on(t.currentUserId),
+  ],
+);
+
+export const networkDeviceDetails = pgTable('network_device_details', {
+  assetId: integer()
+    .primaryKey()
+    .references(() => assets.id, { onDelete: 'cascade' }),
+  role: text().notNull(),
+  firmware: text(),
+  rackPosition: text(),
+  managerId: integer().references(() => users.id),
+});
+
+export const assetAssignments = pgTable(
+  'asset_assignments',
+  {
+    id: serial().primaryKey(),
+    assetId: integer()
+      .notNull()
+      .references(() => assets.id),
+    userId: integer().references(() => users.id),
+    departmentId: integer().references(() => departments.id),
+    locationId: integer().references(() => locations.id),
+    assignedAt: tstz().notNull(),
+    returnedAt: tstz(),
+    assignedBy: integer()
+      .notNull()
+      .references(() => users.id),
+    returnedBy: integer().references(() => users.id),
+    note: text(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    check(
+      'asset_assignments_period',
+      sql`${t.returnedAt} IS NULL OR ${t.returnedAt} >= ${t.assignedAt}`,
+    ),
+    uniqueIndex('one_open_assignment_per_asset')
+      .on(t.assetId)
+      .where(sql`${t.returnedAt} IS NULL`),
+    index().on(t.userId),
+  ],
+);
+
+export const ticketAssets = pgTable(
+  'ticket_assets',
+  {
+    ticketId: ticketRef(),
+    assetId: integer()
+      .notNull()
+      .references(() => assets.id),
+    linkedBy: integer()
+      .notNull()
+      .references(() => users.id),
+    linkedAt: createdAt(),
+  },
+  (t) => [primaryKey({ columns: [t.ticketId, t.assetId] }), index().on(t.assetId)],
+);
+
+// ── 네트워크·IP 대장 ─────────────────────────────────────────────
+
+export const vlans = pgTable(
+  'vlans',
+  {
+    id: serial().primaryKey(),
+    vlanNo: integer().notNull().unique('vlans_vlan_no_unique'),
+    name: text().notNull(),
+    description: text(),
+    ...mutable(),
+  },
+  (t) => [check('vlans_no_range', sql`${t.vlanNo} BETWEEN 1 AND 4094`)],
+);
+
+export const subnets = pgTable(
+  'subnets',
+  {
+    id: serial().primaryKey(),
+    cidr: cidr().notNull().unique(),
+    name: text().notNull(),
+    vlanId: integer().references(() => vlans.id),
+    gateway: inet(),
+    dnsServers: inet().array(),
+    locationId: integer().references(() => locations.id),
+    purpose: text(),
+    ...mutable(),
+  },
+  (t) => [check('subnets_ipv4', sql`family(${t.cidr}) = 4`)],
+);
+
+export const ipAddresses = pgTable(
+  'ip_addresses',
+  {
+    id: serial().primaryKey(),
+    subnetId: integer()
+      .notNull()
+      .references(() => subnets.id),
+    address: inet().notNull().unique(), // 중복 할당을 DB가 차단
+    status: ipStatus().notNull().default('ASSIGNED'),
+    hostname: text(),
+    macAddress: macaddr(),
+    assetId: integer().references(() => assets.id),
+    ownerUserId: integer().references(() => users.id),
+    purpose: text(),
+    note: text(),
+    ...mutable(),
+  },
+  (t) => [
+    check('ip_addresses_ipv4_host', sql`family(${t.address}) = 4 AND masklen(${t.address}) = 32`),
+    uniqueIndex('ip_mac_unique')
+      .on(t.macAddress)
+      .where(sql`${t.macAddress} IS NOT NULL AND ${t.status} = 'ASSIGNED'`),
+    index().on(t.assetId),
+    index().on(t.subnetId),
+  ],
+);
+
+export const ipEvents = pgTable(
+  'ip_events',
+  {
+    id: bigserial({ mode: 'number' }).primaryKey(),
+    ipAddressId: integer().references(() => ipAddresses.id, { onDelete: 'set null' }),
+    address: inet().notNull(),
+    action: text({ enum: IP_ACTIONS }).notNull(),
+    before: jsonb(),
+    after: jsonb(),
+    actorId: integer()
+      .notNull()
+      .references(() => users.id),
+    ticketId: bigint({ mode: 'number' }).references(() => tickets.id),
+    createdAt: createdAt(),
+  },
+  (t) => [index().on(t.address, t.createdAt)],
+);
+
+// ── 감사 로그·알림·보고서 ────────────────────────────────────────
+
+export const auditLogs = pgTable(
+  'audit_logs',
+  {
+    id: bigserial({ mode: 'number' }).primaryKey(),
+    actorId: integer().references(() => users.id),
+    actorRole: userRole(),
+    action: text().notNull(),
+    entityType: text(),
+    entityId: text(),
+    before: jsonb(),
+    after: jsonb(),
+    ipAddress: inet(),
+    userAgent: text(),
+    requestId: text(),
+    createdAt: createdAt(),
+  },
+  (t) => [index().on(t.entityType, t.entityId, t.createdAt), index().on(t.action, t.createdAt)],
+);
+
+export const notifications = pgTable(
+  'notifications',
+  {
+    id: bigserial({ mode: 'number' }).primaryKey(),
+    userId: integer()
+      .notNull()
+      .references(() => users.id),
+    ticketId: bigint({ mode: 'number' }).references(() => tickets.id),
+    type: text().notNull(),
+    message: text().notNull(),
+    readAt: tstz(),
+    createdAt: createdAt(),
+  },
+  (t) => [index().on(t.userId, t.createdAt)],
+);
+
+export const reportExports = pgTable(
+  'report_exports',
+  {
+    id: bigserial({ mode: 'number' }).primaryKey(),
+    requestedBy: integer()
+      .notNull()
+      .references(() => users.id),
+    params: jsonb().notNull(),
+    format: text({ enum: REPORT_FORMATS }).notNull(),
+    rowCount: integer(),
+    checksum: text(),
+    createdAt: createdAt(),
+  },
+  (t) => [check('report_exports_format', sql`${t.format} IN ('xlsx','csv','pdf')`)],
+);
+
+export const maintenancePlans = pgTable('maintenance_plans', {
+  id: serial().primaryKey(),
+  title: text().notNull(),
+  categoryId: integer().references(() => categories.id),
+  rrule: text().notNull(),
+  defaultAssigneeId: integer().references(() => users.id),
+  nextRunOn: date().notNull(),
+  isActive: boolean().notNull().default(true),
+  ...mutable(),
+});

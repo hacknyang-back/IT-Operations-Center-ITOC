@@ -1,0 +1,34 @@
+import { randomUUID } from 'node:crypto';
+import type { UserRole } from '@itoc/shared';
+import { createDb, type Db } from '../src/db/client.ts';
+import { users } from '../src/db/schema.ts';
+import { testAppUrl, testOwnerUrl } from './db-urls.ts';
+
+function connect(url: string) {
+  return createDb(url, (err) => {
+    throw err;
+  });
+}
+export const connectApp = () => connect(testAppUrl);
+export const connectOwner = () => connect(testOwnerUrl);
+
+/** 테스트끼리 겹치지 않는 사용자를 만든다. */
+export async function createUser(
+  db: Db,
+  values: Partial<typeof users.$inferInsert> & { role?: UserRole } = {},
+) {
+  const key = randomUUID();
+  const [user] = await db
+    .insert(users)
+    .values({
+      employeeNo: key,
+      loginId: key,
+      name: '테스트',
+      passwordHash: 'x',
+      mustChangePassword: false,
+      ...values,
+    })
+    .returning();
+  if (!user) throw new Error('사용자를 만들지 못했습니다.');
+  return user;
+}
