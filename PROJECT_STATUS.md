@@ -1,8 +1,8 @@
 # 프로젝트 상태 — 2026-12-16 · 버전 0.1.0-dev
 
-## 현재 Phase: 6 (보안·운영) — 계획 전
+## 현재 Phase: 6 (보안·운영) — 진행 중
 
-Phase 1.5~5의 기능 개발과 일괄 검증을 마쳤다(커밋 `1968ecb`, [VERIFICATION.md](VERIFICATION.md)). Phase 6은 `sudo`가 필요한 일이 많아 계획부터 세운다.
+Phase 1.5~5의 기능 개발과 일괄 검증을 마쳤다(커밋 `1968ecb`, [VERIFICATION.md](VERIFICATION.md)). Phase 6은 계획을 승인받아 진행 중이다. 작업별 상태·결정·다음 작업은 [docs/PROGRESS.md](docs/PROGRESS.md).
 
 ## 완료 / 진행 중 / 남은 일
 - [x] 0. 뼈대 — 2026-12-16
@@ -34,7 +34,7 @@ Phase 1.5~5의 기능 개발과 일괄 검증을 마쳤다(커밋 `1968ecb`, [VE
 | ⑩ | 동시 10명 부하 시험 실측 | NOT TESTED |
 
 ## 다음 세션 첫 작업
-Phase 6 계획을 세운다. 새 화면은 `apps/web/src/routes/_app.tsx`의 `NAV`, i18n 파일 두 개(ko·en), `scripts/ui-audit.ts`의 `ROUTES`에 함께 등록한다.
+[docs/PROGRESS.md](docs/PROGRESS.md)의 "내일 첫 작업"부터 이어서 한다(사용자 관리·감사 로그 화면). 새 화면은 `apps/web/src/routes/_app.tsx`의 `NAV`, i18n 파일 두 개(ko·en), `scripts/ui-audit.ts`의 `ROUTES`에 함께 등록한다.
 
 ### 개발 메모
 - API 앱은 `buildApp(databaseUrl)`(`apps/api/src/app.ts`)로 만들고 테스트는 `app.inject`를 쓴다. 테스트 DB는 실행마다 초기화되며 앱은 `itoc_app` 권한으로 접속한다.
@@ -55,11 +55,10 @@ Phase 6 계획을 세운다. 새 화면은 `apps/web/src/routes/_app.tsx`의 `NA
 - Windows 브라우저에서 `http://<VM-IP>:5173` 접속 확인 (`pnpm dev` 실행 중)
 - 저장소는 공개로 유지하기로 결정(2026-12-16). Settings › Security에서 비공개 취약점 신고(Private vulnerability reporting)를 켜는 것을 권장
 - Phase 6에서 실행할 `sudo` 스크립트: ZAP·ClamAV, nginx·systemd·ufw, PDF 보고서용 Chromium과 그 시스템 라이브러리
-- 운영 배치(Phase 6) 전에 DB를 `itoc_dev`/`itoc`/`itoc_test`로 분리할지 결정
 
 ## 알려진 문제
 - 사용자·권한 관리 화면과 감사 로그 화면의 Phase가 MASTER_PROMPT에 명시되지 않아 Phase 6(기능 6 마무리)에서 만든다. 운영용 최초 관리자 생성 스크립트도 Phase 6.
 - 유형 자동 선택은 낱말로 고르는 제안이라 틀릴 수 있다. 예: "노트북이 회사 와이파이에 연결되지 않아요"는 네트워크가 아니라 PC·노트북으로 고른다. 직원과 담당자가 바꿀 수 있다.
 - 계정 잠금은 아이디 기준이라, 남의 아이디로 일부러 5회 틀려 10분간 잠글 수 있다. 감사 로그(`ACCOUNT_LOCK`)로 추적한다.
-- 개발과 운영이 같은 VM·같은 DB 이름(`itoc`)을 쓰도록 설계되어 있다. `db:reset`은 `/opt/itoc/current`가 있으면 거부하지만, Phase 6 배포 전에 운영 DB를 분리할지 결정해야 한다(`itoc_dev`/`itoc`/`itoc_test` 권장, 미확정).
+- 개발 DB 이름이 아직 `itoc`다. `itoc_dev`로 분리하기로 결정했고(2026-12-16) Phase 6의 스크립트로 바꾼다. 그 전에는 운영을 설치하지 않는다.
 - `pnpm install` 때 `@tanstack/*  skills` 승인 안내가 나온다. 에이전트용 부가 기능이라 승인하지 않았고 동작에 영향 없다.

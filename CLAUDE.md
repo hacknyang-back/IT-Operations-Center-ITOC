@@ -68,7 +68,7 @@ pnpm ui:audit            # 모든 라우트 × 역할 × 폭 3 × 테마 2 × �
 - `sudo`가 필요한 일 → 직접 실행하지 말고 `deploy/` 스크립트로 만들어 실행을 요청
 - 기술 스택·핵심 스키마 변경, 유료·외부 서비스, 저장소 밖 삭제, `/etc` 변경, force push, 운영 DB 데이터 삭제
 - 태그 push·GitHub Release 공개
-- (권장, 미확정) 운영 배치 시 DB를 `itoc_dev`/`itoc`/`itoc_test`로 분리 — 제안만
+- (결정됨, 2026-12-16) DB는 `itoc_dev`(개발)/`itoc`(운영)/`itoc_test`로 분리하고 운영은 예시 데이터로 시작. 분리 전까지 개발 DB는 `itoc` — `docs/PROGRESS.md`
 
 ## 정직성
 - 판정은 `PASS / FAIL / ACCEPTED RISK / NOT TESTED / BLOCKED / RETEST NEEDED`만. 실행 안 한 검사는 통과로 세지 않는다.
