@@ -107,10 +107,14 @@ describe('generateSeed', () => {
 describe('seedDatabase', () => {
   it('DB 제약을 모두 통과하고, 번호가 이어지며, 두 번은 실행되지 않는다', async () => {
     await resetDatabase(testOwnerUrl);
+    const setup = connectApp();
+    await setup.update(s.appSettings).set({ dataMode: 'LIVE' });
+    await setup.$client.end();
     const options = { password: '샘플-비밀번호-0001', now };
     const counts = await seedDatabase(testOwnerUrl, options);
     const db = connectApp();
     try {
+      expect(await db.select().from(s.appSettings)).toMatchObject([{ dataMode: 'SAMPLE' }]);
       const [tickets] = await db.select({ n: count() }).from(s.tickets);
       expect(tickets?.n).toBe(counts.tickets);
       const [admin] = await db.select().from(s.users).where(eq(s.users.loginId, 'admin'));

@@ -151,6 +151,31 @@ describe('자산·위치·요청', () => {
   });
 });
 
+describe('설정', () => {
+  it('app_settings는 마이그레이션이 만든 한 행만 존재한다', async () => {
+    expect(await db.select().from(s.appSettings)).toMatchObject([
+      { id: true, dataMode: 'SAMPLE', autoCloseDays: 7 },
+    ]);
+    await expect(db.insert(s.appSettings).values({})).rejects.toMatchObject(violates(UNIQUE));
+    await expect(db.insert(s.appSettings).values({ id: false })).rejects.toMatchObject(
+      violates(CHECK, 'app_settings_single_row'),
+    );
+  });
+
+  it('사용자의 언어와 테마는 기본값이 있고 정해진 값만 받는다', async () => {
+    const user = await createUser(db);
+    expect(user).toMatchObject({ locale: 'ko', theme: 'system' });
+    for (const [column, constraint] of [
+      ['locale', 'users_locale'],
+      ['theme', 'users_theme'],
+    ] as const) {
+      await expect(
+        db.execute(sql`update users set ${sql.identifier(column)} = 'x' where id = ${user.id}`),
+      ).rejects.toMatchObject(violates(CHECK, constraint));
+    }
+  });
+});
+
 describe('감사 로그', () => {
   it('앱 계정도 소유자도 수정·삭제할 수 없다', async () => {
     await db.insert(s.auditLogs).values({ action: 'TEST' });

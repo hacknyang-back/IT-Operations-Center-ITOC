@@ -67,6 +67,14 @@ describe('등록된 모든 라우트', () => {
   const fill = (url: string) => url.replaceAll(/:\w+/g, '1');
   const protectedRoutes = () => routes.filter((r) => r.access !== 'public');
 
+  it('로그인 없이 열리는 API는 정해진 목록뿐이다', () => {
+    const open = routes.filter((r) => r.access === 'public' && r.method !== 'HEAD');
+    expect(open.map((r) => `${r.method} ${r.url}`).sort()).toEqual([
+      'GET /api/health',
+      'POST /api/auth/login',
+    ]);
+  });
+
   it('로그인하지 않으면 401', async () => {
     expect(protectedRoutes().map((r) => r.url)).toContain('/api/auth/logout');
     for (const { method, url } of protectedRoutes()) {

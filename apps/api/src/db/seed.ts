@@ -612,6 +612,7 @@ export async function seedDatabase(
       >,
     });
     await db.transaction(async (tx) => {
+      await tx.update(s.appSettings).set({ dataMode: 'SAMPLE' });
       // 반환 객체의 키 순서가 외래 키를 만족하는 삽입 순서다.
       for (const [name, values] of Object.entries(rows)) {
         const table: PgTable = s[name as keyof typeof rows];

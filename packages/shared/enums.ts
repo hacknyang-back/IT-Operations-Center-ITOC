@@ -58,4 +58,9 @@ export type AssetStatus = (typeof ASSET_STATUSES)[number];
 export const IP_STATUSES = ['ASSIGNED', 'RESERVED', 'DHCP_POOL', 'DEPRECATED'] as const;
 export const IP_ACTIONS = ['ASSIGN', 'RELEASE', 'CHANGE', 'RESERVE'] as const;
 
+export const LOCALES = ['ko', 'en'] as const;
+export const THEMES = ['system', 'light', 'dark'] as const;
+/** SAMPLE이면 화면에 "예시 데이터" 배지를 표시한다. */
+export const DATA_MODES = ['SAMPLE', 'LIVE'] as const;
+
 export const REPORT_FORMATS = ['xlsx', 'csv', 'pdf'] as const;

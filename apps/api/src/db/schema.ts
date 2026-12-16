@@ -2,9 +2,12 @@
 import {
   ASSET_STATUSES,
   ASSET_TYPES,
+  DATA_MODES,
   IP_ACTIONS,
   IP_STATUSES,
+  LOCALES,
   REPORT_FORMATS,
+  THEMES,
   TICKET_EVENT_TYPES,
   TICKET_KINDS,
   TICKET_PRIORITIES,
@@ -78,24 +81,33 @@ export const locations = pgTable(
   (t) => [unique('locations_place_unique').on(t.building, t.floor, t.room).nullsNotDistinct()],
 );
 
-export const users = pgTable('users', {
-  id: serial().primaryKey(),
-  employeeNo: text().notNull().unique('users_employee_no_unique'),
-  loginId: citext().notNull().unique('users_login_id_unique'),
-  name: text().notNull(),
-  email: citext().unique(),
-  phone: text(),
-  departmentId: integer().references(() => departments.id),
-  locationId: integer().references(() => locations.id),
-  role: userRole().notNull().default('EMPLOYEE'),
-  passwordHash: text().notNull(),
-  mustChangePassword: boolean().notNull().default(true),
-  isActive: boolean().notNull().default(true),
-  failedLoginCount: integer().notNull().default(0),
-  lockedUntil: tstz(),
-  lastLoginAt: tstz(),
-  ...mutable(),
-});
+export const users = pgTable(
+  'users',
+  {
+    id: serial().primaryKey(),
+    employeeNo: text().notNull().unique('users_employee_no_unique'),
+    loginId: citext().notNull().unique('users_login_id_unique'),
+    name: text().notNull(),
+    email: citext().unique(),
+    phone: text(),
+    departmentId: integer().references(() => departments.id),
+    locationId: integer().references(() => locations.id),
+    role: userRole().notNull().default('EMPLOYEE'),
+    passwordHash: text().notNull(),
+    mustChangePassword: boolean().notNull().default(true),
+    isActive: boolean().notNull().default(true),
+    failedLoginCount: integer().notNull().default(0),
+    lockedUntil: tstz(),
+    lastLoginAt: tstz(),
+    locale: text({ enum: LOCALES }).notNull().default('ko'),
+    theme: text({ enum: THEMES }).notNull().default('system'),
+    ...mutable(),
+  },
+  (t) => [
+    check('users_locale', sql`${t.locale} IN ('ko','en')`),
+    check('users_theme', sql`${t.theme} IN ('system','light','dark')`),
+  ],
+);
 
 export const sessions = pgTable(
   'sessions',
@@ -489,6 +501,26 @@ export const reportExports = pgTable(
     createdAt: createdAt(),
   },
   (t) => [check('report_exports_format', sql`${t.format} IN ('xlsx','csv','pdf')`)],
+);
+
+/** 항상 한 행뿐인 설정. 행은 마이그레이션이 만든다. 목표시간(SLA)은 sla_targets에 있다. */
+export const appSettings = pgTable(
+  'app_settings',
+  {
+    id: boolean().primaryKey().default(true),
+    dataMode: text({ enum: DATA_MODES }).notNull().default('SAMPLE'),
+    autoCloseDays: integer().notNull().default(7),
+    updatedBy: integer().references(() => users.id),
+    updatedAt: tstz()
+      .notNull()
+      .defaultNow()
+      .$onUpdate(() => new Date()),
+  },
+  (t) => [
+    check('app_settings_single_row', sql`${t.id}`),
+    check('app_settings_data_mode', sql`${t.dataMode} IN ('SAMPLE','LIVE')`),
+    check('app_settings_auto_close_days', sql`${t.autoCloseDays} > 0`),
+  ],
 );
 
 export const maintenancePlans = pgTable('maintenance_plans', {
