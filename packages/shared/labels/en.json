@@ -94,5 +94,19 @@
     "floor": "Floor",
     "room": "Room",
     "isActive": "Active"
+  },
+  "ipColumn": {
+    "address": "IP address",
+    "status": "Status",
+    "hostname": "Hostname",
+    "macAddress": "MAC address",
+    "assetTag": "Asset tag",
+    "employeeNo": "Employee no.",
+    "employeeName": "User",
+    "purpose": "Purpose",
+    "note": "Notes",
+    "subnetCidr": "Subnet",
+    "subnetName": "Subnet name",
+    "vlanNo": "VLAN"
   }
 }

@@ -18,6 +18,7 @@ import {
   LogOut,
   type LucideIcon,
   Menu,
+  Network,
   Users,
   X,
 } from 'lucide-react';
@@ -43,7 +44,7 @@ export const Route = createFileRoute('/_app')({
 
 const NAV: {
   link: LinkProps;
-  label: 'nav.tickets' | 'nav.register' | 'nav.assets' | 'nav.employees';
+  label: 'nav.tickets' | 'nav.register' | 'nav.assets' | 'nav.network' | 'nav.employees';
   icon: LucideIcon;
   permission: Permission;
 }[] = [
@@ -60,6 +61,7 @@ const NAV: {
     permission: 'ticket.work',
   },
   { link: { to: '/assets' }, label: 'nav.assets', icon: Laptop, permission: 'asset.read' },
+  { link: { to: '/network' }, label: 'nav.network', icon: Network, permission: 'network.read' },
   { link: { to: '/employees' }, label: 'nav.employees', icon: Users, permission: 'employee.read' },
 ];
 
@@ -146,7 +148,11 @@ function Sidebar() {
       <nav className="hn-nav" aria-label={t('nav.label')}>
         {NAV.filter((item) => can(user.role, item.permission)).map(
           ({ link, label, icon: Icon }) => (
-            <Link key={label} {...link} activeOptions={{ exact: true, includeSearch: false }}>
+            <Link
+              key={label}
+              {...link}
+              activeOptions={{ exact: link.to === '/tickets', includeSearch: false }}
+            >
               <Icon className="hn-i" />
               {t(label)}
             </Link>

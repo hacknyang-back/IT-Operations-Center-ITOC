@@ -14,6 +14,7 @@ import { useTranslation } from 'react-i18next';
 import type { z } from 'zod';
 import { AssetStatusBadge } from '@/components/asset-badge';
 import { AssetForm } from '@/components/asset-form';
+import { AddressLink } from '@/components/address-link';
 import { Changes } from '@/components/changes';
 import { Dialog } from '@/components/dialog';
 import { Field, FormError } from '@/components/form';
@@ -134,9 +135,7 @@ function Detail({ asset }: { asset: AssetDetail }) {
             <ul className="m-0 grid list-none gap-2 p-0 text-sm">
               {asset.ips.map((ip) => (
                 <li key={ip.id}>
-                  <b className="font-mono" translate="no">
-                    {ip.address}
-                  </b>{' '}
+                  <AddressLink ip={ip} />{' '}
                   <span className="hn-badge">{t(`ipStatus.${ip.status}`, { ns: 'enums' })}</span>
                   <span className="block text-fg-2" translate="no">
                     {ip.subnetName} ({ip.subnetCidr})

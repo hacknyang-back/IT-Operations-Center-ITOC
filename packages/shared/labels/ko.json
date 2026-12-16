@@ -94,5 +94,19 @@
     "floor": "층",
     "room": "실",
     "isActive": "재직"
+  },
+  "ipColumn": {
+    "address": "IP 주소",
+    "status": "상태",
+    "hostname": "호스트명",
+    "macAddress": "MAC 주소",
+    "assetTag": "자산번호",
+    "employeeNo": "사번",
+    "employeeName": "사용자",
+    "purpose": "용도",
+    "note": "비고",
+    "subnetCidr": "서브넷",
+    "subnetName": "서브넷 이름",
+    "vlanNo": "VLAN"
   }
 }

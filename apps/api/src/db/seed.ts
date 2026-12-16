@@ -318,7 +318,11 @@ export function generateSeed({ seed, now, passwordHash, categories, slaMinutes }
       ipAddressId: id,
       address,
       action: row.status === 'ASSIGNED' ? 'ASSIGN' : 'RESERVE',
-      after: { status: row.status, assetId: row.assetId ?? null, hostname: row.hostname ?? null },
+      after: {
+        status: row.status,
+        asset: assets.find((a) => a.id === row.assetId)?.assetTag ?? null,
+        hostname: row.hostname ?? null,
+      },
       actorId: adminId,
       createdAt,
     });

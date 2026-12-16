@@ -20,6 +20,9 @@ import { Route as PortalLookupRouteImport } from './routes/_portal/lookup'
 import { Route as AppAssetsIndexRouteImport } from './routes/_app/assets.index'
 import { Route as AppAssetsIdRouteImport } from './routes/_app/assets.$id'
 import { Route as AppAssetsNewRouteImport } from './routes/_app/assets.new'
+import { Route as AppNetworkIndexRouteImport } from './routes/_app/network.index'
+import { Route as AppNetworkIdRouteImport } from './routes/_app/network.$id'
+import { Route as AppNetworkIpsRouteImport } from './routes/_app/network.ips'
 import { Route as AppTicketsIndexRouteImport } from './routes/_app/tickets.index'
 import { Route as AppTicketsIdRouteImport } from './routes/_app/tickets.$id'
 import { Route as AppTicketsNewRouteImport } from './routes/_app/tickets.new'
@@ -78,6 +81,21 @@ const AppAssetsNewRoute = AppAssetsNewRouteImport.update({
   path: '/assets/new',
   getParentRoute: () => AppRoute,
 } as any)
+const AppNetworkIndexRoute = AppNetworkIndexRouteImport.update({
+  id: '/network/',
+  path: '/network/',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppNetworkIdRoute = AppNetworkIdRouteImport.update({
+  id: '/network/$id',
+  path: '/network/$id',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppNetworkIpsRoute = AppNetworkIpsRouteImport.update({
+  id: '/network/ips',
+  path: '/network/ips',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppTicketsIndexRoute = AppTicketsIndexRouteImport.update({
   id: '/tickets/',
   path: '/tickets/',
@@ -108,10 +126,13 @@ export interface FileRoutesByFullPath {
   '/lookup': typeof PortalLookupRoute
   '/assets/$id': typeof AppAssetsIdRoute
   '/assets/new': typeof AppAssetsNewRoute
+  '/network/$id': typeof AppNetworkIdRoute
+  '/network/ips': typeof AppNetworkIpsRoute
   '/tickets/$id': typeof AppTicketsIdRoute
   '/tickets/new': typeof AppTicketsNewRoute
   '/requests/$ticketNo': typeof PortalRequestsTicketNoRoute
   '/assets/': typeof AppAssetsIndexRoute
+  '/network/': typeof AppNetworkIndexRoute
   '/tickets/': typeof AppTicketsIndexRoute
 }
 export interface FileRoutesByTo {
@@ -123,10 +144,13 @@ export interface FileRoutesByTo {
   '/lookup': typeof PortalLookupRoute
   '/assets/$id': typeof AppAssetsIdRoute
   '/assets/new': typeof AppAssetsNewRoute
+  '/network/$id': typeof AppNetworkIdRoute
+  '/network/ips': typeof AppNetworkIpsRoute
   '/tickets/$id': typeof AppTicketsIdRoute
   '/tickets/new': typeof AppTicketsNewRoute
   '/requests/$ticketNo': typeof PortalRequestsTicketNoRoute
   '/assets': typeof AppAssetsIndexRoute
+  '/network': typeof AppNetworkIndexRoute
   '/tickets': typeof AppTicketsIndexRoute
 }
 export interface FileRoutesById {
@@ -141,10 +165,13 @@ export interface FileRoutesById {
   '/_portal/': typeof PortalIndexRoute
   '/_app/assets/$id': typeof AppAssetsIdRoute
   '/_app/assets/new': typeof AppAssetsNewRoute
+  '/_app/network/$id': typeof AppNetworkIdRoute
+  '/_app/network/ips': typeof AppNetworkIpsRoute
   '/_app/tickets/$id': typeof AppTicketsIdRoute
   '/_app/tickets/new': typeof AppTicketsNewRoute
   '/_portal/requests/$ticketNo': typeof PortalRequestsTicketNoRoute
   '/_app/assets/': typeof AppAssetsIndexRoute
+  '/_app/network/': typeof AppNetworkIndexRoute
   '/_app/tickets/': typeof AppTicketsIndexRoute
 }
 export interface FileRouteTypes {
@@ -158,10 +185,13 @@ export interface FileRouteTypes {
     | '/lookup'
     | '/assets/$id'
     | '/assets/new'
+    | '/network/$id'
+    | '/network/ips'
     | '/tickets/$id'
     | '/tickets/new'
     | '/requests/$ticketNo'
     | '/assets/'
+    | '/network/'
     | '/tickets/'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -173,10 +203,13 @@ export interface FileRouteTypes {
     | '/lookup'
     | '/assets/$id'
     | '/assets/new'
+    | '/network/$id'
+    | '/network/ips'
     | '/tickets/$id'
     | '/tickets/new'
     | '/requests/$ticketNo'
     | '/assets'
+    | '/network'
     | '/tickets'
   id:
     | '__root__'
@@ -190,10 +223,13 @@ export interface FileRouteTypes {
     | '/_portal/'
     | '/_app/assets/$id'
     | '/_app/assets/new'
+    | '/_app/network/$id'
+    | '/_app/network/ips'
     | '/_app/tickets/$id'
     | '/_app/tickets/new'
     | '/_portal/requests/$ticketNo'
     | '/_app/assets/'
+    | '/_app/network/'
     | '/_app/tickets/'
   fileRoutesById: FileRoutesById
 }
@@ -283,6 +319,27 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppAssetsNewRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/network/': {
+      id: '/_app/network/'
+      path: '/network'
+      fullPath: '/network/'
+      preLoaderRoute: typeof AppNetworkIndexRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/network/$id': {
+      id: '/_app/network/$id'
+      path: '/network/$id'
+      fullPath: '/network/$id'
+      preLoaderRoute: typeof AppNetworkIdRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/network/ips': {
+      id: '/_app/network/ips'
+      path: '/network/ips'
+      fullPath: '/network/ips'
+      preLoaderRoute: typeof AppNetworkIpsRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/tickets/': {
       id: '/_app/tickets/'
       path: '/tickets'
@@ -319,9 +376,12 @@ interface AppRouteChildren {
   AppNotificationsRoute: typeof AppNotificationsRoute
   AppAssetsIdRoute: typeof AppAssetsIdRoute
   AppAssetsNewRoute: typeof AppAssetsNewRoute
+  AppNetworkIdRoute: typeof AppNetworkIdRoute
+  AppNetworkIpsRoute: typeof AppNetworkIpsRoute
   AppTicketsIdRoute: typeof AppTicketsIdRoute
   AppTicketsNewRoute: typeof AppTicketsNewRoute
   AppAssetsIndexRoute: typeof AppAssetsIndexRoute
+  AppNetworkIndexRoute: typeof AppNetworkIndexRoute
   AppTicketsIndexRoute: typeof AppTicketsIndexRoute
 }
 
@@ -330,9 +390,12 @@ const AppRouteChildren: AppRouteChildren = {
   AppNotificationsRoute: AppNotificationsRoute,
   AppAssetsIdRoute: AppAssetsIdRoute,
   AppAssetsNewRoute: AppAssetsNewRoute,
+  AppNetworkIdRoute: AppNetworkIdRoute,
+  AppNetworkIpsRoute: AppNetworkIpsRoute,
   AppTicketsIdRoute: AppTicketsIdRoute,
   AppTicketsNewRoute: AppTicketsNewRoute,
   AppAssetsIndexRoute: AppAssetsIndexRoute,
+  AppNetworkIndexRoute: AppNetworkIndexRoute,
   AppTicketsIndexRoute: AppTicketsIndexRoute,
 }
 

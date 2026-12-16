@@ -17,6 +17,7 @@ import { authRoutes } from './modules/auth/routes.ts';
 import { directoryRoutes } from './modules/directory/routes.ts';
 import { healthRoutes } from './modules/health/routes.ts';
 import { intakeRoutes } from './modules/intake/routes.ts';
+import { networkRoutes } from './modules/network/routes.ts';
 import { notificationRoutes } from './modules/notifications/routes.ts';
 import { ticketRoutes } from './modules/tickets/routes.ts';
 import { type AuthOptions, setupAuth } from './plugins/auth.ts';
@@ -84,6 +85,7 @@ export function buildApp(
   app.register(intakeRoutes, { prefix: '/api/intake', attachmentDir, ...auth });
   app.register(assetRoutes, { prefix: '/api' });
   app.register(directoryRoutes, { prefix: '/api' });
+  app.register(networkRoutes, { prefix: '/api' });
   app.register(notificationRoutes, { prefix: '/api' });
   return app;
 }

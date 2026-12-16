@@ -16,4 +16,11 @@ export const CONSTRAINT_ERRORS: Record<string, ErrorCode> = {
   employees_employee_no_unique: 'EMPLOYEE_NO_TAKEN',
   departments_code_unique: 'NAME_TAKEN',
   locations_place_unique: 'NAME_TAKEN',
+  vlans_vlan_no_unique: 'VLAN_TAKEN',
+  subnets_cidr_unique: 'SUBNET_OVERLAP',
+  subnets_no_overlap: 'SUBNET_OVERLAP',
+  subnet_covers_ips: 'SUBNET_EXCLUDES_IPS',
+  ip_addresses_address_unique: 'IP_TAKEN',
+  ip_mac_unique: 'MAC_TAKEN',
+  ip_in_subnet: 'IP_NOT_USABLE',
 };

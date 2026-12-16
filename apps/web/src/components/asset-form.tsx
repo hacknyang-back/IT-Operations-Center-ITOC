@@ -80,7 +80,7 @@ export function AssetForm({
           label={t('field.assetTag')}
           name="assetTag"
           defaultValue={asset?.assetTag}
-          className="font-mono"
+          className="[&_input]:font-mono"
           maxLength={50}
           autoComplete="off"
           required

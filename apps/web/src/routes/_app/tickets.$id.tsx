@@ -25,6 +25,7 @@ import { type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { z } from 'zod';
 import { AccessCode } from '@/components/access-code';
+import { AddressLink } from '@/components/address-link';
 import { Dialog } from '@/components/dialog';
 import { FailedFiles, FileField } from '@/components/file-field';
 import { Field, FormError } from '@/components/form';
@@ -551,7 +552,7 @@ function Assets({ ticket }: { ticket: TicketDetail }) {
                     ? t('assets.noIp')
                     : a.ips.map((ip) => (
                         <span key={ip.id} className="block" translate="no">
-                          <b className="font-mono">{ip.address}</b>{' '}
+                          <AddressLink ip={ip} />{' '}
                           <span className="text-fg-2">
                             {ip.subnetName} ({ip.subnetCidr})
                             {ip.vlanNo !== null && ` · VLAN ${ip.vlanNo} ${ip.vlanName}`}

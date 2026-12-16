@@ -1,12 +1,18 @@
 import {
+  addressDetail,
   assetDetail,
   assetListItem,
   type AssetListQuery,
   employeeListItem,
   type EmployeeListQuery,
+  type IpListQuery,
+  ipListItem,
   listOf,
   type Place,
   place,
+  subnetDetail,
+  subnetListItem,
+  vlan,
 } from '@itoc/shared';
 import { keepPreviousData, queryOptions } from '@tanstack/react-query';
 import { z } from 'zod';
@@ -52,3 +58,32 @@ export async function searchAssets(q: string): Promise<Option[]> {
     detail: [a.model, a.employeeName, a.location].filter(Boolean).join(' · '),
   }));
 }
+
+export const vlansQuery = queryOptions({
+  queryKey: ['vlans'],
+  queryFn: () => apiGet('/api/vlans', z.array(vlan)),
+});
+
+export const subnetsQuery = queryOptions({
+  queryKey: ['subnets'],
+  queryFn: () => apiGet('/api/subnets', z.array(subnetListItem)),
+});
+
+export const subnetQuery = (id: number) =>
+  queryOptions({
+    queryKey: ['subnet', id],
+    queryFn: () => apiGet(`/api/subnets/${id}`, subnetDetail),
+  });
+
+export const ipsQuery = (search: IpListQuery) =>
+  queryOptions({
+    queryKey: ['ips', search],
+    queryFn: () => apiGet(`/api/ips?${toQuery(search)}`, listOf(ipListItem)),
+    placeholderData: keepPreviousData,
+  });
+
+export const addressQuery = (address: string) =>
+  queryOptions({
+    queryKey: ['address', address],
+    queryFn: () => apiGet(`/api/addresses/${address}`, addressDetail),
+  });

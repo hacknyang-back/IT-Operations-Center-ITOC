@@ -13,7 +13,8 @@
     "register": "Register work",
     "portal": "Employee portal",
     "assets": "Assets",
-    "employees": "Employees"
+    "employees": "Employees",
+    "network": "IP ledger"
   },
   "theme": {
     "toDark": "Switch to dark mode",

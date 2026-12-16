@@ -13,7 +13,8 @@
     "register": "업무 등록",
     "portal": "직원 접수 화면",
     "assets": "장비 대장",
-    "employees": "직원 대장"
+    "employees": "직원 대장",
+    "network": "IP 대장"
   },
   "theme": {
     "toDark": "다크 모드로 전환",

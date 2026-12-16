@@ -65,6 +65,7 @@ export const ASSET_STATUSES = ['IN_USE', 'SPARE', 'REPAIR', 'RETIRED', 'LOST'] a
 export type AssetStatus = (typeof ASSET_STATUSES)[number];
 
 export const IP_STATUSES = ['ASSIGNED', 'RESERVED', 'DHCP_POOL', 'DEPRECATED'] as const;
+export type IpStatus = (typeof IP_STATUSES)[number];
 export const IP_ACTIONS = ['ASSIGN', 'RELEASE', 'CHANGE', 'RESERVE'] as const;
 
 export const LOCALES = ['ko', 'en'] as const;

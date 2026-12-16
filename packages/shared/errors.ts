@@ -220,6 +220,61 @@ export const ERRORS = {
     ko: '한 번에 5,000줄까지 가져올 수 있습니다.',
     en: 'Up to 5,000 rows can be imported at once.',
   },
+  VLAN_TAKEN: {
+    status: 409,
+    ko: '이미 등록된 VLAN 번호입니다.',
+    en: 'This VLAN number is already registered.',
+  },
+  SUBNET_INVALID: {
+    status: 400,
+    ko: '네트워크 주소로 입력해 주세요. 예) 10.10.10.0/24',
+    en: 'Enter the network address, e.g. 10.10.10.0/24.',
+  },
+  SUBNET_OVERLAP: {
+    status: 409,
+    ko: '이미 등록된 서브넷과 주소 범위가 겹칩니다.',
+    en: 'This range overlaps a registered subnet.',
+  },
+  SUBNET_EXCLUDES_IPS: {
+    status: 409,
+    ko: '이미 등록된 IP가 새 범위를 벗어납니다. 먼저 해당 IP를 반납해 주세요.',
+    en: 'Registered IPs fall outside the new range. Release them first.',
+  },
+  GATEWAY_OUTSIDE: {
+    status: 400,
+    ko: '게이트웨이가 서브넷 범위 안에 있지 않습니다.',
+    en: 'The gateway is not inside the subnet.',
+  },
+  NETWORK_IN_USE: {
+    status: 409,
+    ko: '연결된 서브넷이나 IP가 있어 삭제할 수 없습니다.',
+    en: 'Linked subnets or IPs exist, so this cannot be deleted.',
+  },
+  IP_TAKEN: {
+    status: 409,
+    ko: '이미 대장에 등록된 IP입니다. 중복 시도는 기록됩니다.',
+    en: 'This IP is already in the ledger. The attempt has been recorded.',
+  },
+  MAC_TAKEN: {
+    status: 409,
+    ko: '이 MAC 주소는 다른 IP에 할당되어 있습니다. 중복 시도는 기록됩니다.',
+    en: 'This MAC address is assigned to another IP. The attempt has been recorded.',
+  },
+  IP_NO_SUBNET: {
+    status: 400,
+    ko: '이 IP가 들어갈 서브넷이 대장에 없습니다. 서브넷을 먼저 등록해 주세요.',
+    en: 'No registered subnet contains this IP. Register the subnet first.',
+  },
+  IP_NOT_USABLE: {
+    status: 400,
+    ko: '네트워크·브로드캐스트 주소는 할당할 수 없습니다.',
+    en: 'Network and broadcast addresses cannot be assigned.',
+  },
+  IP_NEEDS_TARGET: {
+    status: 400,
+    ko: '장비·사용자·호스트명·용도 중 하나는 입력해 주세요.',
+    en: 'Enter at least one of asset, user, hostname, or purpose.',
+  },
 } as const satisfies Record<string, { status: number; ko: string; en: string }>;
 
 export type ErrorCode = keyof typeof ERRORS;
