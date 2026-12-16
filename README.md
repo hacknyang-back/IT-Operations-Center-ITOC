@@ -1,71 +1,81 @@
-# Claude CLI 개발 착수 키트 — IT Operations Center
+<p align="center">
+  <img src="docs/brand/hacknyang-itoc-atlas.png" alt="HackNyang ITOC · Atlas — IT 요청·처리, 자산·IP 관리, 운영 대시보드·보고서" width="640">
+</p>
 
-## 결론: 파일로 넣는 게 훨씬 효율적이다
+# HackNyang ITOC · Atlas
 
-긴 프롬프트를 대화창에 붙여 넣으면 세션이 바뀌거나 대화가 길어져 요약될 때 내용이 흐려진다. 반대로 저장소에 파일로 두면:
+직원 200명 회사의 IT팀이 쓰는 사내 IT 요청·업무·자산·IP 통합 운영 시스템.
 
-- **CLAUDE.md**는 Claude CLI가 세션을 열 때마다 **자동으로 읽는다** → 스택·명령어·규칙이 매번 유지된다.
-- **docs/** 문서는 필요할 때만 읽으므로 컨텍스트를 아낀다.
-- **PROGRESS.md**에 진행 상황을 남기게 하면 `/clear`나 새 세션 후에도 그대로 이어서 개발한다.
-- 설계 문서가 Git에 남아 과제 제출물(DB 스키마, 설계 근거)로도 그대로 쓰인다.
+> **개발 중 (`0.1.0-dev`)** — 지금 동작하는 것은 로그인·세션·권한 검사와 샘플 데이터까지다. 요청·자산·IP·보고서 화면은 아직 없다. 현재 상태는 [PROJECT_STATUS.md](PROJECT_STATUS.md).
 
-## 키트 구성과 배치 위치
+## 주요 기능
 
-| 파일 | 저장소 위치 | 언제 읽히나 |
+| 기능 | 상태 |
+|---|---|
+| 로그인, 4개 역할, 서버 권한 검사, 로그인 감사 기록 | 동작 |
+| 디자인 시스템, 한국어/English, 라이트/다크 | 예정 (Phase 1.5) |
+| 직원 요청 포털, 배정·처리, 자체 업무·작업시간 | 예정 (Phase 2) |
+| PC·장비 대장 | 예정 (Phase 3) |
+| IP·VLAN·서브넷 대장 (대장에 등록된 데이터 기준이며 실제 네트워크를 탐지하지 않음) | 예정 (Phase 4) |
+| 대시보드, Excel·CSV·PDF 보고서 | 예정 (Phase 5) |
+| 사용자 관리·감사 로그 화면, Security & Trust, 운영 배포 | 예정 (Phase 6) |
+
+화면 이미지는 Phase 1.5 디자인 적용 뒤에 넣는다.
+
+## 검증 기록 요약
+
+2026-12-16 · 커밋 `63be5bd` · 개발 VM(2 vCPU / RAM 3.8GB, Ubuntu 22.04)
+
+| 항목 | 판정 | 결과 |
 |---|---|---|
-| `CLAUDE.md` | `~/itoc/CLAUDE.md` | 매 세션 자동 (짧게 유지) |
-| `docs/MASTER_PROMPT.md` | `~/itoc/docs/` | 첫 세션에 한 번, 이후 요구사항 확인 시 |
-| `docs/DESIGN.md` | `~/itoc/docs/` | 구현할 때마다 기준 (스택·DB 스키마·권한·지표) |
-| `docs/SETUP_CHECKLIST.md` | `~/itoc/docs/` | **사람이** Claude 시작 전에 따라 하는 설치 순서 |
-| `docs/PROGRESS.md` | `~/itoc/docs/` | 매 세션 시작 시 (Claude가 갱신) |
-| `docs/DECISIONS.md` | `~/itoc/docs/` | 설계 변경 기록 |
-| `scripts/check-env.sh` | `~/itoc/scripts/` | 환경 점검 (sudo 불필요) |
-| 과제안내서 HTML | `~/itoc/docs/assignment.html` | 평가 기준 확인용 (키트에 포함) |
+| 단위·API 테스트 (Vitest) | PASS | 108개 통과 |
+| E2E (Playwright) | PASS | 9개 통과 (로그인 관련. 시연 시나리오 ①~⑩은 아직 없음) |
+| 보안 10개 분야 점검, 부하 시험, 백업·복원, UI 감사 | NOT TESTED | 해당 Phase에서 실행 |
 
-## 진행 순서
+전체 기록과 검증하지 않은 것: [VERIFICATION.md](VERIFICATION.md)
 
-1. **`docs/SETUP_CHECKLIST.md`를 직접 따라 한다** (sudo가 필요한 설치는 사람이 하는 게 빠르고 안전). 마지막에 `./scripts/check-env.sh` 전부 ✅.
-2. VMware 스냅샷 `01-dev-ready` 생성.
-3. `cd ~/itoc && claude` 실행 후 아래 **킥오프 프롬프트**를 입력.
-4. Phase가 끝날 때마다 보고를 확인하고, 다음 Phase 프롬프트를 입력. 큰 Phase 사이에는 `/clear`로 대화를 비워도 PROGRESS.md 덕에 이어진다.
+## Security & Trust
 
-### 킥오프 프롬프트 (첫 세션)
-```
-docs/MASTER_PROMPT.md, docs/DESIGN.md, docs/assignment.html을 읽어줘.
-먼저 ./scripts/check-env.sh로 환경을 확인하고, DESIGN.md에서 구현 전에 발견한 모순이나 누락을 정리해서 보고해.
-사소한 건 바로 고치고 DECISIONS.md에 기록해. 그다음 Plan 모드로 Phase 0 계획을 세우고 진행해.
-```
+보안 점검 도구는 아직 실행하지 않았다. 취약점 신고와 지금까지 고친 문제는 [SECURITY.md](SECURITY.md).
 
-### 이어가기 프롬프트 (새 세션 / `/clear` 후)
-```
-docs/PROGRESS.md를 읽고 다음 작업부터 이어서 진행해. 새 Phase라면 계획부터 세워.
+## 빠른 시작 (개발)
+
+Ubuntu 22.04 기준. 설치가 처음이면 [docs/SETUP_CHECKLIST.md](docs/SETUP_CHECKLIST.md)를 먼저 따른다.
+
+```bash
+./scripts/check-env.sh   # 환경 점검
+pnpm install
+# .env 준비: .env.example 참고 (SEED_PASSWORD 포함)
+pnpm db:reset            # 개발 DB 초기화 + 마이그레이션 + 샘플 데이터 (기존 데이터는 지워진다)
+pnpm dev                 # http://<VM-IP>:5173
 ```
 
-### 막혔을 때
+### 시연 계정 (샘플 데이터)
+
+| 아이디 | 역할 |
+|---|---|
+| `emp001` | 직원 |
+| `agent01` | IT 담당자 |
+| `lead` | IT 팀장 |
+| `admin` | IT 관리자 |
+
+비밀번호는 저장소에 적지 않는다. 각자 `.env`의 `SEED_PASSWORD`에 정한 값이다.
+
+### Claude CLI로 이어서 개발하기
+
+`cd ~/itoc && claude`를 실행하고 다음을 입력한다.
+
 ```
-지금 실패하는 테스트와 원인 가설을 정리하고, 가장 가능성 높은 것부터 하나씩 검증해. 테스트를 skip하지 마.
+PROJECT_STATUS.md를 읽고 다음 작업부터 이어서 진행해. 새 Phase라면 계획부터 세워.
 ```
 
-## 운영하면서 쓸 팁
+## 문서
 
-- **Plan 모드**(Shift+Tab 두 번)로 Phase 시작: 코드를 쓰기 전에 계획을 확인할 수 있다.
-- **권한 확인 질문**이 너무 많으면 `/permissions`에서 `pnpm`, `psql`, `git` 같은 반복 명령을 허용 목록에 추가한다. `sudo`와 `rm -rf`는 허용하지 않는다.
-- Claude가 "이 sudo 명령을 실행해 주세요"라고 하면 **별도 터미널**에서 직접 실행하고 결과만 알려 준다.
-- Phase가 끝날 때마다 VMware 스냅샷을 찍어 두면 운영 설정(Phase 6)에서 실수해도 바로 되돌릴 수 있다.
-
-## 원본 마스터 프롬프트에서 바뀐 점
-
-| 원본 | 개편안 | 이유 |
-|---|---|---|
-| 스택·DB·설계를 전부 Claude 재량에 맡김 | DESIGN.md로 **스택·스키마를 고정**, 변경은 문서 먼저 | 세션이 바뀔 때마다 설계가 흔들리는 것을 막음 |
-| 개발 순서 자유 | **Phase 0–7** + 각 단계 종료 조건 = 시연 시나리오 E2E | 과제 6주 일정·평가 항목과 1:1 대응, 진척을 눈으로 확인 |
-| "직접 검증하라"는 일반 지시 | 기능별 **완료 기준(DoD)**, Phase 종료 절차 | "UI만 있고 저장은 가짜" 같은 미완성을 걸러냄 |
-| 진행 기록 없음 | **PROGRESS.md / DECISIONS.md** | 컨텍스트 리셋 후에도 이어서 개발 |
-| 승인 필요 작업이 추상적 | **sudo는 스크립트로 만들고 사람이 실행**, 확인 목록 구체화 | CLI는 sudo 비밀번호 입력이 안 되고, 운영 스크립트가 곧 설치 문서가 됨 |
-| 지표 정의 없음 | 접수/완료/미완료/지연/경과시간/작업시간 **정의 표** | 과제안내서가 강조한 "완료와 미완료를 단순 합산하지 않는다" 반영 |
-| 권한: "적절하게" | **역할×기능 매트릭스** + 전 칸 API 테스트, 404/403 규칙 | 평가 시나리오 ⑧ 직접 대응 |
-| 대장 권한 | 담당자·팀장 **읽기 전용** 허용 | 통합 시나리오(담당자가 IP 조회)와 "관리자 전용"의 충돌 해소 |
-| 정직성 규칙 일부 | seed vs 실측 구분, IP 검사 한계 명시, 측정 안 한 수치 금지 | 과제안내서 주의사항 반영 |
-| 사내망 언급 없음 | **외부 CDN·폰트·API 금지** | 사내망 배포 시 화면 깨짐 방지 |
-| 최종 설명 목록 | 결과 **문서 파일 목록**(OPERATIONS, TEST_REPORT, PERF, DEMO_SCRIPT 등) | 제출물 요건과 1:1 대응 |
-| "Claude Fable" 모델명 | 모델 무관 문구 | 어떤 모델로 실행해도 그대로 사용 |
+| 문서 | 내용 |
+|---|---|
+| [PROJECT_STATUS.md](PROJECT_STATUS.md) | 현재 Phase, 남은 일, 로드맵 |
+| [CHANGELOG.md](CHANGELOG.md) · [DEV_LOG.md](DEV_LOG.md) | 변경 사항 · 개발 과정 |
+| [docs/FEATURE_INVENTORY.md](docs/FEATURE_INVENTORY.md) | 구현된 기능과 실측 결과 |
+| [docs/MASTER_PROMPT.md](docs/MASTER_PROMPT.md) · [docs/DESIGN.md](docs/DESIGN.md) | 요구사항 · 설계 |
+| [docs/QUALITY_GATES.md](docs/QUALITY_GATES.md) · [docs/BRAND.md](docs/BRAND.md) | 품질 기준 · 브랜드 |
+| [docs/DECISIONS.md](docs/DECISIONS.md) | 설계 결정과 이유 |

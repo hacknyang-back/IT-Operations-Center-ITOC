@@ -26,3 +26,8 @@
 - 2026-12-16 | 분류·SLA 목표는 마이그레이션, 조직·자산·요청은 시드 | 샘플 데이터 없는 운영 설치에서도 요청 등록이 가능해야 함 | 모두 시드
 - 2026-12-16 | 시드는 업무 흐름을 시간순으로 시뮬레이션 | 이력·작업시간·상태·보고서 집계가 서로 모순되지 않음 | 테이블별 무작위 값
 - 2026-12-16 | 시드 비밀번호는 `.env`의 `SEED_PASSWORD` | 저장소가 공개이고 개발 서버가 사내망에 열려 있음 | 문서에 고정 비밀번호
+- 2026-12-16 | v3 적용: HackNyang Design System·Atlas 브랜드·i18n은 Phase 1.5에서 도입 | 화면이 로그인뿐일 때 바꿔야 이후 화면을 다시 만들지 않음 | Phase 7에서 일괄 적용
+- 2026-12-16 | v3 적용: 루트 문서 세트 도입, `docs/PROGRESS.md` → `PROJECT_STATUS.md`, `docs/TEST_REPORT.md`(미작성) → `VERIFICATION.md` | 검증한 것과 안 한 것을 날짜·커밋과 함께 남김 | 진행 문서 하나에 모두 기록
+- 2026-12-16 | `app_settings.sla_hours`(v3 패치)는 추가하지 않음 | 같은 값이 이미 `sla_targets`에 있어 원천이 둘이 됨. 패치도 충돌 시 구현된 코드를 우선하라고 명시 | 두 곳에 저장 / `sla_targets` 제거(적용된 마이그레이션과 시드 수정 필요)
+- 2026-12-16 | 로그인 없이 열리는 API는 login·health뿐(Phase 6에 trust 추가). v3 패치 목록의 logout·session은 로그인 필요로 유지 | 세션이 없으면 줄 정보도, 끝낼 세션도 없음. QUALITY_GATES 3절 10번(login·health·trust만)과 일치 | logout·session 공개
+- 2026-12-16 | (권장, **미확정**) 운영 배치 시 DB를 `itoc_dev`/`itoc`/`itoc_test`로 분리 | 개발과 운영이 같은 VM·같은 DB 이름을 써서 실수로 운영 데이터를 지울 위험 | 현재 구조 유지 + `db:reset` 거부 장치. Phase 6 전에 사용자가 결정

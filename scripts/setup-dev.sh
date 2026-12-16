@@ -211,7 +211,7 @@ cat <<EOF
        git add -A && git commit -m "chore: 개발 착수 키트(설계·프롬프트·세팅 스크립트)"
        git push -u origin main
   4) 전부 ✅이면 VMware 스냅샷 '01-dev-ready' 생성
-  5) cd $PROJECT_DIR && claude   → README의 킥오프 프롬프트 입력
+  5) cd $PROJECT_DIR && claude   → README의 "Claude CLI로 이어서 개발하기" 참고
   * DB 비밀번호는 $ENV_FILE 에만 저장되어 있습니다 (권한 600).
   * 전체 로그: $LOG
 EOF

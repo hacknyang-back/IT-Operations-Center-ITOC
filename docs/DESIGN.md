@@ -29,7 +29,10 @@
 | 인증 | 자체 계정 + **DB 세션 테이블** (랜덤 토큰, DB엔 SHA-256 해시 저장), **argon2id** 비밀번호 | 계정 비활성화 시 즉시 세션 폐기 가능. AD 연동은 `AuthProvider` 인터페이스로 확장 지점만 둔다. |
 | 프론트엔드 | **React 19 + Vite + TypeScript** | SPA로 충분(SEO 불필요). 빌드 산출물을 nginx가 정적 서빙. |
 | 라우팅/데이터 | **TanStack Router + TanStack Query + TanStack Table** | 타입 안전 라우팅, 캐시·낙관적 갱신, 대량 표(자산·IP) 정렬·필터. |
-| UI | **Tailwind CSS + shadcn/ui** (Radix 기반) | 접근성 확보된 컴포넌트를 코드로 소유 → 디자인 자유도 높음. 폰트는 **Pretendard 자체 호스팅**. |
+| UI | **HackNyang Design System 1.0.0**(LAC 원본 패키지) + Tailwind(토큰 매핑) + 필요 시 shadcn/ui(토큰 참조) | 제품군 통일감, 라이트/다크·교육형 컴포넌트 기본 제공. 폰트는 Pretendard·JetBrains Mono **자체 호스팅**. Phase 1.5에서 도입하며 그 전 화면은 Tailwind + shadcn/ui. |
+| i18n | **react-i18next** (ko/en) | 서버 오류는 코드 + 두 언어 메시지. Phase 1.5에서 도입. |
+| 보안 점검 | Semgrep, eslint-plugin-security, pnpm audit, OSV-Scanner, Gitleaks, OWASP ZAP, ClamAV, systemd-analyze security, sslscan | 세부 기준은 `QUALITY_GATES.md` 3절. Phase 6. |
+| UI 감사 | **Playwright + axe-core** | 1440/768/390 × 라이트/다크 × ko/en. Phase 1.5부터. |
 | 차트 | **Recharts** | 대시보드 위젯 수준에 충분, 클릭 시 드릴다운 구현 쉬움. |
 | Excel | **ExcelJS** | 다중 시트, 서식, 합계 행. |
 | PDF | **Playwright(Chromium) HTML→PDF** + `fonts-noto-cjk` | 한글 표·차트가 깨지지 않는 가장 안정적인 방법. 보고서 HTML 템플릿 하나로 미리보기와 PDF 공유. |
@@ -59,12 +62,19 @@
 ```
 itoc/
 ├─ CLAUDE.md
-├─ docs/            DESIGN.md, MASTER_PROMPT.md, SETUP_CHECKLIST.md, PROGRESS.md,
-│                   DECISIONS.md, OPERATIONS.md, TEST_REPORT.md, PERF.md
+├─ README, CHANGELOG, DEV_LOG, PROJECT_STATUS, VERIFICATION, SECURITY (.md), VERSION
+├─ docs/            DESIGN.md, MASTER_PROMPT.md, QUALITY_GATES.md, BRAND.md, DECISIONS.md,
+│  │                FEATURE_INVENTORY.md, SETUP_CHECKLIST.md, OPERATIONS.md, PERF.md
+│  ├─ brand/        원본 카드 + ASSETS.md
+│  └─ evidence/<날짜>/  공개 가능한 검증 증거 요약
 ├─ apps/
 │  ├─ api/          src/{modules/<도메인>, plugins, db, lib}, test/
-│  └─ web/          src/{routes, features/<도메인>, components/ui, lib}
+│  └─ web/          src/{routes, features/<도메인>, components/ui, lib},
+│                   src/i18n/{ko,en}/ 번역, src/styles/brand-itoc.css 인디고 덮어쓰기,
+│                   public/brand/ Atlas 파생 자산, public/trust/security-trust.json
 ├─ packages/shared/ enums, zod 스키마, 상태 전이표, 권한 매트릭스(프론트·백 공용)
+├─ packages/hacknyang-design-system/  LAC 원본 그대로 + UPSTREAM.md
+├─ scripts/         ui-audit.ts, security/, release/
 ├─ db/              migrations/ (시드는 apps/api/src/db/seed.ts)
 ├─ deploy/          install.sh, itoc-api.service, itoc-backup.{service,timer},
 │                   nginx/itoc.conf, backup.sh, restore.sh, make-cert.sh
@@ -443,6 +453,21 @@ CREATE TABLE maintenance_plans (        -- (확장) 정기 점검 템플릿 → 
 );
 ```
 
+#### 앱 설정과 사용자 환경 (마이그레이션 0003)
+
+```sql
+CREATE TABLE app_settings (            -- 항상 한 행. 행은 마이그레이션이 만든다
+  id              boolean PRIMARY KEY DEFAULT true CHECK (id),
+  data_mode       text NOT NULL DEFAULT 'SAMPLE' CHECK (data_mode IN ('SAMPLE','LIVE')),  -- 화면 "예시 데이터" 배지
+  auto_close_days int  NOT NULL DEFAULT 7 CHECK (auto_close_days > 0),
+  updated_by      int  REFERENCES users(id),
+  updated_at      timestamptz NOT NULL DEFAULT now()
+);
+ALTER TABLE users ADD COLUMN locale text NOT NULL DEFAULT 'ko'     CHECK (locale IN ('ko','en'));
+ALTER TABLE users ADD COLUMN theme  text NOT NULL DEFAULT 'system' CHECK (theme IN ('system','light','dark'));
+```
+목표시간은 `sla_targets`가 유일한 원천이므로 `app_settings`에 두지 않는다. 시드를 실행하면 `data_mode`가 `SAMPLE`이 된다.
+
 ### 6.7 관계 요약 (통합 시나리오 경로)
 
 ```
@@ -483,6 +508,7 @@ users(직원) ─requester─▶ tickets ◀─ticket_assets─▶ assets ◀─
 - 모든 집계는 `apps/api/src/modules/reports/metrics.ts` 하나에 SQL로 구현하고 대시보드·보고서가 공유한다.
 - **합계 검증**: 보고서 생성 시 `담당자별 합계 = 전체 합계`, `유형별 합계 = 전체 합계`를 서버에서 검사하고 결과를 보고서 하단에 표시. 테스트에서 독립 쿼리로 재계산해 일치 확인.
 - 대시보드의 모든 숫자는 클릭 시 해당 조건이 걸린 목록 화면으로 이동 (URL 쿼리스트링으로 필터 전달).
+- **데이터 출처 표시**: 각 지표 API 응답에 `meta: { metric: '<함수명>', filters, computedAt, sourceListUrl }`를 포함하고, 화면은 ⓘ에서 정의 문장(ko/en)과 기준 시각을 보여 주며 `sourceListUrl`로 근거 목록에 이동한다.
 
 ---
 
@@ -493,9 +519,10 @@ users(직원) ─requester─▶ tickets ◀─ticket_assets─▶ assets ◀─
 | 직원 | 내 요청 홈(진행 중 카드 + 새 요청 버튼) · 요청 등록 마법사(유형 아이콘 → 증상 → 내 장비 자동 선택 → 첨부) · 요청 상세(타임라인, 답변, 완료 확인/재오픈) |
 | 담당자 | 운영 콘솔: 접수함(미배정·내 업무·지연 탭, 키보드 단축키), 요청 상세 우측 패널에 연결 자산·IP·과거 장애 이력, 작업 시간 타이머/수기 입력, 자체 업무 등록 |
 | 팀장 | 대시보드(오늘/주간 KPI, 담당자 4명 레인, 지연 목록, 유형 분포, 반복 장애, 자산·IP 요약, 중복 IP 경고) · 보고서 빌더(기간/담당자/부서/유형 → 미리보기 → xlsx/csv/pdf) |
-| 관리자 | 자산 대장(필터·일괄 가져오기 CSV·지급/반납·이력 탭) · 네트워크(서브넷 트리 → IP 그리드 맵, 빈 IP 추천, 할당 폼) · 사용자/권한 · 감사 로그 |
+| 관리자 | 자산 대장(필터·일괄 가져오기 CSV·지급/반납·이력 탭) · 네트워크(서브넷 트리 → IP 그리드 맵, 빈 IP 추천, 할당 폼) · 사용자/권한 · 감사 로그 · 보안 검증(Security & Trust) |
+| 공개(로그인 전) | 로그인 · `/trust`(Security & Trust 요약, 민감 정보 없음) |
 
-공통: 전역 검색(요청번호·자산번호·IP·호스트명·사람 이름), 다크모드 불필요, 1366×768 노트북 화면에서도 표가 깨지지 않을 것.
+공통: 전역 검색(요청번호·자산번호·IP·호스트명·사람 이름), 라이트/다크·한국어/English 필수, 1440/768/390 폭에서 깨지지 않을 것. 1366×768 노트북 화면에서도 표가 깨지지 않을 것.
 
 ---
 
@@ -503,7 +530,9 @@ users(직원) ─requester─▶ tickets ◀─ticket_assets─▶ assets ◀─
 
 - REST, 접두사 `/api`, JSON. 목록은 `?page&pageSize&sort&filter`, 응답 `{ items, total }`.
 - 수정 요청은 `version`을 함께 보내고 불일치 시 **409 CONFLICT** (다른 사용자가 먼저 수정).
-- 오류 형식: `{ error: { code, message, details? } }`, 메시지는 한국어.
+- 오류 형식: `{ error: { code, message, details? } }`. 메시지는 현재 한국어이며 Phase 1.5에서 코드 기반 ko/en으로 바꾼다.
+- `GET /api/health` 응답에 `version`, `commit`, `dataMode` 포함(Security & Trust 빌드 불일치 경고, 예시 데이터 배지용). **아직 미구현 — Phase 1.5.**
+- 로그인 없이 열리는 API는 `POST /api/auth/login`, `GET /api/health`뿐이고 Phase 6에서 `trust`만 추가한다. `authz.matrix.test.ts`가 이 목록을 고정한다. 로그아웃과 `GET /api/auth/me`(세션 조회)는 로그인이 필요하며 세션이 없으면 401이다.
 - 상태 변경은 전용 엔드포인트: `POST /api/tickets/:id/transitions { to, reason, version }`.
 - 첨부 다운로드는 `GET /api/attachments/:id` → 권한 확인 후 `X-Accel-Redirect`. nginx가 없는 개발 환경에서는 API가 직접 스트리밍한다.
 - 보안: 세션 쿠키 `HttpOnly; Secure; SameSite=Lax`(`Secure`는 개발용 HTTP 접속에서만 환경변수로 끄고 운영은 항상 켠다), 변경 요청은 CSRF 토큰 헤더, 로그인 5회 실패 시 10분 잠금(잠금·없는 ID·비활성은 같은 401 응답), 세션 12시간 절대 만료, `@fastify/rate-limit`, `@fastify/helmet`, 업로드 MIME 허용목록 + 크기 제한.
@@ -523,6 +552,9 @@ users(직원) ─requester─▶ tickets ◀─ticket_assets─▶ assets ◀─
 | 백업 | `itoc-backup.timer` 매일 02:00: `pg_dump -Fc` + 첨부 tar.zst + sha256 + 14일 보관 |
 | 복원 시험 | `restore.sh --target itoc_restore_check` → 행 수 비교 리포트 자동 생성 |
 | 헬스체크 | `GET /api/health` (DB 연결·디스크 여유·마지막 백업 시각) |
+| 업그레이드·롤백 | `deploy/upgrade.sh`(백업 → 마이그레이션 → 링크 전환 → 실패 시 자동 롤백), `deploy/rollback.sh` |
+| 점검 | `itoc doctor` (점검 항목은 `QUALITY_GATES.md` 7절) |
+| 릴리스 | `itoc-<버전>.tar.gz` + `SHA256SUMS` |
 
 ---
 
@@ -536,7 +568,7 @@ users(직원) ─requester─▶ tickets ◀─ticket_assets─▶ assets ◀─
 | 부하 | k6 | 10 VU 10분, 30 VU 5분. 목표 p95 < 500ms, 오류율 < 1%. CPU·RAM·디스크는 `pidstat`·`vmstat`로 실측 |
 | 운영 | 쉘 스크립트 | 재부팅 후 자동 기동, 백업→복원→행 수 비교 |
 
-결과는 `docs/TEST_REPORT.md`, `docs/PERF.md`에 **실측값과 원본 로그 경로**를 함께 남긴다. 예시 데이터로 얻은 숫자와 실측 숫자를 명확히 구분한다.
+결과는 `VERIFICATION.md`, `docs/PERF.md`에 **실측값과 원본 로그 경로**를 함께 남긴다. 예시 데이터로 얻은 숫자와 실측 숫자를 명확히 구분한다.
 
 ---
 
@@ -551,6 +583,7 @@ users(직원) ─requester─▶ tickets ◀─ticket_assets─▶ assets ◀─
 ---
 
 ## 변경 기록
+- v1.3 (2026-12-16): HackNyang Design System·브랜드·i18n·데이터 출처·Security & Trust 반영(v3 패치 적용. 패치 문서의 "v1.1"은 이미 쓴 번호라 v1.3으로 기록). `app_settings`, `users.locale/theme` 추가
 - v1.2 (2026-12-16): Phase 1 구현 반영 — 라우트 `config.access` 강제, 기준 데이터 마이그레이션 포함, 시드 위치·비밀번호, 로그인 실패 응답 통일, `vlans`·`maintenance_plans`에 `version` 추가
 - v1 (2026-12-16): 최초 작성
 - v1.1 (2026-12-16): 구현 전 검토 반영 — `ticket_events.actor_id` NULL 허용, `sla_targets` 추가, IPv4 전용 CHECK, `locations` NULL 중복 차단, 서브넷 변경 트리거, IP 반납·재오픈·중복 IP 경고·개발 환경 동작 정의 (이유는 DECISIONS.md)
