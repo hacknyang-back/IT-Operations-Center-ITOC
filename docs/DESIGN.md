@@ -65,7 +65,7 @@ itoc/
 │  ├─ api/          src/{modules/<도메인>, plugins, db, lib}, test/
 │  └─ web/          src/{routes, features/<도메인>, components/ui, lib}
 ├─ packages/shared/ enums, zod 스키마, 상태 전이표, 권한 매트릭스(프론트·백 공용)
-├─ db/              migrations/, seed/
+├─ db/              migrations/ (시드는 apps/api/src/db/seed.ts)
 ├─ deploy/          install.sh, itoc-api.service, itoc-backup.{service,timer},
 │                   nginx/itoc.conf, backup.sh, restore.sh, make-cert.sh
 ├─ e2e/             Playwright 시나리오 (시연 10개)
@@ -97,7 +97,7 @@ API 모듈(도메인): `auth`, `users`, `departments`, `tickets`(요청+자체�
 > 과제안내서는 "장비/IP 대장 = 관리자 전용"이라고 하지만, 통합 시나리오에서 담당자가 노트북 IP를 조회해야 하므로 **담당자·팀장에게는 읽기 전용**, 수정은 관리자만으로 해석한다. (DECISIONS.md에 기록)
 
 **강제 방식**
-- 서버: 모든 라우트에 `requireRole(...)` preHandler + 서비스 계층의 **행 단위 범위 필터** (`EMPLOYEE`는 `requester_id = me` 조건이 쿼리에 항상 포함). 권한 없는 단건 조회는 존재 여부를 숨기기 위해 **404**, 역할 자체가 없는 목록·관리 API는 **403**.
+- 서버: 모든 라우트가 `config.access`(`public`/`authenticated`/권한 이름)를 선언하고(없으면 기동 실패) 공통 훅이 검사 + 서비스 계층의 **행 단위 범위 필터** (`EMPLOYEE`는 `requester_id = me` 조건이 쿼리에 항상 포함). 권한 없는 단건 조회는 존재 여부를 숨기기 위해 **404**, 역할 자체가 없는 목록·관리 API는 **403**.
 - 프론트: 같은 매트릭스(`packages/shared/permissions.ts`)로 메뉴·버튼 숨김. 단, 보안 근거는 오직 서버.
 - 테스트: 매트릭스의 모든 칸을 API 통합 테스트로 자동 검증 (`test/authz.matrix.test.ts`).
 
@@ -506,7 +506,7 @@ users(직원) ─requester─▶ tickets ◀─ticket_assets─▶ assets ◀─
 - 오류 형식: `{ error: { code, message, details? } }`, 메시지는 한국어.
 - 상태 변경은 전용 엔드포인트: `POST /api/tickets/:id/transitions { to, reason, version }`.
 - 첨부 다운로드는 `GET /api/attachments/:id` → 권한 확인 후 `X-Accel-Redirect`. nginx가 없는 개발 환경에서는 API가 직접 스트리밍한다.
-- 보안: 세션 쿠키 `HttpOnly; Secure; SameSite=Lax`(`Secure`는 개발용 HTTP 접속에서만 환경변수로 끄고 운영은 항상 켠다), 변경 요청은 CSRF 토큰 헤더, 로그인 5회 실패 시 10분 잠금, `@fastify/rate-limit`, `@fastify/helmet`, 업로드 MIME 허용목록 + 크기 제한.
+- 보안: 세션 쿠키 `HttpOnly; Secure; SameSite=Lax`(`Secure`는 개발용 HTTP 접속에서만 환경변수로 끄고 운영은 항상 켠다), 변경 요청은 CSRF 토큰 헤더, 로그인 5회 실패 시 10분 잠금(잠금·없는 ID·비활성은 같은 401 응답), 세션 12시간 절대 만료, `@fastify/rate-limit`, `@fastify/helmet`, 업로드 MIME 허용목록 + 크기 제한.
 
 ---
 
@@ -545,10 +545,12 @@ users(직원) ─requester─▶ tickets ◀─ticket_assets─▶ assets ◀─
 - 부서 10개, 직원 200명, IT 담당자 4명(A: PC·계정, B: 네트워크·VPN, C: 서버·백업, D: 소프트웨어), 팀장 1, 관리자 1
 - 자산 약 260대(데스크톱·노트북·모니터·프린터·서버·스위치·AP·방화벽·NAC), VLAN 5개, 서브넷 6개, 등록 IP 약 300개
 - 최근 90일 요청 약 1,200건 + 자체 업무 약 150건, 작업 로그·재오픈·지연 포함
-- 고정 시드(`SEED=42`)로 재현 가능. 시연용 계정 4개는 `docs/OPERATIONS.md`에 명시.
+- 고정 시드(`SEED=42`)로 재현 가능. 시연용 계정 4개는 `docs/OPERATIONS.md`에 명시(비밀번호는 저장소에 적지 않고 `.env`의 `SEED_PASSWORD`).
+- 분류(`categories`)와 목표시간(`sla_targets`)은 샘플이 아니라 기준 데이터이므로 마이그레이션에 포함한다.
 
 ---
 
 ## 변경 기록
+- v1.2 (2026-12-16): Phase 1 구현 반영 — 라우트 `config.access` 강제, 기준 데이터 마이그레이션 포함, 시드 위치·비밀번호, 로그인 실패 응답 통일, `vlans`·`maintenance_plans`에 `version` 추가
 - v1 (2026-12-16): 최초 작성
 - v1.1 (2026-12-16): 구현 전 검토 반영 — `ticket_events.actor_id` NULL 허용, `sla_targets` 추가, IPv4 전용 CHECK, `locations` NULL 중복 차단, 서브넷 변경 트리거, IP 반납·재오픈·중복 IP 경고·개발 환경 동작 정의 (이유는 DECISIONS.md)

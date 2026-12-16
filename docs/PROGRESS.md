@@ -1,14 +1,14 @@
 # 진행 상황 (Claude가 매 Phase 종료 시 갱신)
 
 ## 현재
-- Phase: 0 완료 → 1 (데이터·인증) 시작 전
-- 다음 작업: Plan 모드로 Phase 1 계획 → `apps/api/src/db/schema.ts`에 DESIGN.md 6장(v1.1) 전체 스키마 작성
+- Phase: 1 완료 → 2 (요청 흐름, 기능 1·2·3) 시작 전
+- 다음 작업: Plan 모드로 Phase 2 계획 → 요청 등록 API(채번 동시성 포함)와 직원 포털
 
 ## Phase 체크
 | Phase | 상태 | 완료일 | 비고 |
 |---|---|---|---|
 | 0. 뼈대 | ✅ | 2026-12-16 | Vitest 13개, E2E 스모크 2개 통과. Windows 브라우저 접속은 사용자 확인 대기 |
-| 1. 데이터·인증 | ⬜ | | |
+| 1. 데이터·인증 | ✅ | 2026-12-16 | 4개 역할 로그인 확인, Vitest 105개(권한 매트릭스 52칸 포함), E2E 9개 통과 |
 | 2. 요청 흐름 (기능 1·2·3) | ⬜ | | |
 | 3. 자산 대장 (기능 7) | ⬜ | | |
 | 4. IP 대장 (기능 8) | ⬜ | | |
@@ -32,12 +32,18 @@
 
 ## 다음 세션에게 남기는 메모
 - API 앱은 `buildApp(databaseUrl)`(`apps/api/src/app.ts`)로 만들고 테스트는 `app.inject`를 쓴다. 테스트 DB는 실행마다 초기화되며 앱은 `itoc_app` 권한으로 접속한다.
-- 테스트 파일은 병렬로 돈다. Phase 1에서 여러 파일이 같은 테이블을 쓰기 시작하면 격리 방법을 정할 것.
-- E2E는 현재 개발 DB(`itoc`)를 본다. 데이터를 쓰는 시나리오(Phase 2) 전에 `itoc_test`로 분리할 것.
+- 테스트 파일은 순차로 돌며 `itoc_test`를 공유한다. 사용자는 `createUser`, 로그인은 `sessionHeaders`(`apps/api/test/helpers.ts`)로 만든다. `seed.test.ts`가 DB를 초기화하므로 다른 파일의 데이터가 남아 있다고 가정하지 말 것.
+- E2E도 `itoc_test`를 쓰므로 `pnpm test`와 동시에 실행하지 말 것. `pnpm dev`와는 함께 실행할 수 있다.
+- 새 라우트는 `config.access`를 선언한다. 권한을 추가하면 `packages/shared/permissions.ts`와 `authz.matrix.test.ts`의 기대값을 함께 고친다.
+- 감사 로그는 변경과 같은 트랜잭션에서 `writeAudit(tx, req, …)`로 남긴다.
+- `ticket_events`: 담당자 변경의 값은 사용자 id 문자열, 재오픈은 `REOPEN`(RESOLVED→IN_PROGRESS)으로 기록한다(시드와 같은 규칙).
+- 시연 계정: `emp001`(직원), `agent01`~`agent04`, `lead`, `admin`. 비밀번호는 `.env`의 `SEED_PASSWORD`. 나머지 직원(`emp002`~)은 첫 로그인에서 비밀번호를 바꿔야 한다.
 - 새 라우트는 `apps/api/src/modules/<도메인>/routes.ts`에 두고 `app.ts`에서 `/api` 접두사로 등록한다. 오류는 공통 핸들러가 `{ error: { code, message, details? } }`로 바꾼다.
-- 첫 화면(`apps/web/src/routes/index.tsx`)은 상태 확인용 임시 화면이다. Phase 1에서 로그인으로 교체한다.
+- 로그인 후 홈(`apps/web/src/routes/_app/index.tsx`)은 빈 화면이다. Phase 2에서 역할별 첫 화면으로 바꾸고 메뉴를 추가한다.
 
 ## 알려진 문제
+- 사용자·권한 관리 화면과 감사 로그 화면의 Phase가 MASTER_PROMPT에 명시되지 않아 Phase 6(기능 6 마무리)에서 만든다. 운영용 최초 관리자 생성 스크립트도 Phase 6.
+- 계정 잠금은 아이디 기준이라, 남의 아이디로 일부러 5회 틀려 10분간 잠글 수 있다. 감사 로그(`ACCOUNT_LOCK`)로 추적한다.
 - 개발과 운영이 같은 VM·같은 DB 이름(`itoc`)을 쓰도록 설계되어 있다. `db:reset`은 `/opt/itoc/current`가 있으면 거부하지만, Phase 6 배포 전에 운영 DB를 분리할지 결정해야 한다.
 - `pnpm install` 때 `@tanstack/*  skills` 승인 안내가 나온다. 에이전트용 부가 기능이라 승인하지 않았고 동작에 영향 없다.
 
