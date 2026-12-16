@@ -1,0 +1,459 @@
+import {
+  can,
+  type CurrentUser,
+  findTransition,
+  type TICKET_EVENT_TYPES,
+  type TicketActor,
+  type TicketKind,
+  type TicketPriority,
+  type TicketStatus,
+  type transitionRequest,
+  type createInternalRequest,
+  type createTicketRequest,
+  type updateTicketRequest,
+  type workLogRequest,
+} from '@itoc/shared';
+import { and, eq, inArray, lt, sql } from 'drizzle-orm';
+import type { FastifyRequest } from 'fastify';
+import type { z } from 'zod';
+import type { Db } from '../../db/client.ts';
+import {
+  appSettings,
+  assets,
+  attachments,
+  categories,
+  slaTargets,
+  ticketAssets,
+  ticketComments,
+  ticketCounters,
+  ticketEvents,
+  tickets,
+  users,
+  workLogs,
+} from '../../db/schema.ts';
+import { writeAudit } from '../../lib/audit.ts';
+import { AppError } from '../../lib/errors.ts';
+import { notify } from '../notifications/service.ts';
+import { visibleTickets } from './filter.ts';
+
+export type Tx = Parameters<Parameters<Db['transaction']>[0]>[0];
+export type Ticket = typeof tickets.$inferSelect;
+type User = Pick<CurrentUser, 'id' | 'role'>;
+
+export const isStaff = (user: User) => can(user.role, 'ticket.work');
+
+export async function addEvent(
+  tx: Tx,
+  ticketId: number,
+  actorId: number | null,
+  type: (typeof TICKET_EVENT_TYPES)[number],
+  values: { fromValue?: string | null; toValue?: string | null; reason?: string | null } = {},
+) {
+  await tx.insert(ticketEvents).values({ ticketId, actorId, type, ...values });
+}
+
+/** 범위 밖이면 존재 여부를 숨기려고 404. 변경 전에는 행을 잠근다. */
+export async function lockTicket(tx: Tx, user: User, ticketId: number): Promise<Ticket> {
+  const [ticket] = await tx
+    .select()
+    .from(tickets)
+    .where(and(eq(tickets.id, ticketId), visibleTickets(user)))
+    .for('update');
+  if (!ticket) throw new AppError('NOT_FOUND');
+  return ticket;
+}
+
+export function assertEditable(ticket: Ticket) {
+  if (ticket.status === 'CLOSED' || ticket.status === 'CANCELED')
+    throw new AppError('TICKET_CLOSED');
+}
+
+async function lockVersion(tx: Tx, user: User, ticketId: number, version: number) {
+  const ticket = await lockTicket(tx, user, ticketId);
+  if (ticket.version !== version) throw new AppError('VERSION_CONFLICT');
+  return ticket;
+}
+
+const update = (tx: Tx, ticket: Ticket, values: Partial<typeof tickets.$inferInsert>) =>
+  tx
+    .update(tickets)
+    .set({ ...values, version: sql`${tickets.version} + 1` })
+    .where(eq(tickets.id, ticket.id));
+
+async function nextTicketNo(tx: Tx, kind: TicketKind) {
+  const year = Number(
+    new Intl.DateTimeFormat('en', { year: 'numeric', timeZone: 'Asia/Seoul' }).format(),
+  );
+  // 카운터 행이 잠기므로 동시에 등록해도 번호가 겹치거나 건너뛰지 않는다.
+  const [row] = await tx
+    .insert(ticketCounters)
+    .values({ year, kind, lastNo: 1 })
+    .onConflictDoUpdate({
+      target: [ticketCounters.year, ticketCounters.kind],
+      set: { lastNo: sql`${ticketCounters.lastNo} + 1` },
+    })
+    .returning();
+  const prefix = kind === 'REQUEST' ? 'REQ' : 'TSK';
+  return `${prefix}-${year}-${String(row?.lastNo).padStart(5, '0')}`;
+}
+
+async function dueAt(tx: Tx, priority: TicketPriority, from: Date) {
+  const [target] = await tx.select().from(slaTargets).where(eq(slaTargets.priority, priority));
+  if (!target) throw new Error(`목표시간이 없습니다: ${priority}`);
+  return new Date(from.getTime() + target.targetMinutes * 60_000);
+}
+
+async function findCategory(tx: Tx, categoryId: number, kind: TicketKind) {
+  const [category] = await tx
+    .select()
+    .from(categories)
+    .where(
+      and(eq(categories.id, categoryId), eq(categories.kind, kind), eq(categories.isActive, true)),
+    );
+  if (!category) throw new AppError('INVALID_REFERENCE');
+  return category;
+}
+
+async function assertAssignable(tx: Tx, userId: number) {
+  const [user] = await tx
+    .select({ role: users.role })
+    .from(users)
+    .where(and(eq(users.id, userId), eq(users.isActive, true)));
+  if (!user || !can(user.role, 'ticket.work')) throw new AppError('INVALID_ASSIGNEE');
+}
+
+/** 직원이 고를 수 있는 장비: 본인에게 지급된 것과 같은 위치의 공용 프린터 */
+export const ownAssets = (userId: number) =>
+  sql`(${assets.currentUserId} = ${userId} OR (${assets.type} = 'PRINTER' AND ${assets.status} = 'IN_USE'
+    AND ${assets.locationId} = (SELECT location_id FROM users WHERE id = ${userId})))`;
+
+async function linkAssets(
+  tx: Tx,
+  ticketId: number,
+  assetIds: number[],
+  linkedBy: number,
+  scope?: ReturnType<typeof ownAssets>,
+) {
+  const ids = [...new Set(assetIds)];
+  if (ids.length === 0) return;
+  const found = await tx
+    .select({ id: assets.id })
+    .from(assets)
+    .where(and(inArray(assets.id, ids), scope));
+  if (found.length !== ids.length) throw new AppError('INVALID_REFERENCE');
+  await tx.insert(ticketAssets).values(ids.map((assetId) => ({ ticketId, assetId, linkedBy })));
+}
+
+const one = <T>(rows: T[]): T => {
+  const [row] = rows;
+  if (!row) throw new Error('INSERT가 행을 돌려주지 않았습니다.');
+  return row;
+};
+
+export function createRequest(db: Db, user: User, body: z.output<typeof createTicketRequest>) {
+  const { assetIds, requesterId: onBehalfOf = user.id, ...values } = body;
+  if (onBehalfOf !== user.id && !isStaff(user)) throw new AppError('FORBIDDEN');
+  return db.transaction(async (tx) => {
+    const [requester] = await tx
+      .select({ departmentId: users.departmentId })
+      .from(users)
+      .where(and(eq(users.id, onBehalfOf), eq(users.isActive, true)));
+    if (!requester) throw new AppError('INVALID_REFERENCE');
+    const { defaultPriority } = await findCategory(tx, values.categoryId, 'REQUEST');
+    const createdAt = new Date();
+    const ticket = one(
+      await tx
+        .insert(tickets)
+        .values({
+          ...values,
+          kind: 'REQUEST',
+          ticketNo: await nextTicketNo(tx, 'REQUEST'),
+          priority: defaultPriority,
+          requesterId: onBehalfOf,
+          requesterDepartmentId: requester.departmentId,
+          createdBy: user.id,
+          createdAt,
+          dueAt: await dueAt(tx, defaultPriority, createdAt),
+        })
+        .returning(),
+    );
+    await addEvent(tx, ticket.id, user.id, 'CREATED', { toValue: 'NEW' });
+    await linkAssets(tx, ticket.id, assetIds, user.id, ownAssets(onBehalfOf));
+    return ticket;
+  });
+}
+
+export function createInternal(db: Db, user: User, body: z.output<typeof createInternalRequest>) {
+  const { assetIds, assigneeId, scheduledFor, ...values } = body;
+  return db.transaction(async (tx) => {
+    await findCategory(tx, values.categoryId, 'INTERNAL');
+    if (assigneeId) await assertAssignable(tx, assigneeId);
+    const createdAt = new Date();
+    const ticket = one(
+      await tx
+        .insert(tickets)
+        .values({
+          ...values,
+          kind: 'INTERNAL',
+          ticketNo: await nextTicketNo(tx, 'INTERNAL'),
+          status: assigneeId ? 'ASSIGNED' : 'NEW',
+          assigneeId,
+          scheduledFor,
+          createdBy: user.id,
+          createdAt,
+          // 예정일이 있으면 그날이 목표이고, 없으면 우선순위별 목표시간을 쓴다.
+          dueAt: scheduledFor
+            ? new Date(`${scheduledFor}T23:59:59+09:00`)
+            : await dueAt(tx, values.priority, createdAt),
+        })
+        .returning(),
+    );
+    await addEvent(tx, ticket.id, user.id, 'CREATED', { toValue: 'NEW' });
+    if (assigneeId) {
+      await addEvent(tx, ticket.id, user.id, 'ASSIGNEE', { toValue: String(assigneeId) });
+      await addEvent(tx, ticket.id, user.id, 'STATUS', { fromValue: 'NEW', toValue: 'ASSIGNED' });
+      await notify(tx, { to: assigneeId, actorId: user.id, type: 'ASSIGNED', ticket });
+    }
+    await linkAssets(tx, ticket.id, assetIds, user.id);
+    return ticket;
+  });
+}
+
+export function assign(
+  db: Db,
+  user: User,
+  ticketId: number,
+  body: { assigneeId: number; version: number },
+) {
+  return db.transaction(async (tx) => {
+    const ticket = await lockVersion(tx, user, ticketId, body.version);
+    assertEditable(ticket);
+    if (ticket.status === 'RESOLVED') throw new AppError('TRANSITION_NOT_ALLOWED');
+    await assertAssignable(tx, body.assigneeId);
+    if (ticket.assigneeId === body.assigneeId) return;
+    const isNew = ticket.status === 'NEW';
+    await update(tx, ticket, {
+      assigneeId: body.assigneeId,
+      ...(isNew && { status: 'ASSIGNED' }),
+      firstResponseAt: ticket.firstResponseAt ?? new Date(),
+    });
+    await addEvent(tx, ticket.id, user.id, 'ASSIGNEE', {
+      fromValue: ticket.assigneeId === null ? null : String(ticket.assigneeId),
+      toValue: String(body.assigneeId),
+    });
+    if (isNew)
+      await addEvent(tx, ticket.id, user.id, 'STATUS', { fromValue: 'NEW', toValue: 'ASSIGNED' });
+    await notify(tx, { to: body.assigneeId, actorId: user.id, type: 'ASSIGNED', ticket });
+  });
+}
+
+export function actorsOf(user: User, ticket: Pick<Ticket, 'requesterId'>): TicketActor[] {
+  return [
+    ...(ticket.requesterId === user.id ? (['REQUESTER'] as const) : []),
+    ...(isStaff(user) ? (['STAFF'] as const) : []),
+  ];
+}
+
+export function transition(
+  db: Db,
+  user: User,
+  ticketId: number,
+  { to, reason, resolution, version }: z.output<typeof transitionRequest>,
+) {
+  return db.transaction(async (tx) => {
+    const ticket = await lockVersion(tx, user, ticketId, version);
+    const allowed = actorsOf(user, ticket)
+      .map((actor) => findTransition(ticket.kind, ticket.status, to, actor))
+      .find(Boolean);
+    if (!allowed) throw new AppError('TRANSITION_NOT_ALLOWED');
+    if (allowed.requires === 'reason' && !reason) throw new AppError('REASON_REQUIRED');
+    if (allowed.requires === 'resolution' && !resolution) throw new AppError('RESOLUTION_REQUIRED');
+
+    const reopened = ticket.status === 'RESOLVED' && to === 'IN_PROGRESS';
+    const now = new Date();
+    await update(tx, ticket, {
+      status: to,
+      ...(to === 'RESOLVED' && { resolvedAt: now, resolutionSummary: resolution }),
+      ...(to === 'CLOSED' && { closedAt: now }),
+      ...(reopened && { resolvedAt: null, reopenCount: ticket.reopenCount + 1 }),
+    });
+    await addEvent(tx, ticket.id, user.id, reopened ? 'REOPEN' : 'STATUS', {
+      fromValue: ticket.status,
+      toValue: to,
+      reason,
+    });
+    const byRequester = ticket.requesterId === user.id;
+    await notify(tx, {
+      to: byRequester ? ticket.assigneeId : ticket.requesterId,
+      actorId: user.id,
+      type: reopened ? 'REOPENED' : to === 'CANCELED' ? 'CANCELED' : 'STATUS',
+      ticket,
+    });
+  });
+}
+
+export function updateTicket(
+  db: Db,
+  user: User,
+  ticketId: number,
+  { priority, categoryId, version }: z.output<typeof updateTicketRequest>,
+) {
+  return db.transaction(async (tx) => {
+    const ticket = await lockVersion(tx, user, ticketId, version);
+    assertEditable(ticket);
+    const values: Partial<typeof tickets.$inferInsert> = {};
+    if (priority && priority !== ticket.priority) {
+      values.priority = priority;
+      // 예정일이 있는 자체 업무는 우선순위가 바뀌어도 목표가 그대로다.
+      if (!ticket.scheduledFor) values.dueAt = await dueAt(tx, priority, ticket.createdAt);
+      await addEvent(tx, ticket.id, user.id, 'PRIORITY', {
+        fromValue: ticket.priority,
+        toValue: priority,
+      });
+    }
+    if (categoryId && categoryId !== ticket.categoryId) {
+      const next = await findCategory(tx, categoryId, ticket.kind);
+      const [previous] = await tx
+        .select({ code: categories.code })
+        .from(categories)
+        .where(eq(categories.id, ticket.categoryId));
+      values.categoryId = categoryId;
+      await addEvent(tx, ticket.id, user.id, 'CATEGORY', {
+        fromValue: previous?.code,
+        toValue: next.code,
+      });
+    }
+    if (Object.keys(values).length > 0) await update(tx, ticket, values);
+  });
+}
+
+export function addComment(
+  db: Db,
+  user: User,
+  ticketId: number,
+  { body, isInternal }: { body: string; isInternal: boolean },
+) {
+  if (isInternal && !can(user.role, 'ticket.internalNote')) throw new AppError('FORBIDDEN');
+  return db.transaction(async (tx) => {
+    const ticket = await lockTicket(tx, user, ticketId);
+    assertEditable(ticket);
+    await tx.insert(ticketComments).values({ ticketId, authorId: user.id, body, isInternal });
+    const byRequester = ticket.requesterId === user.id;
+    if (!byRequester && !isInternal && !ticket.firstResponseAt) {
+      await tx.update(tickets).set({ firstResponseAt: new Date() }).where(eq(tickets.id, ticketId));
+    }
+    // 내부 메모가 있다는 사실도 요청자에게 알리지 않는다.
+    const to = byRequester || isInternal ? ticket.assigneeId : ticket.requesterId;
+    await notify(tx, { to, actorId: user.id, type: 'COMMENT', ticket });
+  });
+}
+
+export function setAssetLink(
+  db: Db,
+  user: User,
+  ticketId: number,
+  assetId: number,
+  linked: boolean,
+) {
+  return db.transaction(async (tx) => {
+    assertEditable(await lockTicket(tx, user, ticketId));
+    const [asset] = await tx
+      .select({ assetTag: assets.assetTag })
+      .from(assets)
+      .where(eq(assets.id, assetId));
+    if (!asset) throw new AppError('INVALID_REFERENCE');
+    const changed = linked
+      ? await tx
+          .insert(ticketAssets)
+          .values({ ticketId, assetId, linkedBy: user.id })
+          .onConflictDoNothing()
+          .returning()
+      : await tx
+          .delete(ticketAssets)
+          .where(and(eq(ticketAssets.ticketId, ticketId), eq(ticketAssets.assetId, assetId)))
+          .returning();
+    if (changed.length === 0) return;
+    await addEvent(
+      tx,
+      ticketId,
+      user.id,
+      linked ? 'ASSET_LINK' : 'ASSET_UNLINK',
+      linked ? { toValue: asset.assetTag } : { fromValue: asset.assetTag },
+    );
+  });
+}
+
+export function addWorkLog(
+  db: Db,
+  user: User,
+  ticketId: number,
+  body: z.output<typeof workLogRequest>,
+) {
+  const length = body.endedAt.getTime() - body.startedAt.getTime();
+  // 브라우저와 서버 시계 차이를 1분까지 봐준다.
+  if (length < 60_000 || length > 24 * 3_600_000 || body.endedAt.getTime() > Date.now() + 60_000)
+    throw new AppError('WORK_LOG_PERIOD');
+  return db.transaction(async (tx) => {
+    const ticket = await lockTicket(tx, user, ticketId);
+    assertEditable(ticket);
+    if (ticket.status === 'NEW') throw new AppError('WORK_LOG_NOT_ASSIGNED');
+    const log = one(
+      await tx
+        .insert(workLogs)
+        .values({ ticketId, agentId: user.id, ...body })
+        .returning({ id: workLogs.id }),
+    );
+    return log;
+  });
+}
+
+/** 잘못 적은 본인 기록만 지울 수 있다. 실적이 바뀌므로 감사 로그에 남긴다. 지울 증빙 파일의 키를 돌려준다. */
+export function deleteWorkLog(db: Db, req: FastifyRequest, user: User, workLogId: number) {
+  return db.transaction(async (tx) => {
+    const [log] = await tx
+      .select()
+      .from(workLogs)
+      .where(and(eq(workLogs.id, workLogId), eq(workLogs.agentId, user.id)));
+    if (!log) throw new AppError('NOT_FOUND');
+    assertEditable(await lockTicket(tx, user, log.ticketId));
+    // 증빙은 IT팀 전용이다. 연결만 끊으면 요청자에게 보이게 되므로 함께 지운다.
+    const files = await tx
+      .delete(attachments)
+      .where(eq(attachments.workLogId, workLogId))
+      .returning({ storageKey: attachments.storageKey, originalName: attachments.originalName });
+    await tx.delete(workLogs).where(eq(workLogs.id, workLogId));
+    await writeAudit(tx, req, {
+      action: 'WORK_LOG_DELETE',
+      entityType: 'ticket',
+      entityId: log.ticketId,
+      before: { ...log, files: files.map((f) => f.originalName) },
+    });
+    return files.map((f) => f.storageKey);
+  });
+}
+
+/** 요청자가 정해진 기간 동안 확인하지 않은 해결 건을 시스템이 종결한다. */
+export function autoCloseTickets(db: Db) {
+  return db.transaction(async (tx) => {
+    const [settings] = await tx.select({ days: appSettings.autoCloseDays }).from(appSettings);
+    if (!settings) return 0;
+    const closed = await tx
+      .update(tickets)
+      .set({ status: 'CLOSED', closedAt: new Date(), version: sql`${tickets.version} + 1` })
+      .where(
+        and(
+          eq(tickets.kind, 'REQUEST'),
+          eq(tickets.status, 'RESOLVED'),
+          lt(tickets.resolvedAt, sql`now() - make_interval(days => ${settings.days})`),
+        ),
+      )
+      .returning({ id: tickets.id });
+    for (const { id } of closed) {
+      await addEvent(tx, id, null, 'STATUS', {
+        fromValue: 'RESOLVED' satisfies TicketStatus,
+        toValue: 'CLOSED' satisfies TicketStatus,
+      });
+    }
+    return closed.length;
+  });
+}

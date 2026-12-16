@@ -1,4 +1,5 @@
 import cookie from '@fastify/cookie';
+import multipart from '@fastify/multipart';
 import rateLimit from '@fastify/rate-limit';
 import {
   hasZodFastifySchemaValidationErrors,
@@ -12,6 +13,8 @@ import { createDb, type Db } from './db/client.ts';
 import { AppError } from './lib/errors.ts';
 import { authRoutes } from './modules/auth/routes.ts';
 import { healthRoutes } from './modules/health/routes.ts';
+import { notificationRoutes } from './modules/notifications/routes.ts';
+import { ticketRoutes } from './modules/tickets/routes.ts';
 import { type AuthOptions, setupAuth } from './plugins/auth.ts';
 
 declare module 'fastify' {
@@ -24,9 +27,13 @@ z.config(z.locales.ko());
 
 export interface AppOptions extends AuthOptions {
   databaseUrl: string;
+  attachmentDir: string;
 }
 
-export function buildApp({ databaseUrl, ...auth }: AppOptions, options: FastifyServerOptions = {}) {
+export function buildApp(
+  { databaseUrl, attachmentDir, ...auth }: AppOptions,
+  options: FastifyServerOptions = {},
+) {
   // 같은 서버의 nginx·Vite 프록시가 보낸 X-Forwarded-For만 믿는다.
   const app = Fastify({ trustProxy: 'loopback', ...options });
   app.setValidatorCompiler(validatorCompiler);
@@ -48,6 +55,7 @@ export function buildApp({ databaseUrl, ...auth }: AppOptions, options: FastifyS
     if (err instanceof AppError) return send(err.code, err.details);
     const status = err.statusCode ?? 500;
     if (status === 429) return send('TOO_MANY_REQUESTS');
+    if (status === 413) return send('FILE_TOO_LARGE');
     if (status >= 400 && status < 500) return send('BAD_REQUEST');
     req.log.error(err);
     return send('INTERNAL_ERROR');
@@ -59,8 +67,11 @@ export function buildApp({ databaseUrl, ...auth }: AppOptions, options: FastifyS
 
   app.register(cookie);
   app.register(rateLimit, { global: false });
+  app.register(multipart);
   setupAuth(app, auth);
   app.register(healthRoutes, { prefix: '/api' });
   app.register(authRoutes, { prefix: '/api/auth', ...auth });
+  app.register(ticketRoutes, { prefix: '/api', attachmentDir });
+  app.register(notificationRoutes, { prefix: '/api' });
   return app;
 }

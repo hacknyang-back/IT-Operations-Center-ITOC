@@ -1,9 +1,11 @@
 import { buildApp } from './app.ts';
 import { config } from './config.ts';
+import { autoCloseTickets } from './modules/tickets/service.ts';
 
 const app = buildApp(
   {
     databaseUrl: config.DATABASE_URL,
+    attachmentDir: config.ATTACHMENT_DIR,
     sessionSecret: config.SESSION_SECRET,
     cookieSecure: config.COOKIE_SECURE,
   },
@@ -13,6 +15,18 @@ const app = buildApp(
 for (const signal of ['SIGINT', 'SIGTERM'] as const) {
   process.once(signal, () => void app.close());
 }
+
+const HOUR = 3_600_000;
+const autoClose = async () => {
+  try {
+    const n = await autoCloseTickets(app.db);
+    if (n > 0) app.log.info(`요청자 무응답으로 ${n}건을 종결했습니다.`);
+  } catch (err) {
+    app.log.error(err, '자동 종결 실패');
+  }
+};
+const timer = setInterval(() => void autoClose(), HOUR);
+app.addHook('onClose', async () => clearInterval(timer));
 
 try {
   await app.listen({ host: config.APP_HOST, port: config.PORT });

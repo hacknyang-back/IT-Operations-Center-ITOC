@@ -87,6 +87,62 @@ export const ERRORS = {
     ko: '현재 비밀번호와 다른 비밀번호를 입력해 주세요.',
     en: 'Choose a password different from the current one.',
   },
+  // 요청·업무
+  INVALID_REFERENCE: {
+    status: 400,
+    ko: '선택한 항목을 찾을 수 없거나 사용할 수 없습니다.',
+    en: 'A selected item does not exist or cannot be used.',
+  },
+  INVALID_ASSIGNEE: {
+    status: 400,
+    ko: '활성 상태인 IT팀 사용자에게만 배정할 수 있습니다.',
+    en: 'Only active IT team members can be assigned.',
+  },
+  REASON_REQUIRED: {
+    status: 400,
+    ko: '사유를 입력해 주세요.',
+    en: 'Please enter a reason.',
+  },
+  RESOLUTION_REQUIRED: {
+    status: 400,
+    ko: '조치 내용을 입력해 주세요.',
+    en: 'Please enter the resolution.',
+  },
+  TRANSITION_NOT_ALLOWED: {
+    status: 409,
+    ko: '현재 상태에서는 할 수 없는 작업입니다.',
+    en: 'This action is not available in the current status.',
+  },
+  TICKET_CLOSED: {
+    status: 409,
+    ko: '종결되거나 취소된 건은 바꿀 수 없습니다.',
+    en: 'Closed or canceled items cannot be changed.',
+  },
+  WORK_LOG_NOT_ASSIGNED: {
+    status: 409,
+    ko: '담당자를 배정한 뒤 작업 시간을 기록할 수 있습니다.',
+    en: 'Assign someone before logging work time.',
+  },
+  WORK_LOG_PERIOD: {
+    status: 400,
+    ko: '종료 시각은 시작 이후, 현재 이전이어야 하고 한 번에 24시간을 넘을 수 없습니다.',
+    en: 'The end time must be after the start, not in the future, and within 24 hours.',
+  },
+  FILE_TYPE_NOT_ALLOWED: {
+    status: 400,
+    ko: '허용되지 않은 파일이거나 확장자와 내용이 다릅니다.',
+    en: 'This file type is not allowed, or its content does not match its extension.',
+  },
+  FILE_TOO_LARGE: {
+    status: 413,
+    ko: '파일은 20MB까지 첨부할 수 있습니다.',
+    en: 'Files can be up to 20 MB.',
+  },
+  TOO_MANY_FILES: {
+    status: 409,
+    ko: '한 건에 파일을 10개까지 첨부할 수 있습니다.',
+    en: 'Up to 10 files can be attached.',
+  },
 } as const satisfies Record<string, { status: number; ko: string; en: string }>;
 
 export type ErrorCode = keyof typeof ERRORS;
