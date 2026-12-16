@@ -18,7 +18,7 @@ import {
   tickets,
   users,
 } from '../../db/schema.ts';
-import { accessCodeFor } from '../../lib/access-code.ts';
+import { accessCodeFor, hashAccessCode } from '../../lib/access-code.ts';
 import { dbError } from '../../lib/db-errors.ts';
 import { AppError } from '../../lib/errors.ts';
 import { isOpenTicket } from '../tickets/filter.ts';
@@ -114,10 +114,13 @@ export async function submit(
   const alreadySubmitted = () =>
     db.transaction(async (tx) => {
       const [ticket] = await tx
-        .select({ id: tickets.id, ticketNo: tickets.ticketNo })
+        .select({ id: tickets.id, ticketNo: tickets.ticketNo, codeHash: tickets.accessCodeHash })
         .from(tickets)
-        .where(eq(tickets.submissionId, submissionId));
+        .where(eq(tickets.submissionId, submissionId))
+        .for('update');
       if (!ticket) return null;
+      // 확인코드를 재발급한 뒤에는 옛 접수 화면으로 다시 열 수 없다.
+      if (ticket.codeHash !== hashAccessCode(accessCode)) throw new AppError('FORM_EXPIRED');
       await link(tx, ticket.id);
       return { ticketNo: ticket.ticketNo, accessCode };
     });

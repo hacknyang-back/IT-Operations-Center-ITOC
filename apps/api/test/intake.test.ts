@@ -353,7 +353,8 @@ describe('요청 접근', () => {
 
   it('확인코드를 다시 발급하면 이전 코드와 기억된 브라우저를 모두 끊는다', async () => {
     const b = browser();
-    const { ticketNo, accessCode } = await submit(b, { remember: true });
+    const formToken = oldToken();
+    const { ticketNo, accessCode } = await submit(b, { remember: true, formToken });
     const { id } = await row(ticketNo);
     const url = `/api/tickets/${id}/access-code`;
     const res = await app.inject({ method: 'POST', url, headers: staff });
@@ -364,6 +365,10 @@ describe('요청 접근', () => {
     const access = (value: string) =>
       b.send('POST', '/access', { ticketNo, accessCode: value, remember: false });
     expect(code(await access(accessCode))).toBe('INVALID_ACCESS_CODE');
+    // 열려 있던 옛 접수 화면에서 같은 양식을 다시 보내도 되살아나지 않는다.
+    const replay = await b.send('POST', '/tickets', form({ formToken, remember: true }));
+    expect(code(replay)).toBe('FORM_EXPIRED');
+    expect((await b.send('GET', `/tickets/${ticketNo}`)).statusCode).toBe(404);
     expect((await access(next)).statusCode).toBe(204);
   });
 });
