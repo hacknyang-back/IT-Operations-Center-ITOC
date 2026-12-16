@@ -14,16 +14,22 @@ const LOCK_MINUTES = 10;
 // 없는 아이디도 같은 시간이 걸리도록 비교할 해시
 const dummyHash = await hashPassword('존재하지 않는 계정');
 
+// 없는 아이디·비활성·잠금을 구분해 알려주면 계정 존재 여부나 잠금 중 비밀번호 정답 여부가 새어 나간다.
 const invalidCredentials = () =>
-  new AppError(401, 'INVALID_CREDENTIALS', '아이디 또는 비밀번호가 올바르지 않습니다.');
-const accountLocked = () =>
   new AppError(
-    423,
-    'ACCOUNT_LOCKED',
-    `로그인에 ${MAX_FAILURES}회 실패해 계정이 잠겼습니다. ${LOCK_MINUTES}분 뒤에 다시 시도해 주세요.`,
+    401,
+    'INVALID_CREDENTIALS',
+    `아이디 또는 비밀번호가 올바르지 않습니다. ${MAX_FAILURES}회 틀리면 ${LOCK_MINUTES}분 동안 로그인할 수 없습니다.`,
   );
+const isLocked = (user: { lockedUntil: Date | null }) =>
+  user.lockedUntil !== null && user.lockedUntil > new Date();
 
-async function recordFailure(db: Db, req: FastifyRequest, userId: number) {
+async function recordFailure(
+  db: Db,
+  req: FastifyRequest,
+  userId: number,
+  action: 'LOGIN_FAIL' | 'PASSWORD_CHANGE_FAIL',
+) {
   // 한 문장으로 증가시켜야 동시 시도에서도 횟수가 누락되지 않는다. 잠금이 풀린 뒤에는 1부터 다시 센다.
   const count = sql`(CASE WHEN ${users.lockedUntil} <= now() THEN 1 ELSE ${users.failedLoginCount} + 1 END)`;
   await db.transaction(async (tx) => {
@@ -36,7 +42,7 @@ async function recordFailure(db: Db, req: FastifyRequest, userId: number) {
       .where(eq(users.id, userId))
       .returning({ count: users.failedLoginCount });
     const target = { entityType: 'user', entityId: userId };
-    await writeAudit(tx, req, { action: 'LOGIN_FAIL', ...target });
+    await writeAudit(tx, req, { action, ...target });
     if (row?.count === MAX_FAILURES)
       await writeAudit(tx, req, { action: 'ACCOUNT_LOCK', ...target });
   });
@@ -50,36 +56,37 @@ export async function login(db: Db, req: FastifyRequest, { loginId, password }: 
     .where(eq(users.loginId, loginId));
   const user = found?.user;
 
-  if (user?.isActive && user.lockedUntil && user.lockedUntil > new Date()) throw accountLocked();
   const matches = await verifyPassword(user?.passwordHash ?? dummyHash, password);
-  if (!user?.isActive) {
+  if (!user?.isActive || isLocked(user)) {
     // 아이디 칸에 비밀번호를 잘못 넣는 일이 있어 입력값은 기록하지 않는다.
     await writeAudit(db, req, {
       action: 'LOGIN_FAIL',
       entityType: 'user',
       entityId: user?.id,
-      after: { reason: user ? 'INACTIVE' : 'UNKNOWN_LOGIN_ID' },
+      after: { reason: !user ? 'UNKNOWN_LOGIN_ID' : user.isActive ? 'LOCKED' : 'INACTIVE' },
     });
     throw invalidCredentials();
   }
   if (!matches) {
-    await recordFailure(db, req, user.id);
+    await recordFailure(db, req, user.id, 'LOGIN_FAIL');
     throw invalidCredentials();
   }
 
   const session = await db.transaction(async (tx) => {
-    // 확인하는 사이에 다른 시도로 잠겼다면 맞는 비밀번호라도 통과시키지 않는다.
+    // 비밀번호를 확인하는 사이에 잠금·비활성화·비밀번호 변경이 있었다면 세션을 만들지 않는다.
     const unlocked = await tx
       .update(users)
       .set({ failedLoginCount: 0, lockedUntil: null, lastLoginAt: new Date() })
       .where(
         and(
           eq(users.id, user.id),
+          eq(users.isActive, true),
+          eq(users.passwordHash, user.passwordHash),
           or(isNull(users.lockedUntil), lte(users.lockedUntil, sql`now()`)),
         ),
       )
       .returning({ id: users.id });
-    if (unlocked.length === 0) throw accountLocked();
+    if (unlocked.length === 0) throw invalidCredentials();
     await writeAudit(tx, req, {
       action: 'LOGIN',
       entityType: 'user',
@@ -102,21 +109,35 @@ export async function logout(db: Db, req: FastifyRequest) {
 export async function changePassword(db: Db, req: FastifyRequest, body: ChangePasswordRequest) {
   const { id: sessionId, user } = requireSession(req);
   const [row] = await db
-    .select({ passwordHash: users.passwordHash })
+    .select({ passwordHash: users.passwordHash, lockedUntil: users.lockedUntil })
     .from(users)
     .where(eq(users.id, user.id));
-  if (!row || !(await verifyPassword(row.passwordHash, body.currentPassword))) {
-    throw new AppError(400, 'CURRENT_PASSWORD_MISMATCH', '현재 비밀번호가 올바르지 않습니다.');
+  const mismatch = new AppError(
+    400,
+    'CURRENT_PASSWORD_MISMATCH',
+    `현재 비밀번호가 올바르지 않습니다. ${MAX_FAILURES}회 틀리면 ${LOCK_MINUTES}분 동안 변경할 수 없습니다.`,
+  );
+  if (!row || isLocked(row)) throw mismatch;
+  if (!(await verifyPassword(row.passwordHash, body.currentPassword))) {
+    await recordFailure(db, req, user.id, 'PASSWORD_CHANGE_FAIL');
+    throw mismatch;
   }
   if (body.newPassword === body.currentPassword) {
     throw new AppError(400, 'PASSWORD_UNCHANGED', '현재 비밀번호와 다른 비밀번호를 입력해 주세요.');
   }
   const passwordHash = await hashPassword(body.newPassword);
   await db.transaction(async (tx) => {
-    await tx
+    const changed = await tx
       .update(users)
-      .set({ passwordHash, mustChangePassword: false, version: sql`${users.version} + 1` })
-      .where(eq(users.id, user.id));
+      .set({
+        passwordHash,
+        mustChangePassword: false,
+        failedLoginCount: 0,
+        version: sql`${users.version} + 1`,
+      })
+      .where(and(eq(users.id, user.id), eq(users.passwordHash, row.passwordHash)))
+      .returning({ id: users.id });
+    if (changed.length === 0) throw mismatch; // 그 사이 다른 곳에서 비밀번호가 바뀌었다.
     await tx.delete(sessions).where(and(eq(sessions.userId, user.id), ne(sessions.id, sessionId)));
     await writeAudit(tx, req, { action: 'PASSWORD_CHANGE', entityType: 'user', entityId: user.id });
   });

@@ -1,5 +1,5 @@
 import { sessionResponse } from '@itoc/shared';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { auditLogs, sessions, users } from '../src/db/schema.ts';
 import { hashPassword, verifyPassword } from '../src/lib/password.ts';
@@ -70,14 +70,20 @@ describe('로그인', () => {
     expect(check.json()).toEqual(res.json());
   });
 
-  it('틀린 비밀번호, 없는 아이디, 비활성 계정은 같은 응답을 받는다', async () => {
+  it('틀린 비밀번호, 없는 아이디, 비활성·잠긴 계정은 같은 응답을 받는다', async () => {
     const inactive = await createUser(app.db, { passwordHash, isActive: false });
+    const locked = await createUser(app.db, {
+      passwordHash,
+      lockedUntil: new Date(Date.now() + 60_000),
+    });
     const responses = [
       await login(user.loginId, '틀림'),
       await login('없는-아이디', PASSWORD),
       await login(inactive.loginId, PASSWORD),
+      await login(locked.loginId, PASSWORD),
+      await login(locked.loginId, '틀림'),
     ];
-    expect(responses.map((r) => r.statusCode)).toEqual([401, 401, 401]);
+    expect(responses.map((r) => r.statusCode)).toEqual([401, 401, 401, 401, 401]);
     expect(new Set(responses.map((r) => r.body)).size).toBe(1);
   });
 
@@ -88,8 +94,7 @@ describe('로그인', () => {
   it('동시에 틀려도 횟수를 놓치지 않고 5회에 잠그며, 10분 뒤 풀린다', async () => {
     await Promise.all(Array.from({ length: 5 }, () => login(user.loginId, '틀림')));
     expect((await reload())?.failedLoginCount).toBe(5);
-    const locked = await login(user.loginId, PASSWORD);
-    expect(locked.statusCode).toBe(423);
+    expect((await login(user.loginId, PASSWORD)).statusCode).toBe(401);
     expect((await auditActions()).filter((a) => a === 'ACCOUNT_LOCK')).toHaveLength(1);
 
     await app.db
@@ -100,6 +105,20 @@ describe('로그인', () => {
     expect(await reload()).toMatchObject({ failedLoginCount: 1, lockedUntil: null });
     expect((await login(user.loginId, PASSWORD)).statusCode).toBe(200);
     expect((await reload())?.failedLoginCount).toBe(0);
+  });
+
+  it('비밀번호를 확인하는 사이에 바뀌면 이전 비밀번호로 세션을 만들지 않는다', async () => {
+    const newHash = await hashPassword('새로운-비밀번호-2');
+    // 로그인이 이전 해시를 읽고 마지막 UPDATE에서 기다리도록 행을 잠가 둔다.
+    let pending: ReturnType<typeof login> | undefined;
+    await app.db.transaction(async (tx) => {
+      await tx.update(users).set({ passwordHash: newHash }).where(eq(users.id, user.id));
+      pending = login(user.loginId, PASSWORD);
+      void pending.then(() => undefined);
+      await tx.execute(sql`select pg_sleep(0.5)`);
+    });
+    expect((await pending)?.statusCode).toBe(401);
+    expect(await app.db.select().from(sessions).where(eq(sessions.userId, user.id))).toEqual([]);
   });
 
   it('한 IP에서 1분에 30회를 넘기면 429', async () => {
@@ -168,6 +187,14 @@ describe('비밀번호 변경', () => {
     expect((await login(user.loginId, PASSWORD)).statusCode).toBe(401);
     expect((await login(user.loginId, '새로운-비밀번호-2')).statusCode).toBe(200);
     expect(await auditActions()).toContain('PASSWORD_CHANGE');
+  });
+
+  it('현재 비밀번호를 5회 틀리면 맞는 비밀번호로도 잠시 바꿀 수 없다', async () => {
+    const headers = await sessionHeaders(app.db, user.id);
+    for (let i = 0; i < 5; i += 1) await change(headers, '틀림', '새로운-비밀번호-2');
+    expect((await change(headers, PASSWORD, '새로운-비밀번호-2')).statusCode).toBe(400);
+    expect((await reload())?.passwordHash).toBe(passwordHash);
+    expect(await auditActions()).toContain('ACCOUNT_LOCK');
   });
 
   it.each([
