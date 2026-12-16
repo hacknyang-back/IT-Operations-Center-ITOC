@@ -16,5 +16,7 @@ export default defineConfig({
     port: 5173,
     strictPort: true,
     proxy: { '/api': 'http://127.0.0.1:3000' },
+    // 기본값은 저장소 전체라서 사내망에 .data/(첨부 파일)까지 노출된다.
+    fs: { allow: ['.', '../../packages/shared', '../../node_modules'] },
   },
 });
