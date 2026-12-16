@@ -1,5 +1,10 @@
 import type { FastifyPluginAsyncZod } from '@fastify/type-provider-zod';
-import { changePasswordRequest, loginRequest, sessionResponse } from '@itoc/shared';
+import {
+  changePasswordRequest,
+  loginRequest,
+  preferencesRequest,
+  sessionResponse,
+} from '@itoc/shared';
 import { z } from 'zod';
 import {
   type AuthOptions,
@@ -7,7 +12,7 @@ import {
   requireSession,
   SESSION_COOKIE,
 } from '../../plugins/auth.ts';
-import { changePassword, login, logout } from './service.ts';
+import { changePassword, login, logout, updatePreferences } from './service.ts';
 
 export const authRoutes: FastifyPluginAsyncZod<AuthOptions> = async (
   app,
@@ -36,6 +41,18 @@ export const authRoutes: FastifyPluginAsyncZod<AuthOptions> = async (
       schema: { response: { 200: sessionResponse } },
     },
     async (req) => requireSession(req),
+  );
+
+  app.patch(
+    '/me',
+    {
+      config: { access: 'authenticated', allowPasswordChangePending: true },
+      schema: { body: preferencesRequest, response: { 204: z.null() } },
+    },
+    async (req, reply) => {
+      await updatePreferences(app.db, requireSession(req).user.id, req.body);
+      return reply.code(204).send(null);
+    },
   );
 
   app.post(

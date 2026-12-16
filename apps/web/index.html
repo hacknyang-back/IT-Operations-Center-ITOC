@@ -4,9 +4,13 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
-    <title>IT Operations Center</title>
+    <link rel="icon" href="/favicon-32.png" sizes="32x32" type="image/png" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <title>HackNyang ITOC</title>
+    <!-- 첫 화면이 다른 테마로 번쩍이지 않도록 먼저 실행한다. CSP 때문에 인라인으로 쓰지 않는다. -->
+    <script src="/theme-init.js"></script>
   </head>
-  <body>
+  <body class="hn">
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

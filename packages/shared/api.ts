@@ -1,9 +1,12 @@
 import { z } from 'zod';
-import { USER_ROLES } from './enums.ts';
+import { DATA_MODES, type Locale, LOCALES, type Theme, THEMES, USER_ROLES } from './enums.ts';
 
 export const healthResponse = z.object({
   status: z.literal('ok'),
   dbTime: z.iso.datetime(),
+  dataMode: z.enum(DATA_MODES),
+  version: z.string(),
+  commit: z.string(),
 });
 
 export const errorResponse = z.object({
@@ -34,8 +37,16 @@ export const currentUser = z.object({
   role: z.enum(USER_ROLES),
   departmentName: z.string().nullable(),
   mustChangePassword: z.boolean(),
+  locale: z.enum(LOCALES),
+  theme: z.enum(THEMES),
 });
 export type CurrentUser = z.infer<typeof currentUser>;
+
+export const preferencesRequest = z
+  .object({ locale: z.enum(LOCALES), theme: z.enum(THEMES) })
+  .partial()
+  .refine((body) => Object.keys(body).length > 0);
+export type Preferences = { locale: Locale; theme: Theme };
 
 /** csrfToken은 변경 요청(POST·PATCH·DELETE 등)의 x-csrf-token 헤더로 보낸다. */
 export const sessionResponse = z.object({ user: currentUser, csrfToken: z.string() });

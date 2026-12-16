@@ -2,10 +2,11 @@ import { type LoginRequest, sessionResponse } from '@itoc/shared';
 import { useMutation } from '@tanstack/react-query';
 import { createFileRoute, redirect, useRouter } from '@tanstack/react-router';
 import { z } from 'zod';
-import { AuthCard, Field, FormError } from '@/components/auth-card';
-import { Button } from '@/components/ui/button';
-import { apiPost, setCsrfToken } from '@/lib/api';
-import { sessionQuery } from '@/lib/session';
+import { useTranslation } from 'react-i18next';
+import { AuthCard } from '@/components/auth-card';
+import { Field, FormError } from '@/components/form';
+import { apiSend } from '@/lib/api';
+import { sessionQuery, startSession } from '@/lib/session';
 
 const search = z.object({
   // 이 사이트 안의 경로만 받는다(//다른사이트 같은 외부 이동 차단).
@@ -25,20 +26,21 @@ export const Route = createFileRoute('/login')({
 });
 
 function Login() {
+  const { t } = useTranslation('auth');
   const router = useRouter();
   const { queryClient } = Route.useRouteContext();
   const { redirect: target } = Route.useSearch();
   const login = useMutation({
-    mutationFn: (body: LoginRequest) => apiPost('/api/auth/login', body, sessionResponse),
+    mutationFn: (body: LoginRequest) => apiSend('POST', '/api/auth/login', body, sessionResponse),
     onSuccess: (session) => {
-      setCsrfToken(session.csrfToken);
+      startSession(session);
       queryClient.setQueryData(sessionQuery.queryKey, session);
       router.history.push(target ?? '/');
     },
   });
 
   return (
-    <AuthCard title="IT Operations Center" description="사내 계정으로 로그인해 주세요.">
+    <AuthCard title={t('signIn')} description={t('signInHint')}>
       <form
         className="mt-6 grid gap-4"
         onSubmit={(e) => {
@@ -50,12 +52,18 @@ function Login() {
           });
         }}
       >
-        <Field label="아이디" name="loginId" autoComplete="username" />
-        <Field label="비밀번호" name="password" type="password" autoComplete="current-password" />
+        <Field label={t('loginId')} name="loginId" autoComplete="username" required />
+        <Field
+          label={t('password')}
+          name="password"
+          type="password"
+          autoComplete="current-password"
+          required
+        />
         <FormError error={login.error} />
-        <Button type="submit" size="lg" className="h-10" disabled={login.isPending}>
-          {login.isPending ? '로그인 중…' : '로그인'}
-        </Button>
+        <button type="submit" className="hn-btn primary" disabled={login.isPending}>
+          {login.isPending ? t('signingIn') : t('signIn')}
+        </button>
       </form>
     </AuthCard>
   );

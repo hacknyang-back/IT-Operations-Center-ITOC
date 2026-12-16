@@ -1,15 +1,18 @@
-# 프로젝트 상태 — 2026-12-16 · 커밋 63be5bd + v3 문서 적용 · 버전 0.1.0-dev
+# 프로젝트 상태 — 2026-12-16 · 버전 0.1.0-dev
 
-## 현재 Phase: 1 완료, v3 개정 적용 완료 → 1.5 (디자인 시스템·브랜드) 시작 전
+## 현재 Phase: 2 (요청 흐름) — 진행 중
+
+Phase 1.5~5는 멈추지 않고 이어서 개발하고, E2E·UI 감사·보안 점검·VERIFICATION은 Phase 5 뒤에 한 번에 한다. 그때까지 E2E 결과(63be5bd 기준)는 `RETEST NEEDED`, 새 화면의 UI 감사는 `NOT TESTED`다.
 
 ## 완료 / 진행 중 / 남은 일
 - [x] 0. 뼈대 — 2026-12-16
 - [x] 1. 데이터·인증 — 2026-12-16
-- [ ] **1.5 디자인 시스템·브랜드** — 다음. Phase 2는 이것이 끝난 뒤 시작
+- [x] 1.5 디자인 시스템·브랜드·i18n — 2026-12-16 (UI 감사는 일괄 검증에서)
 - [ ] 2. 요청 흐름 (기능 1·2·3)
 - [ ] 3. 자산 대장 (기능 7)
 - [ ] 4. IP 대장 (기능 8)
 - [ ] 5. 대시보드·보고서 (기능 4·5)
+- [ ] 일괄 검증 — E2E ①~⑧, UI 감사, 보안 점검, 기록
 - [ ] 6. 보안·운영 (기능 6, Security & Trust, 배포)
 - [ ] 7. 검증·릴리스
 
@@ -30,9 +33,7 @@
 | ⑩ | 동시 10명 부하 시험 실측 | NOT TESTED |
 
 ## 다음 세션 첫 작업
-사용자가 지시하면 Plan 모드로 Phase 1.5 계획을 세운다(`docs/BRAND.md` 4절 순서). 계획에 포함할 것:
-- 디자인 시스템 원본은 `gh`로 LAC 저장소에서 가져온다. 인증에 실패하면 멈추고 사용자에게 `gh auth status` 확인을 요청한다.
-- v3에서 정했지만 아직 코드에 없는 것: `GET /api/health`의 `version`·`commit`·`dataMode`, "예시 데이터" 배지, `users.locale/theme` 읽기·저장 API, 서버 오류의 영어 메시지, `pnpm ui:audit`.
+위 체크박스에서 끝나지 않은 첫 Phase를 이어서 개발한다. 새 화면은 `apps/web/src/routes/_app.tsx`의 `NAV`와 i18n 파일 두 개(ko·en)에 함께 등록한다.
 
 ### 개발 메모
 - API 앱은 `buildApp(databaseUrl)`(`apps/api/src/app.ts`)로 만들고 테스트는 `app.inject`를 쓴다. 테스트 DB는 실행마다 초기화되며 앱은 `itoc_app` 권한으로 접속한다.
@@ -43,12 +44,11 @@
 - `ticket_events`: 담당자 변경의 값은 사용자 id 문자열, 재오픈은 `REOPEN`(RESOLVED→IN_PROGRESS)으로 기록한다(시드와 같은 규칙).
 - 시연 계정: `emp001`(직원), `agent01`~`agent04`, `lead`, `admin`. 비밀번호는 `.env`의 `SEED_PASSWORD`. 나머지 직원(`emp002`~)은 첫 로그인에서 비밀번호를 바꿔야 한다.
 - 새 라우트는 `apps/api/src/modules/<도메인>/routes.ts`에 두고 `app.ts`에서 `/api` 접두사로 등록한다. 오류는 공통 핸들러가 `{ error: { code, message, details? } }`로 바꾼다.
-- 로그인 후 홈(`apps/web/src/routes/_app/index.tsx`)은 빈 화면이다. Phase 1.5에서 앱 셸을 만들고, Phase 2에서 역할별 첫 화면과 메뉴를 추가한다.
 - `app_settings`는 마이그레이션이 만든 한 행만 있다. 목표시간은 여기가 아니라 `sla_targets`에 있다.
 
 ## 사람이 해야 할 일 (sudo 등)
 - Windows 브라우저에서 `http://<VM-IP>:5173` 접속 확인 (`pnpm dev` 실행 중)
-- GitHub 저장소가 PUBLIC이다. 비공개로 바꿀지 결정. 공개로 둔다면 Settings › Security에서 비공개 취약점 신고(Private vulnerability reporting)를 켜는 것을 권장
+- 저장소는 공개로 유지하기로 결정(2026-12-16). Settings › Security에서 비공개 취약점 신고(Private vulnerability reporting)를 켜는 것을 권장
 - 운영 배치(Phase 6) 전에 DB를 `itoc_dev`/`itoc`/`itoc_test`로 분리할지 결정
 
 ## 알려진 문제

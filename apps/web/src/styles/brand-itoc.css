@@ -1,0 +1,33 @@
+/* ITOC 전용 토큰. 디자인 시스템 원본은 수정하지 않고 여기서만 덮어쓴다.
+   --hn-brand는 점·아이콘·포커스용(3:1 이상), 글자는 --hn-brand-text(4.5:1 이상)를 쓴다. */
+:root,
+[data-theme='light'] {
+  --hn-brand: #5b5fef;
+  --hn-brand-strong: #4347d9;
+  --hn-brand-soft: #ebecfe;
+  --hn-brand-text: #4347d9;
+  --hn-brand-ring: rgba(91, 95, 239, 0.32);
+}
+[data-theme='dark'] {
+  --hn-brand: #7478ff;
+  --hn-brand-strong: #8f92ff;
+  --hn-brand-soft: #1b1c3d;
+  --hn-brand-text: #8f92ff;
+  --hn-brand-ring: rgba(116, 120, 255, 0.38);
+}
+
+/* compact(IT 콘솔·대장)는 디자인 시스템 기본값 그대로다. comfortable(직원 포털)만 크기를 키운다. */
+[data-density='comfortable'] {
+  --hn-fs-2xs: 12px;
+  --hn-fs-xs: 13px;
+  --hn-fs-sm: 14px;
+  --hn-fs-md: 15px;
+  --hn-fs-lg: 16.5px;
+  --hn-fs-xl: 25px;
+  --hn-fs-2xl: 30px;
+  --hn-h-control: 42px;
+  --hn-h-control-sm: 34px;
+  --hn-h-nav: 40px;
+  --hn-h-row: 46px;
+  --hn-h-topbar: 60px;
+}

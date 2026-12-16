@@ -1,0 +1,10 @@
+HackNyang ITOC (IT Operations Center)
+Copyright 2026 HackNyang
+
+This product includes the HackNyang Design System 1.0.0 from HackNyang LAC
+(https://github.com/hacknyang-back/linux-administration-center), licensed under the
+Apache License, Version 2.0. See packages/hacknyang-design-system/LICENSE and NOTICE.
+
+Bundled fonts keep their own licenses:
+- Pretendard (SIL OFL 1.1)       packages/hacknyang-design-system/fonts/LICENSE.Pretendard.txt
+- JetBrains Mono (SIL OFL 1.1)   packages/hacknyang-design-system/fonts/LICENSE.JetBrainsMono.txt

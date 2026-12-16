@@ -1,96 +1,68 @@
 @import 'tailwindcss';
-@import 'tw-animate-css';
-@import 'shadcn/tailwind.css';
-@import 'pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css';
+/* 순서: 글꼴 → 토큰 → 브랜드 → 컴포넌트 (디자인 시스템 README) */
+@import '../../../packages/hacknyang-design-system/css/hn-fonts.css';
+@import '../../../packages/hacknyang-design-system/css/hn-tokens.css';
+@import './styles/brand-itoc.css';
+/* components 레이어에 넣어 Tailwind 유틸리티로 배치를 조정할 수 있게 한다. */
+@import '../../../packages/hacknyang-design-system/css/hn-components.css' layer(components);
+@import './styles/components-itoc.css' layer(components);
 
-@custom-variant dark (&:is(.dark *));
-
+/* 색·글자 크기·반경은 디자인 시스템 토큰만 쓸 수 있다(Tailwind 기본 팔레트 제거). */
 @theme inline {
-  --font-heading: var(--font-sans);
-  --font-sans: 'Pretendard Variable', 'Malgun Gothic', 'Noto Sans CJK KR', sans-serif;
-  --color-sidebar-ring: var(--sidebar-ring);
-  --color-sidebar-border: var(--sidebar-border);
-  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
-  --color-sidebar-accent: var(--sidebar-accent);
-  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
-  --color-sidebar-primary: var(--sidebar-primary);
-  --color-sidebar-foreground: var(--sidebar-foreground);
-  --color-sidebar: var(--sidebar);
-  --color-chart-5: var(--chart-5);
-  --color-chart-4: var(--chart-4);
-  --color-chart-3: var(--chart-3);
-  --color-chart-2: var(--chart-2);
-  --color-chart-1: var(--chart-1);
-  --color-ring: var(--ring);
-  --color-input: var(--input);
-  --color-border: var(--border);
-  --color-destructive: var(--destructive);
-  --color-accent-foreground: var(--accent-foreground);
-  --color-accent: var(--accent);
-  --color-muted-foreground: var(--muted-foreground);
-  --color-muted: var(--muted);
-  --color-secondary-foreground: var(--secondary-foreground);
-  --color-secondary: var(--secondary);
-  --color-primary-foreground: var(--primary-foreground);
-  --color-primary: var(--primary);
-  --color-popover-foreground: var(--popover-foreground);
-  --color-popover: var(--popover);
-  --color-card-foreground: var(--card-foreground);
-  --color-card: var(--card);
-  --color-foreground: var(--foreground);
-  --color-background: var(--background);
-  --radius-sm: calc(var(--radius) * 0.6);
-  --radius-md: calc(var(--radius) * 0.8);
-  --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) * 1.4);
-  --radius-2xl: calc(var(--radius) * 1.8);
-  --radius-3xl: calc(var(--radius) * 2.2);
-  --radius-4xl: calc(var(--radius) * 2.6);
-}
+  --color-*: initial;
+  --color-transparent: transparent;
+  --color-current: currentColor;
+  --color-page: var(--hn-bg-page);
+  --color-side: var(--hn-bg-side);
+  --color-panel: var(--hn-bg-panel);
+  --color-head: var(--hn-bg-head);
+  --color-surface: var(--hn-bg-surface);
+  --color-hover: var(--hn-bg-hover);
+  --color-muted: var(--hn-bg-muted);
+  --color-active: var(--hn-bg-active);
+  --color-fg: var(--hn-text);
+  --color-fg-2: var(--hn-text-2);
+  --color-fg-3: var(--hn-text-3);
+  --color-ink: var(--hn-ink);
+  --color-on-ink: var(--hn-on-ink);
+  --color-line: var(--hn-line);
+  --color-line-strong: var(--hn-line-strong);
+  --color-line-soft: var(--hn-line-soft);
+  --color-brand: var(--hn-brand);
+  --color-brand-text: var(--hn-brand-text);
+  --color-brand-soft: var(--hn-brand-soft);
+  --color-ok: var(--hn-ok);
+  --color-ok-soft: var(--hn-ok-soft);
+  --color-warn: var(--hn-warn);
+  --color-warn-soft: var(--hn-warn-soft);
+  --color-err: var(--hn-err);
+  --color-err-soft: var(--hn-err-soft);
+  --color-info: var(--hn-info);
+  --color-info-soft: var(--hn-info-soft);
 
-:root {
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.145 0 0);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0 0);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
-  --primary: oklch(0.45 0.13 255);
-  --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.97 0 0);
-  --secondary-foreground: oklch(0.205 0 0);
-  --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
-  --accent: oklch(0.97 0 0);
-  --accent-foreground: oklch(0.205 0 0);
-  --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.922 0 0);
-  --input: oklch(0.922 0 0);
-  --ring: oklch(0.6 0.13 255);
-  --chart-1: oklch(0.87 0 0);
-  --chart-2: oklch(0.556 0 0);
-  --chart-3: oklch(0.439 0 0);
-  --chart-4: oklch(0.371 0 0);
-  --chart-5: oklch(0.269 0 0);
-  --radius: 0.625rem;
-  --sidebar: oklch(0.985 0 0);
-  --sidebar-foreground: oklch(0.145 0 0);
-  --sidebar-primary: oklch(0.205 0 0);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.97 0 0);
-  --sidebar-accent-foreground: oklch(0.205 0 0);
-  --sidebar-border: oklch(0.922 0 0);
-  --sidebar-ring: oklch(0.708 0 0);
+  --font-sans: var(--hn-font-sans);
+  --font-mono: var(--hn-font-mono);
+  --text-*: initial;
+  --text-2xs: var(--hn-fs-2xs);
+  --text-xs: var(--hn-fs-xs);
+  --text-sm: var(--hn-fs-sm);
+  --text-base: var(--hn-fs-md);
+  --text-lg: var(--hn-fs-lg);
+  --text-xl: var(--hn-fs-xl);
+  --text-2xl: var(--hn-fs-2xl);
+  --radius-*: initial;
+  --radius-sm: var(--hn-r-chip);
+  --radius-md: var(--hn-r-btn);
+  --radius-lg: var(--hn-r-panel);
+  --radius-xl: var(--hn-r-dialog);
+  --shadow-*: initial;
+  --shadow-sm: var(--hn-shadow-1);
+  --shadow-md: var(--hn-shadow-2);
+  --shadow-lg: var(--hn-shadow-3);
 }
 
 @layer base {
   * {
-    @apply border-border outline-ring/50;
-  }
-  body {
-    @apply bg-background text-foreground;
-  }
-  html {
-    @apply font-sans;
+    border-color: var(--hn-line);
   }
 }

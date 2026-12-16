@@ -29,8 +29,8 @@
 | 인증 | 자체 계정 + **DB 세션 테이블** (랜덤 토큰, DB엔 SHA-256 해시 저장), **argon2id** 비밀번호 | 계정 비활성화 시 즉시 세션 폐기 가능. AD 연동은 `AuthProvider` 인터페이스로 확장 지점만 둔다. |
 | 프론트엔드 | **React 19 + Vite + TypeScript** | SPA로 충분(SEO 불필요). 빌드 산출물을 nginx가 정적 서빙. |
 | 라우팅/데이터 | **TanStack Router + TanStack Query + TanStack Table** | 타입 안전 라우팅, 캐시·낙관적 갱신, 대량 표(자산·IP) 정렬·필터. |
-| UI | **HackNyang Design System 1.0.0**(LAC 원본 패키지) + Tailwind(토큰 매핑) + 필요 시 shadcn/ui(토큰 참조) | 제품군 통일감, 라이트/다크·교육형 컴포넌트 기본 제공. 폰트는 Pretendard·JetBrains Mono **자체 호스팅**. Phase 1.5에서 도입하며 그 전 화면은 Tailwind + shadcn/ui. |
-| i18n | **react-i18next** (ko/en) | 서버 오류는 코드 + 두 언어 메시지. Phase 1.5에서 도입. |
+| UI | **HackNyang Design System 1.0.0**(LAC 원본 패키지) + Tailwind(토큰 매핑). 대화상자는 네이티브 `<dialog>`. 부족하면 shadcn/ui를 토큰에 연결해 추가 | 제품군 통일감, 라이트/다크·교육형 컴포넌트 기본 제공. 폰트는 Pretendard·JetBrains Mono **자체 호스팅**. |
+| i18n | **react-i18next** (ko/en) | 서버 오류는 코드 + 두 언어 메시지(`packages/shared/errors.ts`). |
 | 보안 점검 | Semgrep, eslint-plugin-security, pnpm audit, OSV-Scanner, Gitleaks, OWASP ZAP, ClamAV, systemd-analyze security, sslscan | 세부 기준은 `QUALITY_GATES.md` 3절. Phase 6. |
 | UI 감사 | **Playwright + axe-core** | 1440/768/390 × 라이트/다크 × ko/en. Phase 1.5부터. |
 | 차트 | **Recharts** | 대시보드 위젯 수준에 충분, 클릭 시 드릴다운 구현 쉬움. |
@@ -530,8 +530,8 @@ users(직원) ─requester─▶ tickets ◀─ticket_assets─▶ assets ◀─
 
 - REST, 접두사 `/api`, JSON. 목록은 `?page&pageSize&sort&filter`, 응답 `{ items, total }`.
 - 수정 요청은 `version`을 함께 보내고 불일치 시 **409 CONFLICT** (다른 사용자가 먼저 수정).
-- 오류 형식: `{ error: { code, message, details? } }`. 메시지는 현재 한국어이며 Phase 1.5에서 코드 기반 ko/en으로 바꾼다.
-- `GET /api/health` 응답에 `version`, `commit`, `dataMode` 포함(Security & Trust 빌드 불일치 경고, 예시 데이터 배지용). **아직 미구현 — Phase 1.5.**
+- 오류 형식: `{ error: { code, message, details? } }`. 서버의 message는 한국어이고, 화면은 같은 표(`packages/shared/errors.ts`)에서 코드로 현재 언어 문구를 고른다.
+- `GET /api/health` 응답에 `version`, `commit`, `dataMode` 포함(Security & Trust 빌드 불일치 경고, 예시 데이터 배지용).
 - 로그인 없이 열리는 API는 `POST /api/auth/login`, `GET /api/health`뿐이고 Phase 6에서 `trust`만 추가한다. `authz.matrix.test.ts`가 이 목록을 고정한다. 로그아웃과 `GET /api/auth/me`(세션 조회)는 로그인이 필요하며 세션이 없으면 401이다.
 - 상태 변경은 전용 엔드포인트: `POST /api/tickets/:id/transitions { to, reason, version }`.
 - 첨부 다운로드는 `GET /api/attachments/:id` → 권한 확인 후 `X-Accel-Redirect`. nginx가 없는 개발 환경에서는 API가 직접 스트리밍한다.
@@ -583,6 +583,7 @@ users(직원) ─requester─▶ tickets ◀─ticket_assets─▶ assets ◀─
 ---
 
 ## 변경 기록
+- v1.4 (2026-12-16): Phase 1.5 반영 — shadcn 컴포넌트 제거, 공용 오류 표, `PATCH /api/auth/me`(언어·테마)
 - v1.3 (2026-12-16): HackNyang Design System·브랜드·i18n·데이터 출처·Security & Trust 반영(v3 패치 적용. 패치 문서의 "v1.1"은 이미 쓴 번호라 v1.3으로 기록). `app_settings`, `users.locale/theme` 추가
 - v1.2 (2026-12-16): Phase 1 구현 반영 — 라우트 `config.access` 강제, 기준 데이터 마이그레이션 포함, 시드 위치·비밀번호, 로그인 실패 응답 통일, `vlans`·`maintenance_plans`에 `version` 추가
 - v1 (2026-12-16): 최초 작성

@@ -13,5 +13,5 @@
     "eslint/no-console": "error",
     "jsx-a11y/prefer-tag-over-role": "off"
   },
-  "ignorePatterns": ["**/dist/**", "**/routeTree.gen.ts"]
+  "ignorePatterns": ["**/dist/**", "**/routeTree.gen.ts", "packages/hacknyang-design-system/**"]
 }

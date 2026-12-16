@@ -167,6 +167,31 @@ describe('세션', () => {
   });
 });
 
+describe('화면 설정', () => {
+  it('본인의 언어와 테마만 바꾸고, 보내지 않은 값은 그대로 둔다', async () => {
+    const [mine, other] = [await createUser(app.db), await createUser(app.db)];
+    const headers = await sessionHeaders(app.db, mine.id);
+    const patch = (payload: object, h = headers) =>
+      app.inject({ method: 'PATCH', url: '/api/auth/me', headers: h, payload });
+    expect((await patch({ locale: 'en' })).statusCode).toBe(204);
+    expect((await patch({ theme: 'dark' })).statusCode).toBe(204);
+    const me = await app.inject({ url: '/api/auth/me', headers });
+    expect(me.json().user).toMatchObject({ locale: 'en', theme: 'dark' });
+    const otherMe = await app.inject({
+      url: '/api/auth/me',
+      headers: await sessionHeaders(app.db, other.id),
+    });
+    expect(otherMe.json().user).toMatchObject({ locale: 'ko', theme: 'system' });
+
+    for (const bad of [{}, { locale: 'jp' }, { role: 'ADMIN' }]) {
+      expect((await patch(bad)).statusCode).toBe(400);
+    }
+    expect((await patch({ locale: 'ko' }, { ...headers, 'x-csrf-token': '' })).statusCode).toBe(
+      403,
+    );
+  });
+});
+
 describe('비밀번호 변경', () => {
   const change = (headers: Record<string, string>, currentPassword: string, newPassword: string) =>
     app.inject({

@@ -5,6 +5,7 @@ import { createRoot } from 'react-dom/client';
 import { ApiError } from './lib/api';
 import { sessionQuery } from './lib/session';
 import { routeTree } from './routeTree.gen';
+import './lib/preferences';
 import './styles.css';
 
 /** 사용 중에 세션이 끝나면, 라우트 가드가 로그인 화면으로 보내도록 한다. */

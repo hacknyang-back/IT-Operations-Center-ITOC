@@ -74,6 +74,8 @@ async function findSession(db: Db, token: string, secret: string): Promise<Sessi
       role: users.role,
       departmentName: departments.name,
       mustChangePassword: users.mustChangePassword,
+      locale: users.locale,
+      theme: users.theme,
     })
     .from(sessions)
     .innerJoin(users, eq(users.id, sessions.userId))
@@ -101,27 +103,27 @@ export function setupAuth(app: FastifyInstance, { sessionSecret }: AuthOptions) 
     const token = app.parseCookie(req.headers.cookie ?? '')[SESSION_COOKIE];
     req.session = token ? await findSession(app.db, token, sessionSecret) : null;
     if (!req.session || !access) {
-      throw new AppError(401, 'UNAUTHENTICATED', '로그인이 필요합니다.');
+      throw new AppError('UNAUTHENTICATED');
     }
     const { user, csrfToken } = req.session;
     if (user.mustChangePassword && !allowPasswordChangePending) {
-      throw new AppError(403, 'PASSWORD_CHANGE_REQUIRED', '비밀번호를 먼저 변경해 주세요.');
+      throw new AppError('PASSWORD_CHANGE_REQUIRED');
     }
     if (access !== 'authenticated' && !can(user.role, access)) {
-      throw new AppError(403, 'FORBIDDEN', '권한이 없습니다.');
+      throw new AppError('FORBIDDEN');
     }
     if (
       !SAFE_METHODS.includes(req.method) &&
       !safeEqual(String(req.headers['x-csrf-token'] ?? ''), csrfToken)
     ) {
-      throw new AppError(403, 'CSRF_INVALID', '요청을 확인할 수 없습니다. 새로고침해 주세요.');
+      throw new AppError('CSRF_INVALID');
     }
   });
 }
 
 /** access가 public이 아닌 라우트의 핸들러에서 쓴다. */
 export function requireSession(req: FastifyRequest): Session {
-  if (!req.session) throw new AppError(401, 'UNAUTHENTICATED', '로그인이 필요합니다.');
+  if (!req.session) throw new AppError('UNAUTHENTICATED');
   return req.session;
 }
 

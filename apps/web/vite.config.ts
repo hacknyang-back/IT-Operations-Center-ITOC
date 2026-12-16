@@ -20,6 +20,13 @@ export default defineConfig({
       '/api': { target: `http://127.0.0.1:${process.env.API_PORT ?? 3000}`, xfwd: true },
     },
     // 기본값은 저장소 전체라서 사내망에 .data/(첨부 파일)까지 노출된다.
-    fs: { allow: ['.', '../../packages/shared', '../../node_modules'] },
+    fs: {
+      allow: [
+        '.',
+        '../../packages/shared',
+        '../../packages/hacknyang-design-system',
+        '../../node_modules',
+      ],
+    },
   },
 });

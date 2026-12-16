@@ -1,0 +1,32 @@
+{
+  "appName": "IT Operations Center",
+  "role": {
+    "EMPLOYEE": "Employee",
+    "AGENT": "IT agent",
+    "LEAD": "IT lead",
+    "ADMIN": "IT admin"
+  },
+  "nav": {
+    "label": "Main menu",
+    "open": "Open menu",
+    "close": "Close menu",
+    "home": "Home"
+  },
+  "theme": {
+    "toDark": "Switch to dark mode",
+    "toLight": "Switch to light mode"
+  },
+  "language": "Language",
+  "sampleData": "Sample data",
+  "sampleDataHint": "Values on screen are generated for demonstration and are not real work records.",
+  "buildUnknown": "Server status unavailable",
+  "notFound": "Page not found.",
+  "goHome": "Go to home",
+  "loadFailed": "This page could not be loaded.",
+  "unknownError": "Unknown error.",
+  "retry": "Try again",
+  "home": {
+    "greeting": "Hello, {{name}}.",
+    "empty": "No work screens are available yet."
+  }
+}

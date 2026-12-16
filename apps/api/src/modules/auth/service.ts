@@ -1,4 +1,10 @@
-import type { ChangePasswordRequest, LoginRequest } from '@itoc/shared';
+import {
+  type ChangePasswordRequest,
+  LOCK_MINUTES,
+  type LoginRequest,
+  MAX_FAILURES,
+  type Preferences,
+} from '@itoc/shared';
 import { and, eq, isNull, lte, ne, or, sql } from 'drizzle-orm';
 import type { FastifyRequest } from 'fastify';
 import type { Db } from '../../db/client.ts';
@@ -8,19 +14,11 @@ import { AppError } from '../../lib/errors.ts';
 import { hashPassword, verifyPassword } from '../../lib/password.ts';
 import { createSession, requireSession } from '../../plugins/auth.ts';
 
-const MAX_FAILURES = 5;
-const LOCK_MINUTES = 10;
-
 // 없는 아이디도 같은 시간이 걸리도록 비교할 해시
 const dummyHash = await hashPassword('존재하지 않는 계정');
 
 // 없는 아이디·비활성·잠금을 구분해 알려주면 계정 존재 여부나 잠금 중 비밀번호 정답 여부가 새어 나간다.
-const invalidCredentials = () =>
-  new AppError(
-    401,
-    'INVALID_CREDENTIALS',
-    `아이디 또는 비밀번호가 올바르지 않습니다. ${MAX_FAILURES}회 틀리면 ${LOCK_MINUTES}분 동안 로그인할 수 없습니다.`,
-  );
+const invalidCredentials = () => new AppError('INVALID_CREDENTIALS');
 const isLocked = (user: { lockedUntil: Date | null }) =>
   user.lockedUntil !== null && user.lockedUntil > new Date();
 
@@ -112,18 +110,14 @@ export async function changePassword(db: Db, req: FastifyRequest, body: ChangePa
     .select({ passwordHash: users.passwordHash, lockedUntil: users.lockedUntil })
     .from(users)
     .where(eq(users.id, user.id));
-  const mismatch = new AppError(
-    400,
-    'CURRENT_PASSWORD_MISMATCH',
-    `현재 비밀번호가 올바르지 않습니다. ${MAX_FAILURES}회 틀리면 ${LOCK_MINUTES}분 동안 변경할 수 없습니다.`,
-  );
+  const mismatch = new AppError('CURRENT_PASSWORD_MISMATCH');
   if (!row || isLocked(row)) throw mismatch;
   if (!(await verifyPassword(row.passwordHash, body.currentPassword))) {
     await recordFailure(db, req, user.id, 'PASSWORD_CHANGE_FAIL');
     throw mismatch;
   }
   if (body.newPassword === body.currentPassword) {
-    throw new AppError(400, 'PASSWORD_UNCHANGED', '현재 비밀번호와 다른 비밀번호를 입력해 주세요.');
+    throw new AppError('PASSWORD_UNCHANGED');
   }
   const passwordHash = await hashPassword(body.newPassword);
   await db.transaction(async (tx) => {
@@ -141,4 +135,9 @@ export async function changePassword(db: Db, req: FastifyRequest, body: ChangePa
     await tx.delete(sessions).where(and(eq(sessions.userId, user.id), ne(sessions.id, sessionId)));
     await writeAudit(tx, req, { action: 'PASSWORD_CHANGE', entityType: 'user', entityId: user.id });
   });
+}
+
+/** 화면 표시 설정이라 감사 대상이 아니고, 마지막에 저장한 값이 이기면 되므로 version도 보지 않는다. */
+export async function updatePreferences(db: Db, userId: number, body: Partial<Preferences>) {
+  await db.update(users).set(body).where(eq(users.id, userId));
 }

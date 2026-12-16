@@ -7,11 +7,11 @@ Ubuntu 22.04 VM 한 대(`guru`, `~/itoc`)가 개발 서버이자 운영 서버. 
 ## 세션 시작 시 항상
 1. `PROJECT_STATUS.md`를 읽고 현재 Phase와 다음 작업을 확인한다.
 2. 기준 문서: 요구사항 `docs/MASTER_PROMPT.md` · 스택·스키마·권한·지표 `docs/DESIGN.md` · 검증·보안·감사·릴리스 `docs/QUALITY_GATES.md` · 브랜드·디자인 시스템 `docs/BRAND.md`
-3. 새 Phase를 시작할 때는 Plan 모드로 계획을 먼저 세운다.
+3. Phase 1.5~5는 승인된 계획 하나로 멈추지 않고 이어서 진행한다(아래 "Phase 종료 시"). Phase 6부터는 새 계획을 세운다.
 
 ## 고정된 기술 결정 (변경 시 DESIGN.md·DECISIONS.md 먼저 수정)
-- Node 26 LTS, pnpm workspaces: `apps/api`(Fastify 5 + Zod), `apps/web`(React 19 + Vite + TanStack Router/Query/Table), `packages/shared`(enum·Zod·상태전이표·권한매트릭스), `packages/hacknyang-design-system`(LAC 원본 그대로, Phase 1.5부터)
-- UI(Phase 1.5부터): HackNyang Design System 1.0.0 토큰 → Tailwind 매핑(shadcn/ui도 토큰 참조), 브랜드 인디고 `#5B5FEF`, 라이트/다크, 한국어/English(react-i18next), 밀도 comfortable(직원)/compact(IT)
+- Node 26 LTS, pnpm workspaces: `apps/api`(Fastify 5 + Zod), `apps/web`(React 19 + Vite + TanStack Router/Query/Table), `packages/shared`(enum·Zod·상태전이표·권한매트릭스), `packages/hacknyang-design-system`(LAC 원본 그대로, 수정 금지)
+- UI: HackNyang Design System 1.0.0의 `.hn-*` 클래스 + Tailwind(색·글자 크기는 `--hn-*` 토큰만 연결), 브랜드 인디고 `#5B5FEF`, 라이트/다크, 한국어/English(react-i18next), 밀도 comfortable(직원)/compact(IT)
 - PostgreSQL 18 + Drizzle ORM. EXCLUDE·트리거·확장은 `db/migrations`의 커스텀 SQL
 - 인증: DB 세션 테이블 + argon2id. 보고서: ExcelJS, PDF는 Playwright HTML→PDF
 - 테스트: Vitest(실제 PG `itoc_test`), Playwright E2E·UI 감사, k6 부하
@@ -40,9 +40,9 @@ pnpm build               # 타입 검사 + 웹 빌드 (API는 빌드 없이 Node
 - PostgreSQL 메시지는 한국어로 나온다. DB 오류는 메시지가 아니라 SQLSTATE(`err.code`)로 구분한다.
 - 상태 전이·권한·지표는 각각 한 곳에만 정의: `packages/shared/ticketTransitions.ts`, `packages/shared/permissions.ts`, `apps/api/src/modules/reports/metrics.ts`.
 - 권한은 서버에서 강제: 모든 라우트에 `config.access`(`public`/`authenticated`/권한 이름) 선언 필수 + 서비스 쿼리 범위 필터. 직원의 타인 데이터 단건 조회는 404.
-- 수정 API는 `version`을 받아 불일치 시 409. DB 제약 위반은 한/영 메시지로 변환(영어는 Phase 1.5부터).
+- 수정 API는 `version`을 받아 불일치 시 409. 오류 문구와 HTTP 상태는 `packages/shared/errors.ts` 한 곳(한/영)에만 두고 `new AppError('코드')`로 던진다. DB 제약 위반도 이 코드로 변환.
 - 시간은 DB `timestamptz`, 화면은 Asia/Seoul.
-- 화면 문구는 하드코딩 금지 → i18n 키(ko·en 둘 다). 색·간격은 디자인 시스템 토큰만. (Phase 1.5부터. 그때 기존 화면도 옮긴다.)
+- 화면 문구는 하드코딩 금지 → `apps/web/src/i18n/{ko,en}/*.json` 키(둘 다). 색은 디자인 시스템 토큰만. ITOC 전용 값은 `apps/web/src/styles/`에만. 사람 이름처럼 번역하지 않는 데이터에는 `translate="no"`.
 - 대시보드·보고서 수치에는 데이터 출처(지표 함수·필터·기준 시각)와 근거 목록 링크.
 - 마스코트 Atlas는 로고·로그인·빈 상태·화면당 안내 1개에만. 반복 카드는 기능 아이콘, 상태는 배지. `docs/brand/`의 원본 카드는 수정 금지.
 - 감사 대상 변경(사용자·권한·자산·IP·보고서 내보내기·로그인)은 `audit_logs`에 기록.
@@ -52,13 +52,16 @@ pnpm build               # 타입 검사 + 웹 빌드 (API는 빌드 없이 Node
 가짜 저장, 하드코딩된 숫자, 건너뛴 테스트(`skip`)는 완료가 아니다.
 
 ## Phase 종료 시
+**Phase 1.5~5 (2026-12-16 사용자 지시)**: lint·typecheck·test 통과 → `PROJECT_STATUS.md`·`CHANGELOG.md` 갱신 → 커밋·push → 바로 다음 Phase. E2E·UI 감사·보안 점검·`VERIFICATION.md`는 Phase 5 뒤에 한 번에 한다. `sudo`나 사용자 결정이 꼭 필요할 때만 멈춘다.
+
+**그 외 Phase와 일괄 검증**
 1. lint·typecheck·test·해당 E2E·(1.5 이후) UI 감사 녹색 → 2. 앱을 직접 띄워 조작 확인 → 3. `docs/FEATURE_INVENTORY.md` 갱신
 4. `PROJECT_STATUS.md` · `DEV_LOG.md` · `VERIFICATION.md`(검증하지 않은 것 포함) · `CHANGELOG.md` 갱신
 5. 커밋 + `git push` → 6. 5줄 이내 보고(된 것 / 확인 방법 / 검증 안 한 것 / 다음)
 
 ## Git
 - 기능 단위로 자주 커밋. Conventional Commits (`feat(tickets): 재오픈 사유 필수화`).
-- `.env`, 첨부·백업 파일, 인증서 키, 세션 쿠키가 든 로그는 커밋 금지 (Phase 6부터 Gitleaks로 확인).
+- `.env`, 첨부·백업 파일, 인증서 키, 세션 쿠키가 든 로그는 커밋 금지. 저장소는 공개다. `.githooks/pre-commit`이 `.env`의 실제 값을 검사한다(새로 받으면 `git config core.hooksPath .githooks`).
 
 ## 멈추고 사용자에게 물을 것
 - `sudo`가 필요한 일 → 직접 실행하지 말고 `deploy/` 스크립트로 만들어 실행을 요청

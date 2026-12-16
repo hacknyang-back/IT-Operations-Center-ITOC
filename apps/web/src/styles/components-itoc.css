@@ -1,0 +1,66 @@
+/* 디자인 시스템 컴포넌트에 크기가 고정된 곳을 밀도 토큰에 맞추고, 빠진 것만 채운다. */
+.hn-btn {
+  font-size: var(--hn-fs-sm);
+}
+.hn-input {
+  height: var(--hn-h-control);
+  width: 100%;
+  font-size: var(--hn-fs-md);
+}
+textarea.hn-input {
+  height: auto;
+  padding-block: 8px;
+  line-height: var(--hn-lh);
+}
+.hn-input[aria-invalid='true'] {
+  border-color: var(--hn-err);
+}
+.hn-btn.danger {
+  background: var(--hn-bg-surface);
+}
+
+/* 원본은 860px 이하에서 사이드바를 숨기기만 하므로 같은 내용을 대화상자로 연다. */
+.hn-shell {
+  height: 100dvh;
+}
+.itoc-menu-btn {
+  display: none;
+}
+@media (max-width: 860px) {
+  .itoc-menu-btn {
+    display: inline-flex;
+  }
+  .hn-frame {
+    margin: 0;
+    border: 0;
+    border-radius: 0;
+  }
+}
+
+dialog.itoc-dialog {
+  margin: auto;
+  padding: 0;
+  width: min(560px, calc(100vw - 32px));
+  max-height: calc(100dvh - 32px);
+  overflow: auto;
+  color: var(--hn-text);
+  background: var(--hn-bg-panel);
+  border: 1px solid var(--hn-line);
+  border-radius: var(--hn-r-dialog);
+  box-shadow: var(--hn-shadow-3);
+}
+dialog.itoc-drawer {
+  margin: 0;
+  width: min(280px, 85vw);
+  height: 100dvh;
+  max-height: none;
+  border-radius: 0;
+  background: var(--hn-bg-side);
+}
+dialog.itoc-drawer .hn-side {
+  display: flex;
+  height: 100%;
+}
+dialog.itoc-dialog::backdrop {
+  background: var(--hn-overlay);
+}

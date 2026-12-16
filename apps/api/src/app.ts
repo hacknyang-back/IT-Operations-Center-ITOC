@@ -5,7 +5,7 @@ import {
   serializerCompiler,
   validatorCompiler,
 } from '@fastify/type-provider-zod';
-import type { ErrorResponse } from '@itoc/shared';
+import { type ErrorCode, type ErrorResponse, ERRORS } from '@itoc/shared';
 import Fastify, { type FastifyError, type FastifyServerOptions } from 'fastify';
 import { z } from 'zod';
 import { createDb, type Db } from './db/client.ts';
@@ -37,45 +37,25 @@ export function buildApp({ databaseUrl, ...auth }: AppOptions, options: FastifyS
   app.addHook('onClose', () => db.$client.end());
 
   app.setErrorHandler((err: FastifyError, req, reply) => {
+    const send = (code: ErrorCode, details?: unknown) =>
+      reply
+        .code(ERRORS[code].status)
+        .send({ error: { code, message: ERRORS[code].ko, details } } satisfies ErrorResponse);
     if (hasZodFastifySchemaValidationErrors(err)) {
-      return reply.code(400).send({
-        error: {
-          code: 'VALIDATION_ERROR',
-          message: '입력값을 확인해 주세요.',
-          details: err.validation.map((v) => ({ path: v.instancePath, message: v.message })),
-        },
-      } satisfies ErrorResponse);
+      const details = err.validation.map((v) => ({ path: v.instancePath, message: v.message }));
+      return send('VALIDATION_ERROR', details);
     }
-    if (err instanceof AppError) {
-      return reply
-        .code(err.statusCode)
-        .send({ error: { code: err.code, message: err.message } } satisfies ErrorResponse);
-    }
+    if (err instanceof AppError) return send(err.code, err.details);
     const status = err.statusCode ?? 500;
-    if (status === 429) {
-      return reply.code(429).send({
-        error: {
-          code: 'TOO_MANY_REQUESTS',
-          message: '요청이 너무 많습니다. 잠시 후 다시 시도해 주세요.',
-        },
-      } satisfies ErrorResponse);
-    }
-    if (status >= 400 && status < 500) {
-      return reply.code(status).send({
-        error: { code: err.code ?? 'BAD_REQUEST', message: '요청을 처리할 수 없습니다.' },
-      } satisfies ErrorResponse);
-    }
+    if (status === 429) return send('TOO_MANY_REQUESTS');
+    if (status >= 400 && status < 500) return send('BAD_REQUEST');
     req.log.error(err);
-    return reply.code(500).send({
-      error: { code: 'INTERNAL_ERROR', message: '서버 오류가 발생했습니다.' },
-    } satisfies ErrorResponse);
+    return send('INTERNAL_ERROR');
   });
 
-  app.setNotFoundHandler((_req, reply) =>
-    reply.code(404).send({
-      error: { code: 'NOT_FOUND', message: '요청한 대상을 찾을 수 없습니다.' },
-    } satisfies ErrorResponse),
-  );
+  app.setNotFoundHandler(() => {
+    throw new AppError('NOT_FOUND');
+  });
 
   app.register(cookie);
   app.register(rateLimit, { global: false });

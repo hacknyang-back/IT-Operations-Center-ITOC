@@ -1,12 +1,6 @@
 // DB enum, API 검증, 화면 표시가 모두 이 목록을 쓴다.
 export const USER_ROLES = ['EMPLOYEE', 'AGENT', 'LEAD', 'ADMIN'] as const;
 export type UserRole = (typeof USER_ROLES)[number];
-export const USER_ROLE_LABELS: Record<UserRole, string> = {
-  EMPLOYEE: '직원',
-  AGENT: 'IT 담당자',
-  LEAD: 'IT 팀장',
-  ADMIN: 'IT 관리자',
-};
 
 export const TICKET_KINDS = ['REQUEST', 'INTERNAL'] as const;
 export type TicketKind = (typeof TICKET_KINDS)[number];
@@ -59,7 +53,9 @@ export const IP_STATUSES = ['ASSIGNED', 'RESERVED', 'DHCP_POOL', 'DEPRECATED'] a
 export const IP_ACTIONS = ['ASSIGN', 'RELEASE', 'CHANGE', 'RESERVE'] as const;
 
 export const LOCALES = ['ko', 'en'] as const;
+export type Locale = (typeof LOCALES)[number];
 export const THEMES = ['system', 'light', 'dark'] as const;
+export type Theme = (typeof THEMES)[number];
 /** SAMPLE이면 화면에 "예시 데이터" 배지를 표시한다. */
 export const DATA_MODES = ['SAMPLE', 'LIVE'] as const;
 

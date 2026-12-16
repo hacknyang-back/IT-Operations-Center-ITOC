@@ -7,3 +7,4 @@ db/migrations/meta/
 playwright-report/
 test-results/
 .data/
+packages/hacknyang-design-system/
