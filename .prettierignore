@@ -8,3 +8,4 @@ playwright-report/
 test-results/
 .data/
 packages/hacknyang-design-system/
+packages/hacknyang-shared-foundation/

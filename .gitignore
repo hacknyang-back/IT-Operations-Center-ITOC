@@ -2,6 +2,7 @@
 .data/
 node_modules/
 dist/
+!packages/hacknyang-shared-foundation/dist/
 *.log
 playwright-report/
 test-results/
