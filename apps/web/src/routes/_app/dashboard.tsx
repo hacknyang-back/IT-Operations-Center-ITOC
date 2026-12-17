@@ -46,7 +46,7 @@ function Content({ data }: { data: DashboardData }) {
   return (
     <div className="hn-grid">
       {data.excludesSensitive && <p className="hn-guard text-sm">{t('metric.sensitive')}</p>}
-      <div className="hn-grid c4">
+      <div className="hn-metrics">
         <MetricCard metric={cards.todayReceived} caption={t('dashboard.today')} />
         <MetricCard metric={cards.todayCompleted} caption={t('dashboard.today')} />
         <MetricCard metric={cards.weekReceived} caption={week} />

@@ -1,4 +1,4 @@
-/* 디자인 시스템 컴포넌트에 크기가 고정된 곳을 밀도 토큰에 맞추고, 빠진 것만 채운다. */
+/* 공통 디자인 컴포넌트에 크기가 고정된 곳을 밀도 토큰에 맞추고, 빠진 것만 채운다. */
 .hn-btn {
   font-size: var(--hn-fs-sm);
 }
@@ -27,6 +27,20 @@ textarea.hn-input {
 }
 .hn-panel-head h2 .hn-i {
   color: var(--hn-text-3);
+}
+[data-design='ember'] .hn-panel-head h2 {
+  font-size: 16px;
+  font-weight: 640;
+  letter-spacing: -0.02em;
+}
+/* Ember는 모든 입력을 높이 38px 알약으로 만든다. 여러 줄 입력은 접히지 않게, 직원 화면은 큰 크기를 지킨다. */
+[data-design='ember'] textarea.hn-input {
+  height: auto;
+  padding-block: 10px;
+  border-radius: 16px;
+}
+[data-design='ember'] [data-density='comfortable'] .hn-input:not(textarea) {
+  height: var(--hn-h-control);
 }
 .hn-badge.brand {
   color: var(--hn-brand-text);
@@ -60,6 +74,34 @@ select.hn-input {
   box-shadow:
     var(--hn-shadow-1),
     0 0 0 1px var(--hn-line);
+}
+
+[data-design='ember'] .hn-seg a {
+  border-radius: 99px;
+  padding: 0 14px;
+}
+/* Ember는 제목 위 작은 글자를 숨긴다. ITOC에서는 요청번호·관리번호가 있는 자리라 항상 보인다. */
+[data-design='ember'] .hn-page-head .hn-eyebrow {
+  display: flex;
+}
+/* 숫자 8개가 6+2로 나뉘지 않게 한 줄에 넷까지 놓고, 설명이 없는 칸도 숫자 높이를 맞춘다. */
+[data-design='ember'] .hn-metrics > .hn-m {
+  flex-basis: max(180px, 21%);
+}
+[data-design='ember'] .hn-metrics .hn-m-num {
+  margin-top: 0;
+}
+/* "37시간 40분"처럼 긴 값이 있는 지표. 이웃 칸이나 이름과 겹치지 않을 크기로 줄인다. */
+.itoc-long > .hn-m {
+  grid-template-columns: minmax(0, 1fr);
+}
+[data-design='ember'] .itoc-long > .hn-m .hn-m-num {
+  font-size: clamp(30px, 3.4cqi, 44px);
+}
+@media (min-width: 701px) {
+  [data-design='ember'] .itoc-long > .hn-m {
+    min-width: max-content;
+  }
 }
 
 /* 고르는 칩: 라디오·체크박스를 라벨 전체로 누를 수 있게 한다. */
@@ -158,24 +200,6 @@ select.hn-input {
   background: var(--hn-bg-surface);
 }
 
-/* 원본은 860px 이하에서 사이드바를 숨기기만 하므로 같은 내용을 대화상자로 연다. */
-.hn-shell {
-  height: 100dvh;
-}
-.itoc-menu-btn {
-  display: none;
-}
-@media (max-width: 860px) {
-  .itoc-menu-btn {
-    display: inline-flex;
-  }
-  .hn-frame {
-    margin: 0;
-    border: 0;
-    border-radius: 0;
-  }
-}
-
 dialog.itoc-dialog {
   margin: auto;
   padding: 0;
@@ -188,20 +212,61 @@ dialog.itoc-dialog {
   border-radius: var(--hn-r-dialog);
   box-shadow: var(--hn-shadow-3);
 }
-dialog.itoc-drawer {
-  margin: 0;
-  width: min(280px, 85vw);
-  height: 100dvh;
-  max-height: none;
-  border-radius: 0;
-  background: var(--hn-bg-side);
-}
-dialog.itoc-drawer .hn-side {
-  display: flex;
-  height: 100%;
-}
 dialog.itoc-dialog::backdrop {
   background: var(--hn-overlay);
+}
+
+/* 직원 화면 상단. 클래식은 테두리 있는 바, Ember는 바탕 위에 알약만 놓인다. */
+.itoc-bar {
+  border-bottom: 1px solid var(--hn-line);
+  background: var(--hn-bg-panel);
+}
+.itoc-bar .hn-btn[aria-current='page'] {
+  background: var(--hn-bg-active);
+  color: var(--hn-text);
+}
+[data-design='ember'] .itoc-bar {
+  border: 0;
+  background: none;
+}
+[data-design='ember'] .itoc-bar img {
+  border-radius: 50%;
+}
+[data-design='ember'] .itoc-bar .hn-btn {
+  background: var(--hn-bg-panel);
+}
+[data-design='ember'] .itoc-bar .hn-btn[aria-current='page'] {
+  background: var(--hn-ink);
+  color: var(--hn-on-ink);
+}
+
+/* 종 아이콘 위의 읽지 않은 알림 수 */
+.itoc-unread {
+  position: absolute;
+  top: -3px;
+  right: -3px;
+  min-width: 18px;
+  padding: 0 4px;
+  border-radius: 99px;
+  background: var(--hn-err);
+  color: var(--hn-text-inv);
+  font-size: 11px;
+  line-height: 18px;
+  font-weight: 700;
+  text-align: center;
+}
+.itoc-toast {
+  position: fixed;
+  left: 50%;
+  bottom: 48px;
+  z-index: 70;
+  translate: -50% 0;
+  margin: 0;
+  padding: 10px 16px;
+  border: 1px solid var(--hn-err-ring);
+  border-radius: var(--hn-r-btn);
+  background: var(--hn-bg-surface);
+  box-shadow: var(--hn-shadow-3);
 }
 
 /* 숫자 출처(ⓘ). 누른 버튼 옆에 뜨고, 위치 지정을 모르는 브라우저에서는 화면 가운데에 뜬다. */

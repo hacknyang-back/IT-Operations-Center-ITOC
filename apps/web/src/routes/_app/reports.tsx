@@ -169,7 +169,7 @@ function Preview({ report }: { report: Report }) {
           {t('report.ownOnly')} {t('metric.sensitive')}
         </p>
       )}
-      <div className="hn-grid c4">
+      <div className="hn-metrics itoc-long">
         <MetricCard metric={summary.received} />
         <MetricCard metric={summary.completed} />
         <MetricCard metric={summary.workMinutes} />

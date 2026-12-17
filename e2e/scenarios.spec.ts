@@ -182,10 +182,10 @@ test('② 전화 요청을 대신 등록하고, 계정 업무는 본인 확인 �
 /** 지표 카드의 숫자. 같은 이름의 카드는 설명(오늘·이번 주)으로 구분한다. */
 const card = (page: Page, name: string, caption = '') =>
   page
-    .locator('.itoc-metric')
+    .locator('.hn-m')
     .filter({ has: page.getByRole('button', { name: `${name} 출처 보기`, exact: true }) })
     .filter({ hasText: caption })
-    .locator('.value');
+    .locator('.hn-m-num > *');
 const number = async (value: ReturnType<typeof card>) =>
   Number((await value.innerText()).replaceAll(',', ''));
 
@@ -229,7 +229,7 @@ test('③ 자체 정기점검이 대시보드와 보고서에 반영된다', asy
   await resolve(agent, '이상 없음');
 
   await agent.getByRole('link', { name: '대시보드' }).click();
-  await agent.locator('.itoc-metric').first().waitFor();
+  await agent.locator('.hn-m').first().waitFor();
   expect(await number(card(agent, '접수', '오늘'))).toBe(before.received + 1);
   expect(await number(card(agent, '완료', '오늘'))).toBe(before.completed + 1);
 

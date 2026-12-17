@@ -26,7 +26,7 @@ export default defineConfig({
       allow: [
         '.',
         '../../packages/shared',
-        '../../packages/hacknyang-design-system',
+        '../../packages/hacknyang-shared-foundation',
         '../../node_modules',
       ],
     },

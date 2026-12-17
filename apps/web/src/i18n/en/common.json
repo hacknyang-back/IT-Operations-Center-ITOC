@@ -6,9 +6,6 @@
     "ADMIN": "IT admin"
   },
   "nav": {
-    "label": "Main menu",
-    "open": "Open menu",
-    "close": "Close menu",
     "tickets": "Requests & work",
     "register": "Register work",
     "portal": "Employee portal",
@@ -24,6 +21,11 @@
   "theme": {
     "toDark": "Switch to dark mode",
     "toLight": "Switch to light mode"
+  },
+  "design": {
+    "label": "Appearance",
+    "ember": "Ember",
+    "classic": "Classic"
   },
   "language": "Language",
   "sampleData": "Sample data",

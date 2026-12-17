@@ -1,10 +1,9 @@
 @import 'tailwindcss';
-/* 순서: 글꼴 → 토큰 → 브랜드 → 컴포넌트 (디자인 시스템 README) */
-@import '../../../packages/hacknyang-design-system/css/hn-fonts.css';
-@import '../../../packages/hacknyang-design-system/css/hn-tokens.css';
+/* 공통 디자인(HackNyang Shared Foundation)은 components 레이어에 넣어, 아래 ITOC 값과 Tailwind 유틸리티로 조정할 수 있게 한다. */
+@import '../../../packages/hacknyang-shared-foundation/dist/hn-fonts.css';
+@import '../../../packages/hacknyang-shared-foundation/dist/hn-foundation.css' layer(components);
 @import './styles/brand-itoc.css';
-/* components 레이어에 넣어 Tailwind 유틸리티로 배치를 조정할 수 있게 한다. */
-@import '../../../packages/hacknyang-design-system/css/hn-components.css' layer(components);
+@import './styles/tokens-itoc.css';
 @import './styles/components-itoc.css' layer(components);
 
 /* 색·글자 크기·반경은 디자인 시스템 토큰만 쓸 수 있다(Tailwind 기본 팔레트 제거). */

@@ -6,9 +6,6 @@
     "ADMIN": "IT 관리자"
   },
   "nav": {
-    "label": "주 메뉴",
-    "open": "메뉴 열기",
-    "close": "메뉴 닫기",
     "tickets": "요청·업무",
     "register": "업무 등록",
     "portal": "직원 접수 화면",
@@ -24,6 +21,11 @@
   "theme": {
     "toDark": "다크 모드로 전환",
     "toLight": "라이트 모드로 전환"
+  },
+  "design": {
+    "label": "화면 모드",
+    "ember": "Ember",
+    "classic": "클래식"
   },
   "language": "언어",
   "sampleData": "예시 데이터",

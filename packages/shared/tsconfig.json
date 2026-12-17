@@ -1,1 +1,4 @@
-{ "extends": "../../tsconfig.base.json", "include": ["**/*.ts"] }
+{
+  "extends": "../../tsconfig.base.json",
+  "include": ["**/*.ts", "../../apps/web/src/hn-foundation.d.ts"]
+}

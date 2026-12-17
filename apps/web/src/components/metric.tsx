@@ -5,6 +5,7 @@ import { type ReactNode, useId } from 'react';
 import { useTranslation } from 'react-i18next';
 import { formatDateTime } from '@/lib/format';
 import { formatMetric } from '@/lib/reports';
+import { L } from '../../../../packages/hacknyang-shared-foundation/dist/hn-foundation.esm.js';
 
 /** 서버가 만든 근거 목록 주소로 이동한다. 새 탭으로 열기도 된다. */
 function SourceLink({
@@ -98,16 +99,25 @@ export function MetricCard({
   state?: 'warn' | 'crit';
 }) {
   const { t } = useTranslation('enums');
+  const alert = metric.value ? state : undefined;
   return (
-    <div className="hn-panel hn-metric itoc-metric" data-state={metric.value ? state : undefined}>
+    <div className="hn-panel hn-metric hn-m" data-kind="value" data-state={alert}>
       <div className="main">
         <div className="label">
           {t(`metric.${metric.metric}`)}
           <MetricInfo metric={metric} />
         </div>
-        <MetricValue metric={metric} className="value no-underline" />
-        {caption && <small className="text-xs text-fg-2">{caption}</small>}
+        {alert && (
+          <div className="state">
+            <span className={`hn-dot ${alert === 'crit' ? 'err' : 'warn'}`} />
+            <b>{L(alert)}</b>
+          </div>
+        )}
       </div>
+      <b className="hn-m-num">
+        <MetricValue metric={metric} className="no-underline" />
+      </b>
+      {caption && <div className="foot">{caption}</div>}
     </div>
   );
 }
