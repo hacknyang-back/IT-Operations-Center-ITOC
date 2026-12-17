@@ -155,9 +155,10 @@ export async function submit(
       const employeeId = found && compact(found.name) === compact(name) ? found.id : undefined;
       const departmentId = await findDepartment(tx, departmentName);
 
+      // 직원 대장과 연결됐는지에 따라 기준이 달라지면 이름이 맞는지 드러나므로, 항상 적은 이름으로 센다.
       const sameRequester = and(
         eq(tickets.channel, 'PORTAL'),
-        employeeId ? eq(tickets.requesterId, employeeId) : eq(tickets.requesterName, name),
+        sql`lower(regexp_replace(${tickets.requesterName}, '\\s', '', 'g')) = ${compact(name)}`,
       );
       const since = (minutes: number) =>
         gt(tickets.createdAt, sql`now() - make_interval(mins => ${minutes})`);

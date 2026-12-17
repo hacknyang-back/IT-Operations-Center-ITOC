@@ -254,6 +254,19 @@ describe('접수', () => {
     );
   });
 
+  it('중복 검사의 답으로 사번의 이름이 맞는지 알아낼 수 없다', async () => {
+    const other = await createEmployee(app.db, { name: '박정답' });
+    const answers = async (name: string) => {
+      const body = { employeeNo: other.employeeNo, title: `이름 맞히기 ${name}` };
+      const spaced = `${name.slice(0, 1)} ${name.slice(1)}`;
+      await submit(browser(), { ...body, name });
+      const again = form({ ...body, name: spaced, confirmDuplicate: false });
+      return code(await browser().send('POST', '/tickets', again));
+    };
+    expect(await answers('박정답')).toBe('DUPLICATE_REQUEST');
+    expect(await answers('박오답')).toBe('DUPLICATE_REQUEST');
+  });
+
   it('본인 것이 아닌 장비는 붙일 수 없다', async () => {
     const other = await createEmployee(app.db);
     const body = form({ employeeNo: other.employeeNo, assetIds: [pc] });
