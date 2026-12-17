@@ -36,6 +36,7 @@ function AppLayout() {
   const { user } = Route.useRouteContext();
   const router = useRouter();
   const mount = useRef<HTMLDivElement>(null);
+  const focused = useRef<Element>(null);
   // 언어가 바뀌어 틀을 다시 만들어도 입력 중인 본문은 그대로 남는다.
   const [slots] = useState(() => ({
     main: document.createElement('main'),
@@ -78,7 +79,10 @@ function AppLayout() {
     const paint = () => shell.setActive(activeNav(router.state.location.pathname));
     paint();
     const unsubscribe = router.subscribe('onResolved', paint);
+    // 언어 버튼처럼 틀을 다시 만들게 한 요소에 포커스를 돌려준다.
+    if (focused.current instanceof HTMLElement) focused.current.focus();
     return () => {
+      focused.current = document.activeElement;
       unsubscribe();
       shell.destroy();
     };

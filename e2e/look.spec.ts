@@ -32,6 +32,7 @@ test('IT팀은 화면 4모드를 바꿔도 입력이 남고, 새로고침해도 
   await page.getByRole('button', { name: 'English' }).click();
   await expect(page.getByRole('link', { name: 'Register work' })).toBeVisible();
   await expect(page.getByLabel('Title')).toHaveValue('작성 중인 업무');
+  await expect(page.getByRole('button', { name: 'English' })).toBeFocused();
   await page.getByRole('button', { name: '한국어' }).click();
 
   await page.reload();
