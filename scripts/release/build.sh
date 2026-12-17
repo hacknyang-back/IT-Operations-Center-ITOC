@@ -16,7 +16,7 @@ tree=$stage/$name
 
 pnpm build
 git archive --prefix="$name/" HEAD \
-  VERSION NOTICE package.json pnpm-lock.yaml pnpm-workspace.yaml \
+  VERSION LICENSE NOTICE package.json pnpm-lock.yaml pnpm-workspace.yaml \
   apps/api/package.json apps/api/src apps/web/package.json packages db/migrations deploy | tar -x -C "$stage"
 (cd "$tree" && pnpm install --prod --frozen-lockfile --prefer-offline --filter '@itoc/api...')
 cp -r apps/web/dist "$tree/apps/web/dist"
