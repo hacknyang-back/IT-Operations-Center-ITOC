@@ -3,6 +3,7 @@
 최신이 위. 시각과 커밋은 `git log` 기준(KST).
 
 ## 2026-12-17 · v1.0.0 릴리스 준비 · 커밋 0106b7b부터
+- 막힌 점과 해결: 이름에 웹에서 붙여 넣은 공백(U+00A0)이 있으면 중복 접수 확인이 빠짐(Node와 PostgreSQL의 공백 기준이 다름) → 양쪽 모두 DB에서 정리(`bec3d92`)
 - 한 일: 버전 1.0.0, Apache-2.0 라이선스, README 전면 개편과 실제 화면, 학생 프로젝트 안내서, 새 서버 기준 설치 안내, 문서 사이의 모순 정리
 - 결정: PDF용 Chromium이 든 설치 묶음은 공개하지 않고 소스 묶음만 올림 ([DECISIONS.md](docs/DECISIONS.md))
 - 검증: [VERIFICATION.md](VERIFICATION.md)의 v1.0.0 기록
