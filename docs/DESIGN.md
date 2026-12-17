@@ -29,7 +29,7 @@
 | 인증 | 자체 계정 + **DB 세션 테이블** (랜덤 토큰, DB엔 SHA-256 해시 저장), **argon2id** 비밀번호 | 계정 비활성화 시 즉시 세션 폐기 가능. AD 연동은 `AuthProvider` 인터페이스로 확장 지점만 둔다. |
 | 프론트엔드 | **React 19 + Vite + TypeScript** | SPA로 충분(SEO 불필요). 빌드 산출물을 nginx가 정적 서빙. |
 | 라우팅/데이터 | **TanStack Router + TanStack Query** | 타입 안전 라우팅, 캐시. 표의 정렬·필터·페이지는 서버가 처리하므로 표 라이브러리는 쓰지 않는다. |
-| UI | **HackNyang Design System 1.0.0**(LAC 원본 패키지) + Tailwind(토큰 매핑). 대화상자는 네이티브 `<dialog>`. 부족하면 shadcn/ui를 토큰에 연결해 추가 | 제품군 통일감, 라이트/다크·교육형 컴포넌트 기본 제공. 폰트는 Pretendard·JetBrains Mono **자체 호스팅**. |
+| UI | **HackNyang Shared Foundation 1.0.0**(토큰·컴포넌트·공통 틀, HADS 1.0.0 포함) + Tailwind(토큰 매핑). Ember·클래식 × 라이트·다크 4모드. IT팀 화면은 공통 틀 `createShell`, 직원 화면은 상단 바만 ITOC가 그린다. 대화상자는 네이티브 `<dialog>`. 부족하면 shadcn/ui를 토큰에 연결해 추가 | 제품군 통일감, 라이트/다크·교육형 컴포넌트 기본 제공. 폰트는 Pretendard·JetBrains Mono **자체 호스팅**. |
 | i18n | **react-i18next** (ko/en) | 서버 오류는 코드 + 두 언어 메시지(`packages/shared/errors.ts`). |
 | 보안 점검 | Semgrep, eslint-plugin-security, pnpm audit, OSV-Scanner, Gitleaks, OWASP ZAP, ClamAV, systemd-analyze security, sslscan | 세부 기준은 `QUALITY_GATES.md` 3절. Phase 6. |
 | UI 감사 | **Playwright + axe-core** | 1440/768/390 × 라이트/다크 × ko/en. Phase 1.5부터. |
@@ -648,6 +648,7 @@ employees(직원) ─requester─▶ tickets ◀─ticket_assets─▶ assets �
 ---
 
 ## 변경 기록
+- v1.7 (2026-12-17): HackNyang Shared Foundation 1.0.0 적용, 화면 4모드(사용자 지시). 레이아웃 선택은 브라우저에만 저장해 DB·API는 바뀌지 않음
 - v1.6 (2026-12-17): 직원 접수를 위치·부서·이름·내선·문제 내용 5개 항목으로 확정(사용자 지시). 사번은 선택. 마이그레이션 0006은 빈 칸(NULL 허용) 하나만 추가
 - v1.5 (2026-12-16): **직원 간편 접수 + IT팀 전용 관리**로 확정(사용자 지시) — `employees`/`users` 분리, 직원 로그인 폐지, 4.1절 확인코드·세션·중복 방지·본인 확인, 표 라이브러리 제외. 마이그레이션 0004·0005는 기존 데이터를 보존하며 옮긴다
 - v1.4 (2026-12-16): Phase 1.5 반영 — shadcn 컴포넌트 제거, 공용 오류 표, `PATCH /api/auth/me`(언어·테마)

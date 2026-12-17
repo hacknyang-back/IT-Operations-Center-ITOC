@@ -2,6 +2,12 @@
 
 최신이 위. 시각과 커밋은 `git log` 기준(KST).
 
+## 2026-12-17 · Shared Foundation 1.0.0 적용 · 커밋 ec990d5
+- 한 일: 공통 틀·토큰·컴포넌트 적용, 4모드, 메뉴 어댑터(`apps/web/src/lib/nav.ts`), 4모드 E2E
+- 막힌 점과 해결: Ember가 제목 위 요청번호를 숨김, 여러 줄 입력을 38px로 접음, "37시간 40분" 같은 값이 겹침 → 모두 `components-itoc.css`에서 덮어씀(공통 저장소에 알릴 내용)
+- 결정: [DECISIONS.md](docs/DECISIONS.md)의 2026-12-17 항목들
+- 검증: [VERIFICATION.md](VERIFICATION.md)의 `ec990d5` 기록
+
 ## 2026-12-17 · Phase 6 Security & Trust와 보안 점검 · 커밋 0f8d9bf..6392710
 - 한 일: `/trust`·`/security` 화면, `/api/health`의 `codeCommit`(빌드 불일치 경고), 15개 분야 점검 실행기, 도구 설치 스크립트, 역할별 ZAP, 관리자 권한이 필요한 점검 스크립트
 - 막힌 점과 해결: ZAP 요청 수 집계(`stats`가 비어 있음) → 스캔 메시지를 직접 셈. 직원 역할이 담당자 API를 때려 77%가 401 → 역할별 범위로 나눔. 속도 제한이 접수 API 요청의 87%를 막음 → 시험 서버에서만 끄는 스위치(운영에서는 서버가 시작되지 않음)

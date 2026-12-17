@@ -16,6 +16,7 @@
 - [x] 일괄 검증 — E2E ①~⑧, UI 감사, 보안 점검 — 2026-12-16 (ZAP·ClamAV는 `sudo`가 필요해 BLOCKED)
 - [x] 6. 보안·운영 (Security & Trust, 보안 점검, 배포) — 2026-12-17. 단, 운영 첨부 파일 악성코드 검사·백업 복원 비교(sudo)와 첫 업그레이드는 사용자 실행 대기
 - [x] 직원 접수를 5개 항목(위치·부서·이름·내선·문제 내용)으로 확정 — 2026-12-17. 개발 DB까지만 적용, 운영은 업그레이드 전
+- [x] HackNyang Shared Foundation 1.0.0 적용, 화면 4모드 — 2026-12-17. 개발 환경까지만, 운영은 `a63aeb3` 그대로. UI 감사는 아직 다시 하지 않음(RETEST NEEDED)
 - [ ] 7. 검증·릴리스
 
 각 Phase의 내용과 종료 조건은 `docs/MASTER_PROMPT.md` 6절, 검증 결과는 `VERIFICATION.md`.
@@ -35,7 +36,7 @@
 | ⑩ | 동시 10명 부하 시험 실측 | NOT TESTED |
 
 ## 다음 세션 첫 작업
-[docs/PROGRESS.md](docs/PROGRESS.md)의 "다음 작업"부터 이어서 한다. 새 화면은 `apps/web/src/routes/_app.tsx`의 `NAV`, i18n 파일 두 개(ko·en), `scripts/ui-audit.ts`의 `ROUTES`에 함께 등록한다.
+[docs/PROGRESS.md](docs/PROGRESS.md)의 "다음 작업"부터 이어서 한다. 새 화면은 `apps/web/src/lib/nav.ts`의 `NAV`, i18n 파일 두 개(ko·en), `scripts/ui-audit.ts`의 `ROUTES`에 함께 등록한다.
 
 ### 개발 메모
 - API 앱은 `buildApp(databaseUrl)`(`apps/api/src/app.ts`)로 만들고 테스트는 `app.inject`를 쓴다. 테스트 DB는 실행마다 초기화되며 앱은 `itoc_app` 권한으로 접속한다.

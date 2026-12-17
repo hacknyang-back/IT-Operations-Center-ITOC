@@ -2,7 +2,7 @@
 
 구현된 기능만 등록한다. 실측은 실제 앱을 브라우저로 직접 조작해 확인한 것으로, 자동 테스트와 따로 센다. 지금까지의 실측은 시험 DB(`itoc_test`)의 예시 데이터로 했고, 적힌 커밋 시점의 결과다. Phase 7에서 최종 커밋으로 전수 실측한다.
 
-요약(2026-12-17): 기능 45개 중 26개 실측 PASS, 19개 NOT TESTED. 자동 테스트는 화면·API 기능 38개에 모두 있고, 운영 기능 4개는 예행 스크립트로 확인한다.
+요약(2026-12-17): 기능 46개 중 27개 실측 PASS, 19개 NOT TESTED. 자동 테스트는 화면·API 기능 39개에 모두 있고, 운영 기능 4개는 예행 스크립트로 확인한다.
 
 | ID | 기능 | 역할 | 화면 경로 | API | 자동 테스트 | 실측 판정 | 날짜·커밋 | 비고 |
 |---|---|---|---|---|---|---|---|---|
@@ -12,6 +12,7 @@
 | F-AUTH-04 | 첫 로그인 비밀번호 변경 강제 | IT팀 | /change-password | 다른 API는 403 | authz.matrix.test.ts, e2e/auth.spec.ts | NOT TESTED |  |  |
 | F-AUTH-05 | 5회 실패 시 10분 잠금, IP당 시도 제한 | IT팀 | /login | POST /api/auth/login | auth.test.ts | NOT TESTED |  |  |
 | F-UI-01 | 한국어/English, 라이트/다크 (계정에 저장) | 전체 | 상단바 | PATCH /api/auth/me | auth.test.ts, UI 감사 | PASS | 2026-12-16 · 596a26b |  |
+| F-UI-02 | 화면 레이아웃 Ember·클래식 (브라우저에 저장) | 전체 | 상단바 | 없음 | e2e/look.spec.ts | PASS | 2026-12-17 · ec990d5 | 개발 DB의 예시 데이터 |
 | F-REQ-01 | 간편 접수 (위치·부서·이름·내선·문제 내용. 선택: 사번 조회, 장비, 유형, 첨부) | 직원 | / | GET /api/intake/context, POST /api/intake/{employee,tickets} | intake.test.ts, e2e/scenarios.spec.ts | PASS | 2026-12-17 | 개발 DB에서 접수부터 종결까지 조작 |
 | F-REQ-02 | 요청번호 + 확인코드로 조회 | 직원 | /lookup, /requests/:no | POST /api/intake/access | intake.test.ts, e2e/scenarios.spec.ts | PASS | 2026-12-16 · 23e6b2d | D-1 |
 | F-REQ-03 | 같은 브라우저에서 내 요청 보기·지우기 | 직원 | / | GET·DELETE /api/intake/tickets | intake.test.ts, e2e/scenarios.spec.ts | PASS | 2026-12-16 · 23e6b2d |  |
