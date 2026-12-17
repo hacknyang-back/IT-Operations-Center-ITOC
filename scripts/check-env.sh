@@ -19,7 +19,7 @@ pgv=$(psql --version 2>/dev/null | grep -o '[0-9]\+' | head -1)
 if [ "${pgv:-0}" -ge 16 ]; then ok "psql ${pgv}"; else ng "PostgreSQL 16+ 클라이언트"; fi
 chk "postgresql 서비스 실행"    systemctl is-active --quiet postgresql
 if [ -n "${DATABASE_OWNER_URL:-}" ]; then
-  chk "DB 접속(itoc, owner)"   psql "$DATABASE_OWNER_URL" -tAc 'select 1'
+  chk "개발 DB 접속(owner)"   psql "$DATABASE_OWNER_URL" -tAc 'select 1'
   chk "확장 btree_gist/pg_trgm/citext" bash -c "[ \$(psql '$DATABASE_OWNER_URL' -tAc \"select count(*) from pg_extension where extname in ('btree_gist','pg_trgm','citext')\") = 3 ]"
 else ng ".env 의 DATABASE_OWNER_URL 없음"; fi
 if [ -n "${TEST_DATABASE_URL:-}" ]; then chk "DB 접속(itoc_test)" psql "$TEST_DATABASE_URL" -tAc 'select 1'; else ng ".env 의 TEST_DATABASE_URL 없음"; fi

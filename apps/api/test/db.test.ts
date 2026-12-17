@@ -44,24 +44,20 @@ describe('마이그레이션 결과', () => {
 });
 
 describe('assertResettable', () => {
-  const dev = 'postgresql://u:p@localhost:5432/itoc';
-
-  it('로컬 개발·테스트 DB만 허용한다', () => {
-    expect(() => assertResettable(dev, false)).not.toThrow();
-    expect(() => assertResettable('postgresql://u:p@localhost/itoc_test', true)).not.toThrow();
+  it.each(['itoc_dev', 'itoc_test'])('로컬 %s는 허용한다', (database) => {
+    expect(() => assertResettable(`postgresql://u:p@localhost:5432/${database}`)).not.toThrow();
   });
 
   it.each([
-    ['운영 환경', dev, true, /운영 환경/],
-    ['원격 호스트', 'postgresql://u:p@10.0.0.5/itoc', false, /로컬 DB가 아니므로/],
+    ['운영 DB', 'postgresql://u:p@localhost:5432/itoc', /대상이 아닌 DB/],
+    ['다른 DB', 'postgresql://u:p@localhost/postgres', /대상이 아닌 DB/],
+    ['원격 호스트', 'postgresql://u:p@10.0.0.5/itoc_dev', /로컬 DB가 아니므로/],
     [
       '쿼리로 호스트 우회',
-      'postgresql://u:p@localhost/itoc?host=10.0.0.5',
-      false,
+      'postgresql://u:p@localhost/itoc_dev?host=10.0.0.5',
       /로컬 DB가 아니므로/,
     ],
-    ['다른 DB', 'postgresql://u:p@localhost/postgres', false, /대상이 아닌 DB/],
-  ])('%s는 거부한다', (_name, url, isProduction, message) => {
-    expect(() => assertResettable(url, isProduction)).toThrow(message);
+  ])('%s는 거부한다', (_name, url, message) => {
+    expect(() => assertResettable(url)).toThrow(message);
   });
 });

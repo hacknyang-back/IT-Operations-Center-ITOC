@@ -1,0 +1,69 @@
+#!/usr/bin/env bash
+# 운영 점검. 사용법: sudo itoc doctor
+HERE=$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" && pwd)
+. "$HERE/lib.sh"
+trap - ERR
+set +e # 하나가 실패해도 끝까지 점검한다.
+[ "${1:-}" = doctor ] || die "사용법: sudo itoc doctor"
+
+good=0 warn=0 bad=0
+ok() { echo "✅ $1"; good=$((good + 1)); }
+meh() { echo "⚠️  $1"; warn=$((warn + 1)); }
+ng() { echo "❌ $1"; bad=$((bad + 1)); }
+check() { local name=$1; shift; if "$@" >/dev/null 2>&1; then ok "$name"; else ng "$name"; fi; }
+env_of() { sed -n "s/^$2=//p" "$ETC/$1.env"; }
+REL=$(readlink -f "$APP/current")
+commit=$(release_commit "$REL")
+
+for unit in postgresql nginx itoc-api itoc-backup.timer; do
+  check "$unit 실행 중" systemctl is-active --quiet "$unit"
+  check "$unit 부팅할 때 자동 시작" systemctl is-enabled --quiet "$unit"
+done
+
+health=$(curl -fsS --max-time 5 --cacert "$APP/itoc-ca.crt" https://localhost/api/health 2>&1)
+if grep -q "\"commit\":\"$commit\"" <<<"$health"; then ok "HTTPS 접속과 버전 $(cat "$REL/VERSION") ($commit)"; else ng "HTTPS 접속: $health"; fi
+headers=$(curl -fsSI --max-time 5 --cacert "$APP/itoc-ca.crt" https://localhost/ 2>&1)
+if grep -qi '^content-security-policy:' <<<"$headers"; then ok "보안 헤더(CSP)"; else ng "보안 헤더(CSP)"; fi
+if ss -ltnH 'sport = :3000' | awk '{print $4}' | grep -qv '^127\.0\.0\.1:'; then ng "API가 nginx를 거치지 않고 외부에 열려 있음"; else ok "API는 서버 안에서만 열림"; fi
+
+# 운영 API 계정으로 직접 접속해 확인한다.
+app_sql() { PGPASSWORD=$(env_of admin APP_PW) psql -X -v ON_ERROR_STOP=1 -h localhost -p "$(env_of backup PGPORT)" -U itoc_prod_app -d itoc -qtA -c "$1" 2>&1; }
+if [[ $(app_sql 'select count(*) from users') =~ ^[0-9]+$ ]]; then ok "DB 접속(API 계정)"; else ng "DB 접속(API 계정)"; fi
+app_sql 'update tickets set title = title where false' >/dev/null && ok "API 계정이 요청을 수정할 수 있음" || ng "API 계정의 쓰기 권한이 없음"
+if app_sql 'update audit_logs set action = action where false' >/dev/null || app_sql 'delete from audit_logs where false' >/dev/null; then
+  ng "감사 로그를 고칠 수 있음"
+else ok "감사 로그는 고칠 수 없음"; fi
+if [ "$(psql_admin -c "select bool_or(has_database_privilege(rolname, 'itoc', 'CONNECT')) from pg_roles where rolname in ('itoc_owner', 'itoc_app')")" = f ]; then
+  ok "개발 계정은 운영 DB에 접속할 수 없음"
+else ng "개발 계정이 운영 DB에 접속할 수 있음"; fi
+applied=$(psql_admin -d itoc -c 'select count(*) from drizzle.__drizzle_migrations')
+expected=$(grep -c '"tag"' "$REL/db/migrations/meta/_journal.json")
+if [ "$applied" = "$expected" ]; then ok "마이그레이션 $applied/$expected"; else ng "마이그레이션 $applied/$expected"; fi
+
+free=$(df -BG --output=avail "$VAR" | tail -1 | tr -dc 0-9)
+if [ "$free" -ge 10 ]; then ok "디스크 여유 ${free}GB"; elif [ "$free" -ge 3 ]; then meh "디스크 여유 ${free}GB"; else ng "디스크 여유 ${free}GB"; fi
+mode=$(stat -c '%a %U' "$VAR/attachments")
+if [ "$mode" = "750 itoc" ]; then ok "첨부 폴더 권한"; else ng "첨부 폴더 권한: $mode (750 itoc이어야 함)"; fi
+if [ -z "$(find "$ETC" -type f \( -name '*.env' -o -name '*.key' \) -perm /077)" ]; then ok "비밀 파일은 root만 읽음"; else ng "비밀 파일 권한이 느슨함: $ETC"; fi
+
+last=$(find "$BACKUPS" -maxdepth 1 -type d -name '2*' | sort | tail -1)
+if [ -z "$last" ]; then ng "백업이 없음"; else
+  hours=$((($(date +%s) - $(stat -c %Y "$last")) / 3600))
+  text="마지막 백업 $(basename "$last") (${hours}시간 전, $(du -sh "$last" | cut -f1))"
+  if [ "$hours" -le 26 ]; then ok "$text"; else ng "$text"; fi
+  if [ -z "$(find "$last" -type f -perm /077)" ]; then ok "백업 파일은 root만 읽음"; else ng "백업 파일 권한"; fi
+fi
+end=$(openssl x509 -in "$ETC/tls/server.crt" -noout -enddate | cut -d= -f2)
+days=$((($(date -d "$end" +%s) - $(date +%s)) / 86400))
+if [ "$days" -gt 30 ]; then ok "인증서 만료까지 ${days}일"; elif [ "$days" -gt 0 ]; then meh "인증서 만료까지 ${days}일. make-cert.sh를 다시 실행하세요"; else ng "인증서 만료됨"; fi
+for ip in $(hostname -I); do
+  [[ $ip == *.* ]] || continue
+  if openssl x509 -in "$ETC/tls/server.crt" -noout -checkip "$ip" | grep -q 'does match'; then ok "인증서에 $ip 포함"; else meh "인증서에 $ip 이(가) 없음. make-cert.sh를 다시 실행하세요"; fi
+done
+if [ "$(timedatectl show -p Timezone --value)" = Asia/Seoul ]; then ok "시간대 Asia/Seoul"; else ng "시간대가 Asia/Seoul이 아님"; fi
+check "설치 파일 SHA256 일치" bash -c "cd '$REL' && sha256sum --check --quiet --strict SHA256SUMS"
+check "PDF 보고서 만들기" systemctl start itoc-pdf-check
+
+echo "-----"
+echo "정상 $good · 경고 $warn · 실패 $bad"
+[ "$bad" -eq 0 ]

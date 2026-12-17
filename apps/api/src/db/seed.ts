@@ -628,9 +628,10 @@ export function generateSeed({ seed, now, passwordHash, categories, slaMinutes }
 
 export async function seedDatabase(
   ownerUrl: string,
-  options: { password: string; seed?: number; now?: Date },
+  options: { password: string; seed?: number; now?: Date; firstInstall?: boolean },
 ) {
-  assertResettable(ownerUrl);
+  // 운영 최초 설치(first-install.ts)만 예외다. 사용자가 있는 DB는 아래에서 항상 거부한다.
+  if (!options.firstInstall) assertResettable(ownerUrl);
   if (options.password.length < 10) throw new Error('SEED_PASSWORD는 10자 이상이어야 합니다.');
   const db = createDb(ownerUrl, (err) => {
     throw err;

@@ -353,7 +353,7 @@ export function toReportPdf(input: ReportFileInput): Promise<Buffer> {
   return job;
 }
 
-async function renderPdf(html: string): Promise<Buffer> {
+export async function renderPdf(html: string): Promise<Buffer> {
   const browser = await chromium.launch({ chromiumSandbox: true });
   try {
     // 사용자가 입력한 제목이 들어가므로 스크립트와 외부 요청을 모두 막는다.

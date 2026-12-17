@@ -1,6 +1,7 @@
 import { findTransition, type TicketStatus } from '@itoc/shared';
 import { count, eq } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
+import { createFirstAdmin } from '../src/db/first-install.ts';
 import { resetDatabase } from '../src/db/reset.ts';
 import * as s from '../src/db/schema.ts';
 import { generateSeed, seedDatabase } from '../src/db/seed.ts';
@@ -100,6 +101,27 @@ describe('generateSeed', () => {
       if (!a.returnedAt) continue;
       const next = rows.assetAssignments.find((b) => b.assetId === a.assetId && !b.returnedAt);
       expect(a.returnedAt.getTime()).toBeLessThan(Number(next?.assignedAt ?? Infinity));
+    }
+  });
+});
+
+describe('createFirstAdmin', () => {
+  it('빈 DB에 관리자 하나만 만들고, 다시 실행하면 거부한다', async () => {
+    await resetDatabase(testOwnerUrl);
+    await createFirstAdmin(testOwnerUrl, 'first-password');
+    const db = connectApp();
+    try {
+      const [admin, ...others] = await db.select().from(s.users);
+      expect(others).toEqual([]);
+      expect(admin).toMatchObject({ loginId: 'admin', role: 'ADMIN', mustChangePassword: true });
+      expect(await verifyPassword(admin?.passwordHash ?? '', 'first-password')).toBe(true);
+      expect((await db.select().from(s.appSettings))[0]?.dataMode).toBe('LIVE');
+      await expect(createFirstAdmin(testOwnerUrl, 'first-password')).rejects.toThrow(/이미/);
+      await expect(
+        seedDatabase(testOwnerUrl, { password: 'first-password', firstInstall: true }),
+      ).rejects.toThrow(/이미/);
+    } finally {
+      await db.$client.end();
     }
   });
 });

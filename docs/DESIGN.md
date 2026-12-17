@@ -76,8 +76,8 @@ itoc/
 ├─ packages/hacknyang-design-system/  LAC 원본 그대로 + UPSTREAM.md
 ├─ scripts/         ui-audit.ts, security/, release/
 ├─ db/              migrations/ (시드는 apps/api/src/db/seed.ts)
-├─ deploy/          install.sh, itoc-api.service, itoc-backup.{service,timer},
-│                   nginx/itoc.conf, backup.sh, restore.sh, make-cert.sh
+├─ deploy/          split-dev-db.sh, install.sh, upgrade.sh, rollback.sh, backup.sh, restore.sh,
+│                   make-cert.sh, itoc(doctor), lib.sh, systemd/, nginx/itoc.conf
 ├─ e2e/             Playwright 시나리오 (시연 10개)
 └─ perf/            k6 스크립트, 결과 원본
 ```
@@ -526,10 +526,25 @@ employees(직원) ─requester─▶ tickets ◀─ticket_assets─▶ assets �
 ```
 요청 상세 화면에서 한 번의 API(`GET /api/tickets/:id`)로 "요청 → 노트북 → IP/VLAN"이 보여야 한다. 요청 등록 시 그 직원에게 지급된 자산(`assets.current_employee_id`)과 같은 위치의 프린터를 선택지로 자동 제시한다.
 
-### 6.8 DB 계정 분리
+### 6.8 DB와 계정 분리
+
+| DB | 용도 | 소유자 | 접속할 수 있는 계정 |
+|---|---|---|---|
+| `itoc_dev` | 개발 (`pnpm dev`) | `itoc_owner` | `itoc_owner`, `itoc_app` |
+| `itoc_test` | 자동 테스트·E2E·UI 감사 | `itoc_owner` | `itoc_owner`, `itoc_app` |
+| `itoc` | 운영 (`/opt/itoc`) | `itoc_prod_owner` | `itoc_prod_owner`, `itoc_prod_app`, `itoc_backup` (PUBLIC의 CONNECT 회수) |
 
 | 계정 | 권한 | 용도 |
 |---|---|---|
+| `itoc_owner` / `itoc_prod_owner` | 스키마 소유 | 마이그레이션 전용 |
+| `itoc_app` | SELECT/INSERT/UPDATE/DELETE (audit_logs는 SELECT/INSERT만) | 개발·테스트 API |
+| `itoc_prod_app` | `itoc_app`의 구성원으로 같은 권한을 물려받음 | 운영 API |
+| `itoc_backup` | `pg_read_all_data` | 백업 스크립트 |
+
+마이그레이션은 권한을 `itoc_app`에 준다. 운영 DB에서도 그대로 실행하되 `itoc_app`은 운영 DB에 접속할 수 없고, `itoc_prod_app`이 구성원으로서 그 권한을 쓴다. 적용된 마이그레이션을 고치지 않기 위한 구조다.
+`db:reset`은 `itoc_dev`·`itoc_test`만 허용하고 `itoc`는 항상 거부한다.
+
+---|---|---|
 | `itoc_owner` | 스키마 소유 | 마이그레이션 전용 |
 | `itoc_app` | SELECT/INSERT/UPDATE/DELETE (audit_logs는 SELECT/INSERT만) | 런타임 API |
 | `itoc_backup` | `pg_read_all_data` | 백업 스크립트 (슈퍼유저만 만들 수 있으므로 Phase 6 `deploy/` 스크립트에서 생성) |
@@ -581,8 +596,8 @@ employees(직원) ─requester─▶ tickets ◀─ticket_assets─▶ assets �
 - `GET /api/health` 응답에 `version`, `commit`, `dataMode` 포함(Security & Trust 빌드 불일치 경고, 예시 데이터 배지용).
 - 로그인 없이 열리는 API는 `POST /api/auth/login`, `GET /api/health`와 직원 접수 `/api/intake/*`(`config.access: 'requester'`)뿐이고 Phase 6에서 `trust`만 추가한다. 접수 API 중 요청 내용을 주는 것은 확인코드로 연 세션이 있어야 하며, 없으면 404다. `authz.matrix.test.ts`가 이 목록을 고정한다. 로그아웃과 `GET /api/auth/me`(세션 조회)는 로그인이 필요하며 세션이 없으면 401이다.
 - 상태 변경은 전용 엔드포인트: `POST /api/tickets/:id/transitions { to, reason, version }`.
-- 첨부 다운로드는 `GET /api/attachments/:id` → 권한 확인 후 `X-Accel-Redirect`. nginx가 없는 개발 환경에서는 API가 직접 스트리밍한다.
-- 보안: 세션 쿠키 `HttpOnly; Secure; SameSite=Lax`(`Secure`는 개발용 HTTP 접속에서만 환경변수로 끄고 운영은 항상 켠다), 변경 요청은 CSRF 토큰 헤더, 로그인 5회 실패 시 10분 잠금(잠금·없는 ID·비활성은 같은 401 응답), 세션 12시간 절대 만료, `@fastify/rate-limit`, `@fastify/helmet`, 업로드 MIME 허용목록 + 크기 제한.
+- 첨부 다운로드는 `GET /api/attachments/:id` → 권한 확인 후 API가 직접 스트리밍한다(개발·운영 동일).
+- 보안: 세션 쿠키 `HttpOnly; Secure; SameSite=Lax`(`Secure`는 개발용 HTTP 접속에서만 환경변수로 끄고 운영은 항상 켠다), 변경 요청은 CSRF 토큰 헤더, 로그인 5회 실패 시 10분 잠금(잠금·없는 ID·비활성은 같은 401 응답), 세션 12시간 절대 만료, `@fastify/rate-limit`, 보안 헤더(CSP 등)는 nginx, 업로드 MIME 허용목록 + 크기 제한.
 
 ---
 
@@ -590,18 +605,18 @@ employees(직원) ─requester─▶ tickets ◀─ticket_assets─▶ assets �
 
 | 항목 | 내용 |
 |---|---|
-| 배치 경로 | `/opt/itoc/releases/<git-sha>` + `/opt/itoc/current` 심볼릭 링크 |
-| 설정 | `/etc/itoc/itoc.env` (권한 600, DB 비밀번호·세션 시크릿) |
+| 배치 경로 | `/opt/itoc/releases/<git-sha>` + `/opt/itoc/current`·`previous` 심볼릭 링크. root 소유라 서비스 계정이 코드를 바꿀 수 없다 |
+| 설정 | `/etc/itoc/itoc.env`(API), `admin.env`(마이그레이션·최초 비밀번호), `backup.env`. 모두 root 600 |
 | 데이터 | 첨부 `/var/lib/itoc/attachments`, 백업 `/var/backups/itoc` |
-| 서비스 | `itoc-api.service` (User=itoc, `Restart=on-failure`, `After=postgresql.service`, 보안 옵션 `ProtectSystem=strict` 등) |
+| 서비스 | `itoc-api.service` (User=itoc, 127.0.0.1:3000, `Restart=on-failure`, `After=postgresql.service`). 보안 옵션은 `itoc-.service.d/sandbox.conf` 한 곳. 개발 API는 3001 |
 | 로그 | `journalctl -u itoc-api -f`, nginx `/var/log/nginx/itoc_*.log` |
-| HTTPS | `deploy/make-cert.sh`로 사내 CA + 서버 인증서 생성, CA를 Windows "신뢰할 수 있는 루트"에 설치하는 방법 문서화 |
-| 백업 | `itoc-backup.timer` 매일 02:00: `pg_dump -Fc` + 첨부 tar.zst + sha256 + 14일 보관 |
-| 복원 시험 | `restore.sh --target itoc_restore_check` → 행 수 비교 리포트 자동 생성 |
-| 헬스체크 | `GET /api/health` (DB 연결·디스크 여유·마지막 백업 시각) |
+| HTTPS | `deploy/make-cert.sh`로 사내 CA(사설 IP 대역과 서버 이름으로 제한) + 서버 인증서 생성, CA를 Windows "신뢰할 수 있는 루트"에 설치하는 방법은 `docs/OPERATIONS.md` |
+| 백업 | `itoc-backup.timer` 매일 02:00: `pg_dump -Fc` + 첨부 tar.zst + 같은 스냅샷의 표별 행 수 + sha256 + 14일 보관 |
+| 복원 시험 | `restore.sh latest itoc_restore_check` → 행 수·첨부 비교. `itoc_restore_*`가 아닌 DB에는 쓰지 않는다 |
+| 헬스체크 | `GET /api/health` (DB 연결·버전·커밋). 공개 API라 디스크 여유·백업 시각은 `itoc doctor`에서만 보여 준다 |
 | 업그레이드·롤백 | `deploy/upgrade.sh`(백업 → 마이그레이션 → 링크 전환 → 실패 시 자동 롤백), `deploy/rollback.sh` |
 | 점검 | `itoc doctor` (점검 항목은 `QUALITY_GATES.md` 7절) |
-| 릴리스 | `itoc-<버전>.tar.gz` + `SHA256SUMS` |
+| 릴리스 | `scripts/release/build.sh` → `dist/itoc-<버전>.tar.gz` + `SHA256SUMS` (운영 의존성과 PDF용 Chromium 포함, 설치할 때 인터넷이 필요 없다) |
 
 ---
 

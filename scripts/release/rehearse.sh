@@ -1,0 +1,139 @@
+#!/usr/bin/env bash
+# 배포 스크립트를 sudo 없이 예행한다. 임시 폴더와 임시 PostgreSQL에 설치·업그레이드·롤백·백업·복원을 실제로 실행한다.
+# 사용법: scripts/release/build.sh && scripts/release/rehearse.sh
+# 확인하지 못하는 것: systemd(자동 시작, 보안 제한), 80·443 포트, ufw, 계정 생성. 이것은 설치 뒤 `sudo itoc doctor`가 본다.
+set -Eeuo pipefail
+cd "$(dirname "$0")/../.."
+trap 'echo "✖ 예행 실패: 줄 $LINENO — $BASH_COMMAND" >&2' ERR
+TARBALL=$PWD/dist/itoc-$(cat VERSION).tar.gz
+[ -f "$TARBALL" ] || { echo "먼저 scripts/release/build.sh를 실행하세요." >&2; exit 1; }
+! ss -ltnH 'sport = :3000' | grep -q . || { echo "3000 포트를 쓰는 프로그램이 있습니다." >&2; exit 1; }
+
+W=$(mktemp -d /tmp/itoc-rehearse.XXXX)
+PGBIN=$(ls -d /usr/lib/postgresql/*/bin | sort -V | tail -1)
+export ITOC_PREFIX=$W/root PGHOST=$W PGPORT=55432 PGUSER=postgres
+cleanup() {
+  [ ! -f "$W/api.pid" ] || kill "$(cat "$W/api.pid")" 2>/dev/null || true
+  "$PGBIN/pg_ctl" -D "$W/pg" stop -m fast >/dev/null 2>&1 || true
+  rm -rf "$W"
+}
+trap cleanup EXIT
+
+"$PGBIN/initdb" -D "$W/pg" -U postgres -A scram-sha-256 --pwfile=<(echo rehearse) >/dev/null
+export PGPASSWORD=rehearse
+"$PGBIN/pg_ctl" -D "$W/pg" -w -l "$W/pg.log" -o "-p $PGPORT -k $W -c listen_addresses=localhost" start >/dev/null
+
+# root가 있어야 하는 명령만 흉내 낸다. 나머지는 실제 설치와 같은 코드가 실행된다.
+mkdir -p "$W/shim" "$ITOC_PREFIX"/etc/nginx/{sites-available,sites-enabled}
+for cmd in chown useradd ufw nginx; do printf '#!/bin/sh\necho "    [예행] %s $*"\n' $cmd >"$W/shim/$cmd"; done
+printf '#!/bin/sh\nshift 3\nexec "$@"\n' >"$W/shim/runuser"
+cat >"$W/shim/systemctl" <<SHIM
+#!/usr/bin/env bash
+case "\$*" in
+  'restart itoc-api')
+    [ ! -f $W/api.pid ] || { kill \$(cat $W/api.pid); sleep 1; }
+    cd $ITOC_PREFIX/opt/itoc/current
+    set -a; . ./release.env; . $ITOC_PREFIX/etc/itoc/itoc.env; NODE_ENV=production HOME=/nonexistent
+    setsid node apps/api/src/server.ts >$W/api.log 2>&1 & echo \$! >$W/api.pid ;;
+  'start itoc-backup')
+    set -a; . $ITOC_PREFIX/etc/itoc/backup.env; exec bash $ITOC_PREFIX/opt/itoc/current/deploy/backup.sh ;;
+  'start itoc-pdf-check')
+    cd $ITOC_PREFIX/opt/itoc/current && PLAYWRIGHT_BROWSERS_PATH=\$PWD/browsers HOME=/nonexistent exec node apps/api/src/modules/reports/check-pdf.ts ;;
+  *) echo "    [예행] systemctl \$*" ;;
+esac
+SHIM
+chmod +x "$W"/shim/*
+export PATH=$W/shim:$PATH
+
+# `! 명령`은 set -e에 걸리지 않으므로, 성공하면 안 되는 명령은 이것으로 확인한다.
+refused() { if "$@"; then echo "✖ 거부되어야 하는데 성공했습니다: $*" >&2; exit 1; else echo "    → 예상대로 거부됨"; fi; }
+say() { printf '\n██ %s\n' "$*"; }
+current() { basename "$(readlink -f "$ITOC_PREFIX/opt/itoc/current")"; }
+sql() { psql -X -qtA -v ON_ERROR_STOP=1 "$@"; }
+# 커밋 이름만 다른 묶음을 만든다. 두 번째 인자가 있으면 API가 켜지지 않게 망가뜨린다.
+variant() {
+  rm -rf "$W/variant" && mkdir -p "$W/variant/out"
+  tar -xzf "$TARBALL" -C "$W/variant"
+  (
+    cd "$W"/variant/itoc-*
+    echo "ITOC_COMMIT=$1" >release.env
+    [ -z "${2:-}" ] || echo 'process.exit(1);' >apps/api/src/server.ts
+    find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum >SHA256SUMS
+  )
+  (cd "$W/variant" && tar -czf "out/$1.tar.gz" itoc-*/ && cd out && sha256sum "$1.tar.gz" >SHA256SUMS)
+}
+
+say "개발 DB가 아직 itoc이면 설치를 거부하고 건드리지 않는다"
+sql -c "CREATE ROLE itoc_owner LOGIN PASSWORD 'dev-owner'" -c "CREATE ROLE itoc_app LOGIN PASSWORD 'dev-app'"
+sql -c 'CREATE DATABASE itoc OWNER itoc_owner'
+DEV_URL=postgresql://itoc_owner:dev-owner@localhost:$PGPORT
+DATABASE_OWNER_URL=$DEV_URL/itoc node apps/api/src/db/migrate.ts
+refused bash deploy/install.sh "$TARBALL"
+[ "$(sql -c "select string_agg(datname, ',') from pg_database where datname like 'itoc%'")" = itoc ]
+
+say "개발 DB 분리: 접속 중이면 거부, 끊으면 성공, 다시 실행해도 그대로"
+mkdir -p "$W/dev/deploy" && cp deploy/lib.sh deploy/split-dev-db.sh "$W/dev/deploy/"
+printf 'DATABASE_URL=postgresql://itoc_app:dev-app@localhost:%s/itoc\nDATABASE_OWNER_URL=%s/itoc\nTEST_DATABASE_URL=%s/itoc_test\n' "$PGPORT" "$DEV_URL" "$DEV_URL" >"$W/dev/.env"
+chmod 600 "$W/dev/.env"
+sql -d itoc -c 'select pg_sleep(4)' >/dev/null &
+sleep 1
+refused bash "$W/dev/deploy/split-dev-db.sh"
+wait $!
+bash "$W/dev/deploy/split-dev-db.sh"
+bash "$W/dev/deploy/split-dev-db.sh"
+[ "$(stat -c %a "$W/dev/.env")" = 600 ]
+[ "$(grep -c '/itoc_dev$' "$W/dev/.env")" = 2 ] && grep -q '/itoc_test$' "$W/dev/.env"
+
+say "새 설치"
+bash deploy/install.sh "$TARBALL"
+first=$(current)
+refused bash deploy/install.sh "$TARBALL"
+bash "$W/dev/deploy/split-dev-db.sh" # 설치 뒤에 다시 실행해도 운영 DB를 건드리지 않는다.
+[ "$(sql -c "select pg_get_userbyid(datdba) from pg_database where datname = 'itoc'")" = itoc_prod_owner ]
+
+say "권한: 개발 계정은 운영 DB에 접속할 수 없고, 비밀 파일은 600"
+for login in itoc_owner:dev-owner itoc_app:dev-app; do
+  refused psql "postgresql://$login@localhost:$PGPORT/itoc" -c 'select 1'
+done
+[ -z "$(find "$ITOC_PREFIX/etc/itoc" "$ITOC_PREFIX/var/backups" -type f ! -perm 600 ! -name '*.crt' ! -name '*.srl')" ]
+curl -fsS http://127.0.0.1:3000/api/health && echo
+
+say "업그레이드"
+variant aaaaaaa
+bash deploy/upgrade.sh "$W/variant/out/aaaaaaa.tar.gz"
+[ "$(current)" = aaaaaaa ]
+
+say "켜지지 않는 릴리스는 자동으로 되돌린다"
+variant bbbbbbb broken
+refused bash deploy/upgrade.sh "$W/variant/out/bbbbbbb.tar.gz"
+[ "$(current)" = aaaaaaa ]
+
+say "손상된 묶음은 풀지 않는다"
+variant ccccccc
+echo x >>"$W/variant/out/ccccccc.tar.gz"
+refused bash deploy/upgrade.sh "$W/variant/out/ccccccc.tar.gz"
+[ "$(current)" = aaaaaaa ]
+
+say "롤백"
+bash "$ITOC_PREFIX/opt/itoc/current/deploy/rollback.sh"
+[ "$(current)" = "$first" ]
+
+say "복원: 손상·불일치를 찾아내고, 운영 DB 이름은 거부한다"
+restore=$ITOC_PREFIX/opt/itoc/current/deploy/restore.sh
+refused bash "$restore" latest itoc
+last=$(ls -d "$ITOC_PREFIX"/var/backups/itoc/2* | tail -1)
+cp -r "$last" "$W/tampered"
+sed -i 's/^public.users\t.*/public.users\t999/' "$W/tampered/rows.tsv"
+refused bash "$restore" "$W/tampered" itoc_restore_check # 해시 불일치
+(cd "$W/tampered" && sha256sum db.dump rows.tsv attachments.tar.zst >SHA256SUMS)
+refused bash "$restore" "$W/tampered" itoc_restore_check # 행 수 불일치
+bash "$restore" latest itoc_restore_check
+
+say "--empty로 설치하면 관리자만 있다"
+kill "$(cat "$W/api.pid")" && rm "$W/api.pid" && sleep 1
+sql -c 'DROP DATABASE itoc'
+rm -rf "$ITOC_PREFIX"/{opt,etc/itoc,var}
+bash deploy/install.sh "$TARBALL" --empty >/dev/null
+[ "$(sql -d itoc -c "select string_agg(login_id, ',') || (select data_mode from app_settings) from users")" = adminLIVE ]
+
+say "✔ 예행 통과"

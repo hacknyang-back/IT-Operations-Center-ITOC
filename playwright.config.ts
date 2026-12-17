@@ -1,9 +1,10 @@
 import { defineConfig, devices } from '@playwright/test';
 import { E2E_PASSWORD } from './e2e/helpers.ts';
 
-// pnpm dev(3000/5173)와 함께 실행할 수 있도록 다른 포트를 쓴다.
+// 빌드 결과를 운영 nginx 설정(HTTPS·CSP) 뒤에서 검사한다. pnpm dev(3001/5173)와 함께 실행할 수 있다.
 const API_PORT = '3100';
-const WEB_URL = 'http://localhost:5174';
+const WEB_PORT = '5174';
+const WEB_URL = `https://localhost:${WEB_PORT}`;
 
 export default defineConfig({
   projects: [
@@ -15,6 +16,7 @@ export default defineConfig({
   use: {
     ...devices['Desktop Chrome'],
     baseURL: WEB_URL,
+    ignoreHTTPSErrors: true, // 시험용 사내 CA
     viewport: { width: 1366, height: 768 },
     locale: 'ko-KR',
     timezoneId: 'Asia/Seoul',
@@ -27,14 +29,15 @@ export default defineConfig({
       env: {
         PORT: API_PORT,
         APP_HOST: '127.0.0.1',
-        COOKIE_SECURE: 'false',
+        COOKIE_SECURE: 'true',
         SEED_PASSWORD: E2E_PASSWORD,
       },
     },
     {
-      command: 'pnpm --filter @itoc/web dev --host localhost --port 5174',
+      command: `pnpm --filter @itoc/web build && scripts/preview-nginx.sh ${WEB_PORT} ${API_PORT}`,
       url: WEB_URL,
-      env: { API_PORT },
+      ignoreHTTPSErrors: true,
+      gracefulShutdown: { signal: 'SIGTERM', timeout: 5_000 },
     },
   ],
 });

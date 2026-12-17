@@ -1,0 +1,12 @@
+[Unit]
+Description=HackNyang ITOC 백업
+After=postgresql.service
+
+[Service]
+Type=oneshot
+EnvironmentFile=/etc/itoc/backup.env
+ExecStart=/bin/bash /opt/itoc/current/deploy/backup.sh
+ReadWritePaths=/var/backups/itoc
+# itoc 소유의 첨부를 읽는 권한만 남긴다.
+CapabilityBoundingSet=CAP_DAC_READ_SEARCH
+UMask=0077

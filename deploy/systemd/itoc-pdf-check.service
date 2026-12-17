@@ -1,0 +1,12 @@
+# itoc doctor가 실행한다. API와 같은 계정과 제한 안에서 PDF 보고서를 만들 수 있는지 확인한다.
+[Unit]
+Description=HackNyang ITOC PDF 점검
+
+[Service]
+Type=oneshot
+User=itoc
+WorkingDirectory=/opt/itoc/current
+Environment=HOME=/tmp PLAYWRIGHT_BROWSERS_PATH=/opt/itoc/current/browsers
+ExecStart=/usr/bin/node apps/api/src/modules/reports/check-pdf.ts
+TimeoutStartSec=60
+CapabilityBoundingSet=

@@ -1,0 +1,20 @@
+[Unit]
+Description=HackNyang ITOC API
+After=network.target postgresql.service
+Wants=postgresql.service
+
+[Service]
+User=itoc
+WorkingDirectory=/opt/itoc/current
+Environment=NODE_ENV=production TZ=Asia/Seoul HOME=/tmp PLAYWRIGHT_BROWSERS_PATH=/opt/itoc/current/browsers
+EnvironmentFile=/opt/itoc/current/release.env
+EnvironmentFile=/etc/itoc/itoc.env
+ExecStart=/usr/bin/node apps/api/src/server.ts
+Restart=on-failure
+RestartSec=3
+ReadWritePaths=/var/lib/itoc/attachments
+CapabilityBoundingSet=
+UMask=0027
+
+[Install]
+WantedBy=multi-user.target

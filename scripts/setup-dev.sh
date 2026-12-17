@@ -108,7 +108,10 @@ done
 psql_su -c "ALTER ROLE itoc_owner WITH LOGIN PASSWORD '$OWNER_PW'"
 psql_su -c "ALTER ROLE itoc_app   WITH LOGIN PASSWORD '$APP_PW'"
 
-for db in itoc itoc_test; do
+if [ "$(psql_su -c "select pg_get_userbyid(datdba) from pg_database where datname='itoc'")" = "itoc_owner" ]; then
+  echo "개발 DB 이름이 아직 itoc입니다. 먼저 실행하세요: sudo bash deploy/split-dev-db.sh" >&2; exit 1
+fi
+for db in itoc_dev itoc_test; do
   if [ "$(psql_su -c "select 1 from pg_database where datname='$db'")" != "1" ]; then
     psql_su -c "CREATE DATABASE $db OWNER itoc_owner ENCODING 'UTF8' TEMPLATE template0"
     info "DB $db 생성"
@@ -120,8 +123,8 @@ for db in itoc itoc_test; do
 done
 info "DB 계정 itoc_owner(마이그레이션) / itoc_app(런타임) 준비 완료"
 
-env_set_if_missing DATABASE_URL        "postgresql://itoc_app:${APP_PW}@localhost:${PG_PORT}/itoc"
-env_set_if_missing DATABASE_OWNER_URL  "postgresql://itoc_owner:${OWNER_PW}@localhost:${PG_PORT}/itoc"
+env_set_if_missing DATABASE_URL        "postgresql://itoc_app:${APP_PW}@localhost:${PG_PORT}/itoc_dev"
+env_set_if_missing DATABASE_OWNER_URL  "postgresql://itoc_owner:${OWNER_PW}@localhost:${PG_PORT}/itoc_dev"
 env_set_if_missing TEST_DATABASE_URL   "postgresql://itoc_owner:${OWNER_PW}@localhost:${PG_PORT}/itoc_test"
 env_set_if_missing SESSION_SECRET      "$(openssl rand -hex 32)"
 env_set_if_missing ATTACHMENT_DIR      "$PROJECT_DIR/.data/attachments"
@@ -136,8 +139,8 @@ for p in .env .data/ node_modules/ dist/ "*.log"; do grep -qxF "$p" "$GI" || ech
 chown "$DEV_USER:$DEV_USER" "$GI"
 
 # 접속 검증
-psql "postgresql://itoc_owner:${OWNER_PW}@localhost:${PG_PORT}/itoc" -qtAc 'select 1' >/dev/null && info "owner 접속 OK"
-psql "postgresql://itoc_app:${APP_PW}@localhost:${PG_PORT}/itoc"     -qtAc 'select 1' >/dev/null && info "app 접속 OK"
+psql "postgresql://itoc_owner:${OWNER_PW}@localhost:${PG_PORT}/itoc_dev" -qtAc 'select 1' >/dev/null && info "owner 접속 OK"
+psql "postgresql://itoc_app:${APP_PW}@localhost:${PG_PORT}/itoc_dev"     -qtAc 'select 1' >/dev/null && info "app 접속 OK"
 
 # ---------------------------------------------------------------------------
 step "5/7 한글 폰트 + Playwright 시스템 의존성"
@@ -155,11 +158,10 @@ systemctl enable --now nginx
 ufw allow OpenSSH >/dev/null
 ufw allow 80/tcp  >/dev/null
 ufw allow 443/tcp >/dev/null
-# 개발 중 Windows 브라우저에서 Vite/API 직접 접속용 (운영 단계에서 닫을 것)
+# 개발 중 Windows 브라우저에서 Vite 접속용. API는 Vite가 전달하므로 열지 않는다.
 ufw allow 5173/tcp comment 'itoc dev web' >/dev/null
-ufw allow 3000/tcp comment 'itoc dev api' >/dev/null
 ufw --force enable >/dev/null
-info "ufw: 22, 80, 443, 5173(dev), 3000(dev) 허용"
+info "ufw: 22, 80, 443, 5173(dev) 허용"
 
 # ---------------------------------------------------------------------------
 step "7/7 k6 (부하 시험)"
