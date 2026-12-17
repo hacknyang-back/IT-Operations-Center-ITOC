@@ -1,0 +1,4 @@
+15 운영 백업 파일 권한과 복원 비교
+PASS · restore.sh · 코드 6392710 · 2026-12-17
+
+{"ageHours":3,"looseFiles":0,"restoreExit":0}

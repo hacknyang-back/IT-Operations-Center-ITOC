@@ -1,0 +1,4 @@
+05 운영에 올라온 첨부 파일
+PASS · ClamAV · 코드 6392710 · 2026-12-17
+
+{"files":0,"scanned":0,"infected":0}

@@ -9,6 +9,6 @@ Scanned files: 9447
 Infected files: 0
 Data scanned: 546.75 MiB
 Data read: 373.46 MiB (ratio 1.46:1)
-Time: 132.676 sec (2 m 12 s)
-Start Date: 2026:12:17 13:31:55
-End Date:   2026:12:17 13:34:07
+Time: 125.898 sec (2 m 5 s)
+Start Date: 2026:12:17 14:54:04
+End Date:   2026:12:17 14:56:10

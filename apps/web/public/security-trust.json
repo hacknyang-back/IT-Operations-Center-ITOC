@@ -219,7 +219,7 @@
   ],
   "version": "0.1.0-dev",
   "codeCommit": "6392710",
-  "generatedAt": "2026-12-17T05:33:03.386Z",
+  "generatedAt": "2026-12-17T06:17:04.015Z",
   "environment": {
     "ko": "개발 VM(2 vCPU, RAM 3.8GB, Ubuntu 22.04), 예시 데이터",
     "en": "Development VM (2 vCPU, 3.8 GB RAM, Ubuntu 22.04), sample data"
@@ -335,13 +335,10 @@
           "key": "clamav-attachments",
           "name": { "ko": "운영에 올라온 첨부 파일", "en": "Uploaded attachments in production" },
           "tool": "ClamAV",
-          "verdict": "NOT_TESTED",
-          "result": {
-            "ko": "관리자 권한이 필요한 점검이라 아직 실행하지 않았습니다.",
-            "en": "Needs administrator rights and has not been run yet."
-          },
-          "codeCommit": null,
-          "date": null
+          "verdict": "PASS",
+          "result": { "ko": "파일 0개 중 감염 0개", "en": "0 infected of 0 files" },
+          "codeCommit": "6392710",
+          "date": "2026-12-17"
         }
       ]
     },
@@ -371,12 +368,12 @@
             "en": "Ports open to the network in production"
           },
           "tool": "ss",
-          "verdict": "RETEST_NEEDED",
+          "verdict": "PASS",
           "result": {
             "ko": "22, 80, 443 (허용: 22, 80, 443). API와 DB는 서버 안에서만 열림",
             "en": "22, 80, 443 (allowed: 22, 80, 443). The API and database listen locally only"
           },
-          "codeCommit": "9175133",
+          "codeCommit": "6392710",
           "date": "2026-12-17"
         }
       ]
@@ -422,12 +419,12 @@
           "key": "installed-hash",
           "name": { "ko": "운영에 설치된 파일", "en": "Files installed in production" },
           "tool": "sha256sum",
-          "verdict": "RETEST_NEEDED",
+          "verdict": "PASS",
           "result": {
-            "ko": "파일 9,449개 중 불일치 0개, 목록에 없는 파일 0개 (설치본 9175133)",
-            "en": "0 mismatches in 9,449 files, 0 unlisted files (installed 9175133)"
+            "ko": "파일 9,458개 중 불일치 0개, 목록에 없는 파일 0개 (설치본 cc9397f)",
+            "en": "0 mismatches in 9,458 files, 0 unlisted files (installed cc9397f)"
           },
-          "codeCommit": "9175133",
+          "codeCommit": "6392710",
           "date": "2026-12-17"
         }
       ]
@@ -575,13 +572,13 @@
             "en": "Production backup permissions and restore comparison"
           },
           "tool": "restore.sh",
-          "verdict": "NOT_TESTED",
+          "verdict": "PASS",
           "result": {
-            "ko": "관리자 권한이 필요한 점검이라 아직 실행하지 않았습니다.",
-            "en": "Needs administrator rights and has not been run yet."
+            "ko": "3시간 전 백업을 별도 DB에 복원해 비교 일치, root 외에 읽을 수 있는 파일 0개",
+            "en": "Backup from 3 h ago restored to a separate database: matches; 0 files readable by others"
           },
-          "codeCommit": null,
-          "date": null
+          "codeCommit": "6392710",
+          "date": "2026-12-17"
         }
       ]
     }
