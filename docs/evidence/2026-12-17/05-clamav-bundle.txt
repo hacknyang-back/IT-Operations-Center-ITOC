@@ -1,0 +1,14 @@
+05 설치 묶음
+PASS · ClamAV 1.5.5 · 코드 6392710 · 2026-12-17
+
+----------- SCAN SUMMARY -----------
+Known viruses: 3628208
+Engine version: 1.5.5
+Scanned directories: 1302
+Scanned files: 9447
+Infected files: 0
+Data scanned: 546.75 MiB
+Data read: 373.46 MiB (ratio 1.46:1)
+Time: 132.676 sec (2 m 12 s)
+Start Date: 2026:12:17 13:31:55
+End Date:   2026:12:17 13:34:07

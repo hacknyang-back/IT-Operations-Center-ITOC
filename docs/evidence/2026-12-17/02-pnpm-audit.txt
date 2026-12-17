@@ -1,0 +1,4 @@
+02 운영 패키지
+PASS · pnpm audit 12.29.0 · 코드 6392710 · 2026-12-17
+
+{"info":0,"low":0,"moderate":0,"high":0,"critical":0}

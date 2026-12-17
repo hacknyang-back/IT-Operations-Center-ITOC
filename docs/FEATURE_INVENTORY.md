@@ -2,7 +2,7 @@
 
 구현된 기능만 등록한다. 실측은 실제 앱을 브라우저로 직접 조작해 확인한 것으로, 자동 테스트와 따로 센다. 지금까지의 실측은 시험 DB(`itoc_test`)의 예시 데이터로 했고, 적힌 커밋 시점의 결과다. Phase 7에서 최종 커밋으로 전수 실측한다.
 
-요약(2026-12-17): 기능 42개 중 25개 실측 PASS, 17개 NOT TESTED. 자동 테스트는 화면·API 기능 38개에 모두 있고, 운영 기능 4개는 예행 스크립트로 확인한다.
+요약(2026-12-17): 기능 45개 중 28개 실측 PASS, 17개 NOT TESTED. 자동 테스트는 화면·API 기능 38개에 모두 있고, 운영 기능 4개는 예행 스크립트로 확인한다.
 
 | ID | 기능 | 역할 | 화면 경로 | API | 자동 테스트 | 실측 판정 | 날짜·커밋 | 비고 |
 |---|---|---|---|---|---|---|---|---|
@@ -44,6 +44,9 @@
 | F-AUD-02 | 감사 로그 조회 (기간·행위·행위자·대상, 변경 전후) | 팀장·관리자 | /audit | GET /api/audit-logs | users.test.ts, e2e/admin.spec.ts | NOT TESTED |  |  |
 | F-AUD-01 | 로그인·대장 변경·보고서 출력 감사 기록 | 시스템 | /audit | 없음 | auth.test.ts, constraints.test.ts, reports.test.ts | PASS | 2026-12-16 · 63be5bd | 실측은 로그인 기록만 |
 | F-SYS-01 | 서버 장애 안내와 다시 시도 | 전체 | 모든 화면 | GET /api/auth/me | e2e/auth.spec.ts | NOT TESTED |  |  |
+| F-SEC-01 | Security & Trust 요약 (판정 집계, 빌드 불일치 경고) | 전체 | /trust | GET /security-trust.json | trust.spec.ts, scripts/security/trust.test.ts | PASS | 2026-12-17 · 6392710 | 점검 결과 파일 기준. 빌드 불일치 경고는 E2E가 확인 |
+| F-SEC-02 | Security & Trust 상세 (분야별 근거, 수정 이력, 남은 위험) | 팀장·관리자 | /security | GET /security-trust.json | e2e/trust.spec.ts | PASS | 2026-12-17 · 6392710 | 팀장·관리자 화면과 담당자의 404를 E2E와 화면 감사(1440·390 폭)로 확인 |
+| F-SEC-03 | 보안 점검 실행기 (15개 분야, 결과 파일·문서 생성) | 개발자 | 없음 | scripts/security/run-all.sh | scripts/security/trust.test.ts | PASS | 2026-12-17 · 6392710 | 15개 분야 전체를 한 번 실행. 운영 첨부 파일·백업 복원은 관리자 권한이 필요해 NOT TESTED |
 | F-OPS-01 | 운영 설치, 개발 DB 분리 | 서버 관리자 | 없음 | deploy/install.sh, split-dev-db.sh | scripts/release/rehearse.sh | NOT TESTED |  | 예행만 통과 |
 | F-OPS-02 | 업그레이드(실패 시 자동 복귀)·롤백 | 서버 관리자 | 없음 | deploy/upgrade.sh, rollback.sh | scripts/release/rehearse.sh | NOT TESTED |  | 예행만 통과 |
 | F-OPS-03 | 매일 백업, 복원 비교 | 시스템·서버 관리자 | 없음 | deploy/backup.sh, restore.sh | scripts/release/rehearse.sh | NOT TESTED |  | 예행만 통과 |

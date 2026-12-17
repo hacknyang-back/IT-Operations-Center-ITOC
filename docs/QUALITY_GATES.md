@@ -78,7 +78,7 @@ Keep a Changelog 형식, SemVer. 개발 중 버전은 `0.x.0`, Phase 7에서 `1.
 | 07 | 서비스 격리·행위 | `systemd-analyze security itoc-api`, strace(선택) | 노출 점수 기록, root 아님, 쓰기 경로 제한 |
 | 08 | 무결성 | `sha256sum` SHA256SUMS | 배포 트리 불일치 0 |
 | 09 | 입력 검증 | Vitest (Zod 경계, SQL/경로 조작, 대용량, 유니코드) | 전부 거부·정상 처리 |
-| 10 | 접근 통제 | Vitest 권한 매트릭스 + 무인증 접근 목록 | 로그인 없이 열리는 API 목록 명시(login·health·trust와 접수 `/api/intake/*`만) |
+| 10 | 접근 통제 | Vitest 권한 매트릭스 + 무인증 접근 목록 | 로그인 없이 열리는 API 목록 명시(login·health와 접수 `/api/intake/*`만. `/trust`는 정적 파일) |
 | 11 | 행 단위 격리 | Vitest: 확인코드로 연 요청 A의 세션으로 요청 B의 번호·첨부 id를 추측해 접근, 배정되지 않은 담당자가 민감 요청에 접근 | 전부 404 |
 | 12 | 파일 업로드 | Vitest: MIME 위조, 경로 조작 파일명, 크기 초과, 실행 파일 | 거부, 저장 경로는 uuid |
 | 13 | 세션·CSRF·무차별 대입 | Vitest + ZAP | 쿠키 속성, CSRF 거부, 5회 실패 잠금, 사용자명 추측(응답 시간) 차단 |
@@ -90,9 +90,9 @@ Keep a Changelog 형식, SemVer. 개발 중 버전은 `0.x.0`, Phase 7에서 `1.
 
 ### Security & Trust 화면
 - 위치: 관리 메뉴 › 보안 검증, 그리고 로그인 전 공개 페이지 `/trust` (민감 정보 없이 요약만).
-- 데이터: `apps/web/public/trust/security-trust.json` 하나에서 화면과 `docs/SECURITY_AND_TRUST.md`를 모두 생성.
+- 데이터: `apps/web/public/security-trust.json` 하나(공개 파일이라 민감 정보 없음)에서 화면과 `docs/SECURITY_AND_TRUST.md`를 모두 생성.
 - 표시: 검증한 커밋·날짜, 분야별 판정 집계(예: PASS 12 · ACCEPTED RISK 2 · NOT TESTED 1), 분야별 도구·버전·결과, 수정 이력, 남은 위험, 검증하지 않은 것.
-- **빌드 불일치 경고**: 실행 중인 빌드 커밋(`/api/health`의 `commit`)이 검증 커밋과 다르면 화면 상단에 경고 배지.
+- **빌드 불일치 경고**: 실행 중인 코드 커밋(`/api/health`의 `codeCommit`, 문서와 이 파일만 바뀐 커밋은 세지 않음)이 점검한 커밋과 다르면 화면 상단에 경고 배지.
 - 공개 증거는 `docs/evidence/<날짜>/`에 요약만 (세션 쿠키·비밀번호·사용자 경로 제거, Gitleaks 통과 후 커밋).
 
 ---

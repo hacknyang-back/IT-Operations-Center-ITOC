@@ -20,7 +20,7 @@
 | 대시보드, Excel·CSV·PDF 보고서 | 동작 |
 | 계정 관리, 감사 로그 조회 | 동작 |
 | 운영 설치·업그레이드·백업 스크립트 | 예행 통과, 실제 서버 설치 전 |
-| Security & Trust | 예정 (Phase 6) |
+| Security & Trust (`/trust`, `/security`), 보안 점검 실행기 | 동작 |
 
 | 직원 접수 | 대시보드 |
 |---|---|
@@ -32,23 +32,25 @@
 
 ## 검증 기록 요약
 
-2026-12-17 · 커밋 `8a7d27b` · 개발 VM(2 vCPU / RAM 3.8GB, Ubuntu 22.04)
+2026-12-17 · 코드 커밋 `6392710` · 개발 VM(2 vCPU / RAM 3.8GB, Ubuntu 22.04)
 
 | 항목 | 판정 | 결과 |
 |---|---|---|
-| 단위·API 테스트 (Vitest) | PASS | 215개 통과 |
-| E2E (Playwright) | PASS | 18개 통과 (로그인, 시연 시나리오 ①~⑧, 계정·감사 로그). 운영 nginx 설정(HTTPS·CSP) 위에서 실행 |
-| UI 감사 | PASS | 화면·역할 조합 53개를 828회 방문, 문제 0건 |
+| 단위·API 테스트 (Vitest) | PASS | 221개 통과 |
+| E2E (Playwright) | PASS | 20개 통과 (로그인, 시연 시나리오 ①~⑧, 계정·감사 로그, Security & Trust). 운영 nginx 설정(HTTPS·CSP) 위에서 실행 |
+| UI 감사 | PASS | 화면·역할 조합 57개를 876회 방문, 문제 0건 |
 | 배포 예행 (설치·업그레이드·롤백·백업·복원) | PASS | 임시 환경에서 실행. 실제 서버 설치는 NOT TESTED |
-| Semgrep, Gitleaks, pnpm audit, OSV-Scanner | RETEST NEEDED | `1968ecb`에서 0건, 이후 코드가 바뀜 |
-| OWASP ZAP, ClamAV | BLOCKED | 설치에 `sudo` 필요 |
-| 서비스 격리, 재부팅 후 기동, 부하 시험 | NOT TESTED | 해당 Phase에서 실행 |
+| Semgrep, Gitleaks, pnpm audit, OSV-Scanner | PASS | 0건 |
+| OWASP ZAP (4개 역할, 시험 서버) | PASS | 요청 81,932건, 서버 오류 0건 (점검 중 NUL 문자 500 오류 12곳을 찾아 고침) |
+| ClamAV | PASS(설치 묶음) / NOT TESTED(운영 첨부 파일) | 첨부 파일은 관리자 권한 필요 |
+| 재부팅 후 기동 | PASS (사용자 보고) | `itoc doctor` 27·0·0. 직접 확인한 것은 아님 |
+| 부하 시험 | NOT TESTED | Phase 7 |
 
 전체 기록과 검증하지 않은 것: [VERIFICATION.md](VERIFICATION.md)
 
 ## Security & Trust
 
-코드·의존성·비밀정보 점검은 `1968ecb`에서 0건이었고(이후 코드가 바뀌어 재검사 예정), 동적 점검(ZAP)과 악성코드 검사(ClamAV)는 아직 하지 못했다. 취약점 신고와 지금까지 고친 문제는 [SECURITY.md](SECURITY.md).
+15개 분야의 점검 결과는 [docs/SECURITY_AND_TRUST.md](docs/SECURITY_AND_TRUST.md)와 화면 `/trust`·`/security`에 있다. 코드 `6392710` 기준 세부 검사 22개 중 PASS 18, 운영 첨부 파일 악성코드 검사와 백업 복원 비교는 관리자 권한이 필요해 NOT TESTED, 운영에 설치된 코드의 포트·파일 검사는 업그레이드 뒤 다시 해야 함(RETEST NEEDED). 직접 실행한 자동 점검이며 외부 기관의 인증이나 모의해킹이 아니다. 취약점 신고와 지금까지 고친 문제는 [SECURITY.md](SECURITY.md).
 
 ## 빠른 시작 (개발)
 

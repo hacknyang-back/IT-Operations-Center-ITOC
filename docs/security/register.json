@@ -80,6 +80,15 @@
       },
       "commit": "8a7d27b",
       "retest": "PASS"
+    },
+    {
+      "severity": "MEDIUM",
+      "text": {
+        "ko": "문자열에 NUL 문자가 있으면 서버가 500 오류를 냄(요청·장비·서브넷·IP·검색 등 12개 경로). 보안 점검 04(ZAP)에서 발견",
+        "en": "A NUL character in any string made the server return a 500 error (12 routes, including requests, assets, subnets, IPs and search). Found by security check 04 (ZAP)"
+      },
+      "commit": "2c6466e",
+      "retest": "PASS"
     }
   ],
   "risks": [
@@ -157,6 +166,36 @@
         "en": "IT administrator"
       },
       "reviewBy": "2027-03-31"
+    },
+    {
+      "text": {
+        "ko": "HTTPS 강제 헤더(HSTS)를 보내지 않음",
+        "en": "The HSTS header is not sent"
+      },
+      "reason": {
+        "ko": "사내망에서 IP 주소로 접속하면 브라우저가 HSTS를 무시한다. 인증서 문제가 생겼을 때 사용자가 경고를 넘어서 접속할 수 있도록 남겨 둔다. 이름(itoc.local)으로 접속하게 되면 다시 검토한다",
+        "en": "Browsers ignore HSTS when the site is opened by IP address, which is how it is used on the internal network. Without it users can still click through a certificate problem. Revisit if access moves to a host name such as itoc.local"
+      },
+      "owner": {
+        "ko": "IT 관리자",
+        "en": "IT administrator"
+      },
+      "reviewBy": "2027-03-31"
+    },
+    {
+      "text": {
+        "ko": "동적 점검(ZAP)은 속도 제한을 끈 시험 서버에서 했으므로, 로그인·접수의 속도 제한은 이 점검이 보지 못함",
+        "en": "The active scan (ZAP) ran against a test server with rate limits turned off, so it does not cover the sign-in and submission rate limits"
+      },
+      "reason": {
+        "ko": "제한이 켜져 있으면 ZAP 요청의 대부분이 429로 막혀 입력 검증을 깊이 점검할 수 없다. 제한 동작은 자동 테스트(분야 13: 로그인 30회/분 초과 시 429)가 따로 확인한다. 이 해제 스위치는 NODE_ENV=production에서 서버가 시작되지 않는다(테스트로 확인)",
+        "en": "With limits on, most ZAP requests end in 429 and input validation cannot be probed deeply. The limits themselves are covered by automated tests (check 13: the 31st sign-in in a minute gets 429). The switch refuses to start when NODE_ENV=production (covered by a test)"
+      },
+      "owner": {
+        "ko": "IT 관리자",
+        "en": "IT administrator"
+      },
+      "reviewBy": "2027-03-31"
     }
   ],
   "notTested": [
@@ -189,7 +228,40 @@
         "ko": "계획 없음. 이 기록은 직접 실행한 자동 점검임",
         "en": "Not planned. This record covers automated checks we ran ourselves"
       }
+    },
+    {
+      "text": {
+        "ko": "`scripts/security/root-checks.sh`(운영 첨부 파일 악성코드 검사, 백업 복원 비교) 자체의 실행",
+        "en": "Running `scripts/security/root-checks.sh` itself (malware scan of production attachments, backup restore comparison)"
+      },
+      "plan": {
+        "ko": "관리자 권한이 필요해 사용자가 실행한다. 한 번도 실행해 보지 않았으므로 고쳐야 할 수 있다",
+        "en": "Needs administrator rights, so the user runs it. It has never been run and may need fixes"
+      }
+    },
+    {
+      "text": {
+        "ko": "운영에 설치된 코드의 보안 점검(포트·파일 무결성)을 새 코드 기준으로 다시 확인",
+        "en": "Re-checking the installed production code (ports, file integrity) against the new code"
+      },
+      "plan": {
+        "ko": "업그레이드한 뒤 `scripts/security/run-all.sh 06 08`",
+        "en": "After upgrading, run `scripts/security/run-all.sh 06 08`"
+      }
     }
   ],
-  "judgements": []
+  "judgements": [
+    {
+      "tool": "zap",
+      "rule": "10062",
+      "verdict": "PASS",
+      "reason": "ZAP이 자산 시리얼 번호(예시 데이터의 SN으로 시작하는 숫자)를 카드 번호로 오인한 것이다. 이 시스템은 카드 번호나 주민번호를 저장하지 않는다. 시리얼 번호는 생성 규칙(SN + 숫자)을 확인했다."
+    },
+    {
+      "tool": "zap",
+      "rule": "6",
+      "verdict": "PASS",
+      "reason": "신뢰도 Low이고 근거 응답이 없는 경보다. 공격 값(tickets)을 직원 번호 칸에 넣었을 뿐이다. 코드를 확인했다: 접수 모듈의 직원 번호는 파라미터로 묶인 SQL 비교(eq)에만 쓰이고 파일 경로에 닿지 않는다(접수 모듈에 파일 접근 코드 없음). 없는 직원 번호는 항상 같은 EMPLOYEE_NOT_FOUND 응답이라 ZAP이 '값이 달라도 응답이 같다'고 오인한 것이다."
+    }
+  ]
 }

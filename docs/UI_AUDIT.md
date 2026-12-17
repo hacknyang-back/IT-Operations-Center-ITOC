@@ -2,6 +2,10 @@
 
 `pnpm ui:audit`(`scripts/ui-audit.ts`, Playwright + axe-core)의 결과다. 기준은 [QUALITY_GATES.md](QUALITY_GATES.md) 5절.
 
+## 2026-12-17 · 코드 커밋 6392710 · 개발 VM
+
+**PASS** — 라우트 23개(`/trust`, `/security` 추가), 화면·역할 조합 57개를 876회 방문, 외부 접속·CSP 위반을 포함한 문제 0건. 보안 점검 06의 일부로 실행했다. `/security`는 팀장·관리자 화면에서 스크롤 영역이 키보드 초점을 받지 못해(axe `scrollable-region-focusable`) "공개 요약 보기" 링크를 더해 고쳤다.
+
 ## 2026-12-17 · 커밋 8a7d27b · 개발 VM
 
 **PASS** — 라우트 21개, 화면·역할 조합 53개를 828회 방문, 발견 0건(20.3분). 빌드 결과를 운영 nginx 설정(HTTPS·CSP) 뒤에서 열었다. 기준과 검사 항목은 아래 첫 기록과 같다.

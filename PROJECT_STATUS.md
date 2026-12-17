@@ -2,7 +2,7 @@
 
 ## 현재 Phase: 6 (보안·운영) — 진행 중
 
-계정 관리·감사 로그 화면과 운영 배포 스크립트를 만들고 sudo 없이 예행했다(커밋 `9175133`, [VERIFICATION.md](VERIFICATION.md)). 실제 설치는 사용자 실행을 기다린다. 작업별 상태·결정·다음 작업은 [docs/PROGRESS.md](docs/PROGRESS.md).
+계정 관리·감사 로그 화면과 운영 배포 스크립트를 만들었고 사용자가 운영에 설치했다(재부팅 뒤 `itoc doctor` 27·0·0과 브라우저 접속은 사용자 보고). Security & Trust 화면과 보안 점검 실행기를 만들고 15개 분야를 코드 `6392710`에서 한 번에 점검했다([VERIFICATION.md](VERIFICATION.md)). 점검 중 NUL 문자 500 오류를 찾아 고쳤다. 남은 것은 관리자 권한이 필요한 두 점검(`scripts/security/root-checks.sh`)과 새 코드로의 첫 업그레이드다. 작업별 상태·결정·다음 작업은 [docs/PROGRESS.md](docs/PROGRESS.md).
 
 ## 완료 / 진행 중 / 남은 일
 - [x] 0. 뼈대 — 2026-12-16
@@ -14,7 +14,7 @@
 - [x] 4. IP 대장 (기능 8) — 2026-12-16 (E2E·UI 감사는 일괄 검증에서)
 - [x] 5. 대시보드·보고서 (기능 4·5) — 2026-12-16 (E2E·UI 감사는 일괄 검증에서)
 - [x] 일괄 검증 — E2E ①~⑧, UI 감사, 보안 점검 — 2026-12-16 (ZAP·ClamAV는 `sudo`가 필요해 BLOCKED)
-- [ ] 6. 보안·운영 (기능 6, Security & Trust, 배포)
+- [x] 6. 보안·운영 (Security & Trust, 보안 점검, 배포) — 2026-12-17. 단, 운영 첨부 파일 악성코드 검사·백업 복원 비교(sudo)와 첫 업그레이드는 사용자 실행 대기
 - [ ] 7. 검증·릴리스
 
 각 Phase의 내용과 종료 조건은 `docs/MASTER_PROMPT.md` 6절, 검증 결과는 `VERIFICATION.md`.
@@ -30,7 +30,7 @@
 | ⑥ | 요청 → 장비 → IP 관계 확인 | PASS (E2E, `1968ecb`) |
 | ⑦ | 팀장 담당자별·기간별 확인, Excel/PDF | PASS (E2E, `1968ecb`) |
 | ⑧ | 로그인하지 않은 직원의 관리 URL·API 접근 거부 | PASS (E2E, `1968ecb`) |
-| ⑨ | 재부팅 후 자동 기동, 백업 실제 복원 | NOT TESTED (복원은 예행에서만 확인) |
+| ⑨ | 재부팅 후 자동 기동, 백업 실제 복원 | 재부팅 후 기동: PASS (사용자 보고, 직접 확인 아님). 백업 복원: NOT TESTED (예행에서만 확인) |
 | ⑩ | 동시 10명 부하 시험 실측 | NOT TESTED |
 
 ## 다음 세션 첫 작업

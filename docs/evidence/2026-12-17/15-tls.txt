@@ -1,0 +1,4 @@
+15 운영 HTTPS
+PASS · OpenSSL 3.0.2 · 코드 6392710 · 2026-12-17
+
+TLS1.2 true, TLS1.3 true, 받아들인 옛 버전: 없음

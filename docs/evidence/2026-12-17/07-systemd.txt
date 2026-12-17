@@ -1,0 +1,6 @@
+07 운영 API 프로세스의 권한
+PASS · systemd-analyze 249 · 코드 6392710 · 2026-12-17
+
+설치본 9175133
+노출 점수 3.8
+root 아님 true, CapEff 0000000000000000, NoNewPrivs 1, ProtectSystem strict

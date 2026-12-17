@@ -1,0 +1,52 @@
+10 역할별 권한표와 모든 API 주소
+PASS · Vitest 5.1.2 · 코드 6392710 · 2026-12-17
+
+passed  권한 매트릭스 공용 표의 모든 권한에 기대값이 있다
+passed  권한 매트릭스 ticket.readAll × AGENT → true
+passed  권한 매트릭스 ticket.readAll × LEAD → true
+passed  권한 매트릭스 ticket.readAll × ADMIN → true
+passed  권한 매트릭스 ticket.work × AGENT → true
+passed  권한 매트릭스 ticket.work × LEAD → true
+passed  권한 매트릭스 ticket.work × ADMIN → true
+passed  권한 매트릭스 ticket.internalNote × AGENT → true
+passed  권한 매트릭스 ticket.internalNote × LEAD → true
+passed  권한 매트릭스 ticket.internalNote × ADMIN → true
+passed  권한 매트릭스 ticket.createInternal × AGENT → true
+passed  권한 매트릭스 ticket.createInternal × LEAD → true
+passed  권한 매트릭스 ticket.createInternal × ADMIN → true
+passed  권한 매트릭스 dashboard.read × AGENT → true
+passed  권한 매트릭스 dashboard.read × LEAD → true
+passed  권한 매트릭스 dashboard.read × ADMIN → true
+passed  권한 매트릭스 report.create × AGENT → true
+passed  권한 매트릭스 report.create × LEAD → true
+passed  권한 매트릭스 report.create × ADMIN → true
+passed  권한 매트릭스 employee.read × AGENT → true
+passed  권한 매트릭스 employee.read × LEAD → true
+passed  권한 매트릭스 employee.read × ADMIN → true
+passed  권한 매트릭스 employee.write × AGENT → false
+passed  권한 매트릭스 employee.write × LEAD → false
+passed  권한 매트릭스 employee.write × ADMIN → true
+passed  권한 매트릭스 asset.read × AGENT → true
+passed  권한 매트릭스 asset.read × LEAD → true
+passed  권한 매트릭스 asset.read × ADMIN → true
+passed  권한 매트릭스 asset.write × AGENT → false
+passed  권한 매트릭스 asset.write × LEAD → false
+passed  권한 매트릭스 asset.write × ADMIN → true
+passed  권한 매트릭스 network.read × AGENT → true
+passed  권한 매트릭스 network.read × LEAD → true
+passed  권한 매트릭스 network.read × ADMIN → true
+passed  권한 매트릭스 network.write × AGENT → false
+passed  권한 매트릭스 network.write × LEAD → false
+passed  권한 매트릭스 network.write × ADMIN → true
+passed  권한 매트릭스 user.manage × AGENT → false
+passed  권한 매트릭스 user.manage × LEAD → false
+passed  권한 매트릭스 user.manage × ADMIN → true
+passed  권한 매트릭스 audit.read × AGENT → false
+passed  권한 매트릭스 audit.read × LEAD → true
+passed  권한 매트릭스 audit.read × ADMIN → true
+passed  등록된 모든 라우트 로그인 없이 열리는 API는 정해진 목록뿐이다
+passed  등록된 모든 라우트 직원 접수의 변경 요청은 다른 사이트에서 보낼 수 없다
+passed  등록된 모든 라우트 로그인하지 않으면 401
+passed  등록된 모든 라우트 권한이 없는 역할은 403
+passed  등록된 모든 라우트 비밀번호를 바꿔야 하는 사용자는 인증 관련 API만 쓸 수 있다
+passed  등록된 모든 라우트 access를 선언하지 않은 라우트가 있으면 서버가 기동하지 않는다

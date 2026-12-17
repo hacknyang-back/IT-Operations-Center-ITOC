@@ -1,0 +1,4 @@
+01 위험한 코드 패턴
+PASS · Semgrep 1.189.0 · 코드 6392710 · 2026-12-17
+
+규칙: p/typescript p/react p/nodejs p/security-audit p/secrets p/sql-injection

@@ -2,6 +2,37 @@
 
 최신이 위. 판정 용어는 [docs/QUALITY_GATES.md](docs/QUALITY_GATES.md) 1절을 따른다. 실행하지 않은 검사는 통과로 세지 않는다. 이 기록은 인증이 아니다.
 
+## 2026-12-17 · 코드 커밋 6392710 · 개발 VM 2 vCPU / RAM 3.8GB
+Security & Trust 화면(`/trust`, `/security`)과 보안 점검 실행기(`scripts/security/run-all.sh`). 환경: Ubuntu 22.04.5, Node 26.15.0, PostgreSQL 18.7. 코드가 마지막으로 바뀐 커밋은 `6392710`이고 이후는 문서와 점검 결과 파일만 바뀐다. 점검 결과의 자세한 표는 [docs/SECURITY_AND_TRUST.md](docs/SECURITY_AND_TRUST.md), 근거 요약은 `docs/evidence/2026-12-17/`. 수치는 예시 데이터(`itoc_test`) 기준이다.
+
+| 항목 | 도구/방법 | 판정 | 결과 |
+|---|---|---|---|
+| 린트·포맷·타입 | oxlint, Prettier, tsc | PASS | 오류 0 |
+| 단위·API 테스트 | Vitest, 실제 PostgreSQL `itoc_test` | PASS | 221개 통과, 건너뜀 없음 |
+| E2E | Playwright, Chromium, 운영 nginx 설정 | PASS | 20개 통과 (`/trust`·`/security` 2개 추가) |
+| UI 감사 | 보안 점검 06의 일부로 실행 | PASS | 라우트 23개, 조합 57개, 876회 방문, 외부 접속·CSP 위반 포함 문제 0건 |
+| 보안 점검 15개 분야 | `scripts/security/run-all.sh` | 분야 15개 중 PASS 11 · RETEST NEEDED 2 · NOT TESTED 2. 세부 검사 22개 중 PASS 18 · RETEST NEEDED 2 · NOT TESTED 2 | 코드 `6392710`에서 한 번에 실행. 판정이 PASS가 아닌 4개는 아래 표 |
+| 동적 점검(ZAP 2.17.1) | 직원·담당자·팀장·관리자 4개 역할, 시험 서버 | PASS | 요청 81,932건, 서버 오류(5xx) 0건. High 2종은 판단을 적었다(거짓 경보 2건) |
+| 서버 오류(5xx) 발견과 수정 | 위 점검의 첫 실행 | PASS (수정 후 재점검) | 문자열에 NUL 문자가 있으면 500이 나던 12개 경로를 400으로 바꿈(`2c6466e`). 수정 전 실패하는 테스트를 먼저 만들었다 |
+| 악성코드(ClamAV 1.5.5) | 설치 묶음 9,447개 | PASS | 감염 0개 (서명 3,628,208개) |
+| 운영 HTTPS | `openssl s_client` | PASS | TLS 1.2·1.3만 받고 1.0·1.1은 거절, 인증서 검증 성공 |
+
+PASS가 아닌 세부 검사 4개(05 첨부 파일, 06 포트, 08 설치된 파일, 15 백업)는 아래 표의 같은 번호 항목이다.
+
+### 검증하지 않은 것·다시 확인할 것
+| 항목 | 판정 | 이유·예정 |
+|---|---|---|
+| 05 운영에 올라온 첨부 파일 악성코드 검사 | NOT TESTED | 관리자 권한이 필요함. `sudo bash scripts/security/root-checks.sh` |
+| 15 백업 파일 권한과 복원 비교 | NOT TESTED | 위와 같음 |
+| `scripts/security/root-checks.sh` 자체 | NOT TESTED | 한 번도 실행하지 않았음. 고쳐야 할 수 있음 |
+| 06 운영 서버 열린 포트, 08 운영에 설치된 파일 | RETEST NEEDED | 점검한 것은 운영에 설치된 `9175133`이고 지금 코드는 `6392710`임. 업그레이드한 뒤 `scripts/security/run-all.sh 06 08` |
+| 로그인·접수의 속도 제한에 대한 동적 점검 | NOT TESTED | ZAP은 속도 제한을 끈 시험 서버에서 했음. 제한 자체는 자동 테스트가 확인(분야 13) |
+| 운영 설치와 재부팅 후 기동(시나리오 ⑨) | PASS (사용자 보고) | 사용자가 재부팅 뒤 `itoc doctor` 정상 27·경고 0·실패 0, 브라우저 접속을 확인했다고 알려 줌. 직접 본 것이 아님. 운영 서비스 상태·포트·파일 해시는 sudo 없이 확인함 |
+| Windows 브라우저의 CA 인증서 설치 | NOT TESTED | 접속은 확인했다고 하나 인증서 설치 여부는 확인하지 못함 |
+| 백업 복원(운영) | NOT TESTED | 예행에서만 확인 |
+| 부하 시험, 기능 전수 실측 | NOT TESTED | Phase 7 |
+| 외부 전문가의 모의해킹 | NOT TESTED | 계획 없음 |
+
 ## 2026-12-17 · 커밋 8a7d27b · 개발 VM 2 vCPU / RAM 3.8GB
 계정 관리·감사 로그 화면과 운영 배포 스크립트. 이후 `9175133`은 `deploy/`와 예행 스크립트, 문서만 바꿨다. 환경: Ubuntu 22.04.5, Node 26.15.0, PostgreSQL 18.7, nginx 1.18. E2E와 UI 감사는 이번부터 빌드 결과를 **운영 nginx 설정(HTTPS·CSP)** 뒤에서 실행한다. 화면과 수치는 예시 데이터 기준이다.
 

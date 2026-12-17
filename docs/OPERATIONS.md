@@ -50,6 +50,16 @@ sudo systemctl start itoc-backup        # 지금 백업
 
 **백업은 같은 서버에만 있다.** VM이 통째로 사라지는 경우에 대비해 `/var/backups/itoc`를 다른 장비로 주기적으로 복사해야 한다.
 
+## 보안 점검
+
+```bash
+scripts/security/install-tools.sh         # 처음 한 번. JRE·ZAP·ClamAV를 홈 폴더에 설치한다(sudo 없음, 약 500MB)
+scripts/security/run-all.sh               # 15개 분야 전체(1시간 안팎). 커밋한 상태에서, 다른 테스트와 함께 실행하지 않는다
+sudo bash scripts/security/root-checks.sh # 운영 첨부 파일 악성코드 검사와 백업·복원 점검. 이어서 run-all.sh 05 15
+```
+
+결과는 `/security`(팀장·관리자)와 `/trust`(로그인 전)에 나온다. 원본 로그는 `.data/security/`(커밋하지 않음), 요약은 `docs/evidence/<날짜>/`에 남는다. 결과 파일과 문서를 커밋한 뒤 `scripts/release/build.sh`로 묶음을 만들고 업그레이드한다. 설치본의 코드가 점검한 코드와 다르면 화면 위에 '빌드 불일치'가 뜬다.
+
 ## 업그레이드와 롤백
 
 ```bash

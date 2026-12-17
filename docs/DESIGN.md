@@ -594,7 +594,8 @@ employees(직원) ─requester─▶ tickets ◀─ticket_assets─▶ assets �
 - 수정 요청은 `version`을 함께 보내고 불일치 시 **409 CONFLICT** (다른 사용자가 먼저 수정).
 - 오류 형식: `{ error: { code, message, details? } }`. 서버의 message는 한국어이고, 화면은 같은 표(`packages/shared/errors.ts`)에서 코드로 현재 언어 문구를 고른다.
 - `GET /api/health` 응답에 `version`, `commit`, `dataMode` 포함(Security & Trust 빌드 불일치 경고, 예시 데이터 배지용).
-- 로그인 없이 열리는 API는 `POST /api/auth/login`, `GET /api/health`와 직원 접수 `/api/intake/*`(`config.access: 'requester'`)뿐이고 Phase 6에서 `trust`만 추가한다. 접수 API 중 요청 내용을 주는 것은 확인코드로 연 세션이 있어야 하며, 없으면 404다. `authz.matrix.test.ts`가 이 목록을 고정한다. 로그아웃과 `GET /api/auth/me`(세션 조회)는 로그인이 필요하며 세션이 없으면 401이다.
+- 로그인 없이 열리는 API는 `POST /api/auth/login`, `GET /api/health`와 직원 접수 `/api/intake/*`(`config.access: 'requester'`)뿐이다. Security & Trust는 API가 아니라 정적 파일 `/security-trust.json`이다(아래 Security & Trust 항목). 접수 API 중 요청 내용을 주는 것은 확인코드로 연 세션이 있어야 하며, 없으면 404다. `authz.matrix.test.ts`가 이 목록을 고정한다. 로그아웃과 `GET /api/auth/me`(세션 조회)는 로그인이 필요하며 세션이 없으면 401이다.
+- **Security & Trust**: 점검 결과는 `apps/web/public/security-trust.json` 한 파일이고(`packages/shared/trust.ts`의 Zod 스키마), 이 파일에서 `/security`(팀장·관리자, 근거 전체), `/trust`(로그인 전, 분야별 판정 요약), `docs/SECURITY_AND_TRUST.md`를 만든다. 파일은 로그인 없이 받을 수 있고 저장소도 공개이므로 IP·호스트 이름·경로·비밀 값을 넣지 않는다. `/security`를 `audit.read` 권한으로 둔 것은 메뉴를 누구에게 보일지의 문제이고 비밀을 지키는 장치가 아니다. `/api/health`의 `codeCommit`(문서·점검 결과를 뺀 코드의 마지막 커밋, `scripts/code-commit.sh`)이 파일의 `codeCommit`과 다르면 화면 위에 빌드 불일치 경고를 보인다.
 - 상태 변경은 전용 엔드포인트: `POST /api/tickets/:id/transitions { to, reason, version }`.
 - 첨부 다운로드는 `GET /api/attachments/:id` → 권한 확인 후 API가 직접 스트리밍한다(개발·운영 동일).
 - 보안: 세션 쿠키 `HttpOnly; Secure; SameSite=Lax`(`Secure`는 개발용 HTTP 접속에서만 환경변수로 끄고 운영은 항상 켠다), 변경 요청은 CSRF 토큰 헤더, 로그인 5회 실패 시 10분 잠금(잠금·없는 ID·비활성은 같은 401 응답), 세션 12시간 절대 만료, `@fastify/rate-limit`, 보안 헤더(CSP 등)는 nginx, 업로드 MIME 허용목록 + 크기 제한.
