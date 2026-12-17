@@ -14,6 +14,7 @@ Security & Trust 화면(`/trust`, `/security`)과 보안 점검 실행기(`scrip
 | 보안 점검 15개 분야 | `scripts/security/run-all.sh` | 분야 15개 중 PASS 11 · RETEST NEEDED 2 · NOT TESTED 2. 세부 검사 22개 중 PASS 18 · RETEST NEEDED 2 · NOT TESTED 2 | 코드 `6392710`에서 한 번에 실행. 판정이 PASS가 아닌 4개는 아래 표 |
 | 동적 점검(ZAP 2.17.1) | 직원·담당자·팀장·관리자 4개 역할, 시험 서버 | PASS | 요청 81,932건, 서버 오류(5xx) 0건. High 2종은 판단을 적었다(거짓 경보 2건) |
 | 서버 오류(5xx) 발견과 수정 | 위 점검의 첫 실행 | PASS (수정 후 재점검) | 문자열에 NUL 문자가 있으면 500이 나던 12개 경로를 400으로 바꿈(`2c6466e`). 수정 전 실패하는 테스트를 먼저 만들었다 |
+| 배포 예행 (커밋 `0f237a2`, 코드 `6392710`) | `scripts/release/rehearse.sh` (임시 폴더·임시 PostgreSQL, sudo 없음, API 포트 3900) | PASS | 새 설치, 업그레이드, 자동 복귀, 롤백, 백업·복원 비교(표 29개 14,217행)까지 통과. root 전용 명령은 흉내만 냄. 운영 서버에는 손대지 않음 |
 | 악성코드(ClamAV 1.5.5) | 설치 묶음 9,447개 | PASS | 감염 0개 (서명 3,628,208개) |
 | 운영 HTTPS | `openssl s_client` | PASS | TLS 1.2·1.3만 받고 1.0·1.1은 거절, 인증서 검증 성공 |
 
