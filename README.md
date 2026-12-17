@@ -52,12 +52,24 @@ flowchart LR
 
 ## 화면
 
-| | |
-|:---:|:---:|
-| ![직원이 로그인 없이 쓰는 IT 지원 요청 양식](docs/images/intake.webp)<br>**직원 접수** — 로그인 없이 다섯 항목 | ![상태·우선순위·담당자로 거르는 요청·업무 목록](docs/images/requests.webp)<br>**요청·업무 목록** — 빠른 보기와 필터 |
-| ![처리 상태, 내부 메모, 작업 시간, 요청자 정보가 있는 요청 상세](docs/images/request-detail.webp)<br>**요청 상세** — 처리·대화·작업 시간 | ![자산번호, 상태, 사용자, 위치, 보증 만료일이 있는 장비 대장](docs/images/assets.webp)<br>**장비 대장** — 지급 현황과 보증 만료 |
-| ![서브넷 10.10.10.0/24의 주소 맵과 빈 IP 추천](docs/images/network.webp)<br>**IP 대장** — 주소 맵과 빈 IP 추천 | ![기간별 접수·완료·작업 시간과 담당자별·유형별 집계](docs/images/reports.webp)<br>**보고서** — Excel·CSV·PDF |
-| ![Ember 다크 모드의 관리자 대시보드](docs/images/dashboard-ember-dark.webp)<br>**Ember 다크** | ![클래식 라이트 모드의 관리자 대시보드](docs/images/dashboard-classic-light.webp)<br>**클래식 라이트** |
+<table>
+  <tr>
+    <td width="50%" align="center"><img src="docs/images/intake.webp" alt="직원이 로그인 없이 쓰는 IT 지원 요청 양식"><br><b>직원 접수</b> — 로그인 없이 다섯 항목</td>
+    <td width="50%" align="center"><img src="docs/images/requests.webp" alt="상태·우선순위·담당자로 거르는 요청·업무 목록"><br><b>요청·업무 목록</b> — 빠른 보기와 필터</td>
+  </tr>
+  <tr>
+    <td width="50%" align="center"><img src="docs/images/request-detail.webp" alt="처리 상태, 내부 메모, 작업 시간, 요청자 정보가 있는 요청 상세"><br><b>요청 상세</b> — 처리·대화·작업 시간</td>
+    <td width="50%" align="center"><img src="docs/images/assets.webp" alt="자산번호, 상태, 사용자, 위치, 보증 만료일이 있는 장비 대장"><br><b>장비 대장</b> — 지급 현황과 보증 만료</td>
+  </tr>
+  <tr>
+    <td width="50%" align="center"><img src="docs/images/network.webp" alt="서브넷 10.10.10.0/24의 주소 맵과 빈 IP 추천"><br><b>IP 대장</b> — 주소 맵과 빈 IP 추천</td>
+    <td width="50%" align="center"><img src="docs/images/reports.webp" alt="기간별 접수·완료·작업 시간과 담당자별·유형별 집계"><br><b>보고서</b> — Excel·CSV·PDF</td>
+  </tr>
+  <tr>
+    <td width="50%" align="center"><img src="docs/images/dashboard-ember-dark.webp" alt="Ember 다크 모드의 관리자 대시보드"><br><b>Ember 다크</b></td>
+    <td width="50%" align="center"><img src="docs/images/dashboard-classic-light.webp" alt="클래식 라이트 모드의 관리자 대시보드"><br><b>클래식 라이트</b></td>
+  </tr>
+</table>
 
 모두 v1.0.0을 예시 데이터로 실행해 찍은 실제 화면입니다. IP는 예시용 사설 대역입니다.
 
