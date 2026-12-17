@@ -12,7 +12,7 @@
 | F-AUTH-04 | 첫 로그인 비밀번호 변경 강제 | IT팀 | /change-password | 다른 API는 403 | authz.matrix.test.ts, e2e/auth.spec.ts | NOT TESTED |  |  |
 | F-AUTH-05 | 5회 실패 시 10분 잠금, IP당 시도 제한 | IT팀 | /login | POST /api/auth/login | auth.test.ts | NOT TESTED |  |  |
 | F-UI-01 | 한국어/English, 라이트/다크 (계정에 저장) | 전체 | 상단바 | PATCH /api/auth/me | auth.test.ts, UI 감사 | PASS | 2026-12-16 · 596a26b |  |
-| F-UI-02 | 화면 레이아웃 Ember·클래식 (브라우저에 저장) | 전체 | 상단바 | 없음 | e2e/look.spec.ts | PASS | 2026-12-17 · ec990d5 | 개발 DB의 예시 데이터 |
+| F-UI-02 | 화면 레이아웃 Ember·클래식 (브라우저에 저장) | 전체 | 상단바 | 없음 | e2e/look.spec.ts | PASS | 2026-12-17 · ee345b0 | 개발 DB의 예시 데이터 |
 | F-REQ-01 | 간편 접수 (위치·부서·이름·내선·문제 내용. 선택: 사번 조회, 장비, 유형, 첨부) | 직원 | / | GET /api/intake/context, POST /api/intake/{employee,tickets} | intake.test.ts, e2e/scenarios.spec.ts | PASS | 2026-12-17 | 개발 DB에서 접수부터 종결까지 조작 |
 | F-REQ-02 | 요청번호 + 확인코드로 조회 | 직원 | /lookup, /requests/:no | POST /api/intake/access | intake.test.ts, e2e/scenarios.spec.ts | PASS | 2026-12-16 · 23e6b2d | D-1 |
 | F-REQ-03 | 같은 브라우저에서 내 요청 보기·지우기 | 직원 | / | GET·DELETE /api/intake/tickets | intake.test.ts, e2e/scenarios.spec.ts | PASS | 2026-12-16 · 23e6b2d |  |

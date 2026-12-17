@@ -2,16 +2,18 @@
 
 최신이 위. 판정 용어는 [docs/QUALITY_GATES.md](docs/QUALITY_GATES.md) 1절을 따른다. 실행하지 않은 검사는 통과로 세지 않는다. 이 기록은 인증이 아니다.
 
-## 2026-12-17 · 코드 커밋 ec990d5 · HackNyang Shared Foundation 1.0.0 적용
+## 2026-12-17 · 코드 커밋 ee345b0 · HackNyang Shared Foundation 1.0.0 적용
 범위를 디자인 통합으로 한정했다(사용자 지시). 환경은 아래 `6392710` 기록과 같고 개발 DB·시험 DB만 썼다.
 
 | 항목 | 도구/방법 | 판정 | 결과 |
 |---|---|---|---|
 | 린트·포맷·타입 | oxlint, Prettier, tsc | PASS | 오류 0 |
-| 단위·API 테스트 | Vitest, `itoc_test` | PASS | 229개 통과 |
+| 단위·API 테스트 | Vitest, `itoc_test` | PASS | 229개 통과. 이 뒤에는 화면 코드와 E2E만 바뀌었다 |
 | E2E | Playwright, Chromium, 운영 nginx 설정(CSP 포함) | PASS | 24개 통과(4모드 4개 추가). 처음에는 지표 카드의 클래스 이름이 바뀌어 2개가 실패해 테스트의 셀렉터를 고쳤다 |
 | 공통 디자인 원본·메뉴 어댑터·브랜드 대비 | `vendor.py --check`, `validateAdapter()`, `check_contrast.py` | PASS | 16개 파일 그대로, 역할 3개 모두 문제 없음, 4모드 대비 통과 |
-| 화면 눈으로 확인 | 개발 서버, 팀장 계정과 직원 화면 | PASS | 대시보드·요청 목록·직원 접수는 4모드 모두, 나머지 주요 화면은 Ember 다크·클래식 라이트. 폭 1440·900·390 일부 |
+| 화면 눈으로 확인 | 개발 서버, 팀장·관리자 계정과 직원 화면 | PASS | 대시보드·요청 목록·직원 접수는 4모드 모두. 나머지 주요 화면은 Ember 다크와 클래식 라이트. 접수 → 확인코드 → 진행 화면, 장비 등록, CSV 대화상자는 Ember 라이트만. 폭 900·390은 일부 화면 |
+| 키보드 | Ember 레일에서 Tab·화살표·Esc·Enter | PASS | 개발 서버에서 한 번 확인. 클래식과 서랍은 NOT TESTED |
+| 공통 저장소의 `tools/audit_page.py` | | NOT TESTED | |
 | UI 감사(axe 포함) | `pnpm ui:audit` | RETEST NEEDED | 이번 범위에서 제외. 마지막 결과는 `6392710` 기준 |
 | 보안 점검 15개 분야 | `run-all.sh` | RETEST NEEDED | 이번 범위에서 제외. 코드가 바뀌어 `/trust`에 "빌드 불일치"가 보인다 |
 | Firefox·Edge·실제 휴대폰 | | NOT TESTED | |
