@@ -3,7 +3,7 @@
 최신이 위. 판정 용어는 [docs/QUALITY_GATES.md](docs/QUALITY_GATES.md) 1절을 따른다. 실행하지 않은 검사는 통과로 세지 않는다. 이 기록은 인증이 아니다.
 
 ## 2026-12-17 · 커밋 8a7d27b · 개발 VM 2 vCPU / RAM 3.8GB
-계정 관리·감사 로그 화면과 운영 배포 스크립트. 환경: Ubuntu 22.04.5, Node 26.15.0, PostgreSQL 18.7, nginx 1.18. E2E와 UI 감사는 이번부터 빌드 결과를 **운영 nginx 설정(HTTPS·CSP)** 뒤에서 실행한다. 화면과 수치는 예시 데이터 기준이다.
+계정 관리·감사 로그 화면과 운영 배포 스크립트. 이후 `9175133`은 `deploy/`와 예행 스크립트, 문서만 바꿨다. 환경: Ubuntu 22.04.5, Node 26.15.0, PostgreSQL 18.7, nginx 1.18. E2E와 UI 감사는 이번부터 빌드 결과를 **운영 nginx 설정(HTTPS·CSP)** 뒤에서 실행한다. 화면과 수치는 예시 데이터 기준이다.
 
 | 항목 | 도구/방법 | 판정 | 결과 |
 |---|---|---|---|
@@ -12,7 +12,8 @@
 | "미완료 건수" 테스트가 실제로 검사하는지 | 조건을 일부러 빼고 실행 | PASS | 실패로 잡아냄(기대 1, 결과 2) |
 | E2E | Playwright, Chromium | PASS | 18개 통과 (계정·감사 로그 3개 추가) |
 | UI 감사 | `pnpm ui:audit` | PASS | 라우트 21개, 조합 53개를 828회 방문, 문제 0건(20.3분). CSP 위반 포함 |
-| 배포 예행 | `scripts/release/rehearse.sh` (임시 폴더·임시 PostgreSQL, sudo 없음) | PASS | 개발 DB 분리, 새 설치, 업그레이드, 켜지지 않는 릴리스의 자동 복귀, 손상된 묶음 거부, 롤백, 백업·복원 비교(표 29개 14,169행), 빈 DB 설치 |
+| 배포 예행 (커밋 `9175133`) | `scripts/release/rehearse.sh` (임시 폴더·임시 PostgreSQL, sudo 없음, PATH는 sudo와 같게) | PASS | 개발 DB 분리, 새 설치, 설치 중간 실패 뒤 재실행, 업그레이드, 켜지지 않는 릴리스의 자동 복귀, 손상된 묶음 거부, 롤백, 백업·복원 비교(표 29개 14,177행), 실제 복구 절차와 그 뒤의 백업, 빈 DB 설치. root 전용 명령(계정·소유자·systemd·nginx·ufw)은 흉내만 냈다 |
+| 묶음의 Chromium으로 PDF (커밋 `9175133`) | `systemd-run --user`, 읽기 전용 폴더와 서비스 보안 제한 일부 | PASS | 생성됨. `itoc` 계정으로 실행한 것은 아님 |
 | 개발 계정의 운영 DB 접속 | 예행에서 직접 접속 | PASS | `itoc_owner`·`itoc_app` 모두 거부 |
 | systemd 단위 파일 | `systemd-analyze verify` | PASS | 오류 0. 실제 서비스로 실행한 것은 아님 |
 

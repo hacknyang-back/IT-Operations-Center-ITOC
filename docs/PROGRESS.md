@@ -1,4 +1,4 @@
-# 진행 상황 — 2026-12-17 · 커밋 8a7d27b
+# 진행 상황 — 2026-12-17 · 커밋 9175133
 
 전체 상태와 개발 메모는 [PROJECT_STATUS.md](../PROJECT_STATUS.md), 검증 기록은 [VERIFICATION.md](../VERIFICATION.md), 운영 방법은 [OPERATIONS.md](OPERATIONS.md).
 
@@ -9,7 +9,7 @@
 | 1. 사용자 관리·감사 로그 | 완료 (`320f0ce`) |
 | 2. Security & Trust (`/trust`, `/security`) | 시작 전 |
 | 3. E2E·UI 감사를 운영용 nginx + HTTPS + 빌드 결과로 실행 | 완료 (`cb296b8`) |
-| 4. `deploy/` 스크립트, systemd, 백업·복원, `itoc doctor` | 작성과 예행 완료 (`8a7d27b`). **실제 설치 전** |
+| 4. `deploy/` 스크립트, systemd, 백업·복원, `itoc doctor` | 작성과 예행 완료 (`9175133`). **실제 설치 전** |
 | 5. `scripts/security/run-all.sh`, ZAP, ClamAV | 시작 전 |
 | 6. 사용자에게 실행 요청 | 대기 중 (아래) |
 

@@ -2,7 +2,7 @@
 
 ## 현재 Phase: 6 (보안·운영) — 진행 중
 
-계정 관리·감사 로그 화면과 운영 배포 스크립트를 만들고 sudo 없이 예행했다(커밋 `8a7d27b`, [VERIFICATION.md](VERIFICATION.md)). 실제 설치는 사용자 실행을 기다린다. 작업별 상태·결정·다음 작업은 [docs/PROGRESS.md](docs/PROGRESS.md).
+계정 관리·감사 로그 화면과 운영 배포 스크립트를 만들고 sudo 없이 예행했다(커밋 `9175133`, [VERIFICATION.md](VERIFICATION.md)). 실제 설치는 사용자 실행을 기다린다. 작업별 상태·결정·다음 작업은 [docs/PROGRESS.md](docs/PROGRESS.md).
 
 ## 완료 / 진행 중 / 남은 일
 - [x] 0. 뼈대 — 2026-12-16
@@ -40,7 +40,7 @@
 - API 앱은 `buildApp(databaseUrl)`(`apps/api/src/app.ts`)로 만들고 테스트는 `app.inject`를 쓴다. 테스트 DB는 실행마다 초기화되며 앱은 `itoc_app` 권한으로 접속한다.
 - 테스트 파일은 순차로 돌며 `itoc_test`를 공유한다. IT팀 계정은 `createUser`, 직원은 `createEmployee`, 로그인은 `sessionHeaders`(`apps/api/test/helpers.ts`)로 만든다. `seed.test.ts`가 DB를 초기화하므로 다른 파일의 데이터가 남아 있다고 가정하지 말 것.
 - E2E와 UI 감사는 웹을 빌드해 `deploy/nginx/itoc.conf`로 띄운다(`scripts/preview-nginx.sh`). 인라인 스크립트·eval·외부 주소는 CSP에 막혀 감사가 실패한다.
-- `deploy/`를 고치면 커밋 → `scripts/release/build.sh` → `scripts/release/rehearse.sh`로 확인한다. 예행에서 doctor의 실패 3건(HTTPS, CSP, 첨부 폴더 소유자)은 root가 없어 정상이다.
+- `deploy/`를 고치면 커밋 → `scripts/release/build.sh` → `scripts/release/rehearse.sh`로 확인한다. 예행에서 doctor의 실패 3건(HTTPS, CSP, 첨부 폴더 소유자)과 경고 1건(방화벽)은 root가 없어 정상이다.
 - E2E도 `itoc_test`를 쓰므로 `pnpm test`와 동시에 실행하지 말 것. `pnpm dev`와는 함께 실행할 수 있다.
 - 새 라우트는 `config.access`를 선언한다. 권한을 추가하면 `packages/shared/permissions.ts`와 `authz.matrix.test.ts`의 기대값을 함께 고친다.
 - 감사 로그는 변경과 같은 트랜잭션에서 `writeAudit(tx, req, …)`로 남긴다.
