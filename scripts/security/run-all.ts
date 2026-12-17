@@ -320,7 +320,7 @@ async function zapScan(): Promise<Result> {
     if (zap.pid) process.kill(-zap.pid);
     rmSync(configFile, { force: true });
   }
-  const { version, roles, alerts } = zapResult.parse(readJson(out));
+  const { version, roles, alerts, serverErrors } = zapResult.parse(readJson(out));
   return gradeZap(version, roles, alerts, serverErrors);
 }
 function gradeZap(
