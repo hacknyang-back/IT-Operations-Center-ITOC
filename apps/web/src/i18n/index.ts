@@ -8,6 +8,7 @@ import enLedger from './en/ledger.json';
 import enPortal from './en/portal.json';
 import enReports from './en/reports.json';
 import enTickets from './en/tickets.json';
+import enTrust from './en/trust.json';
 import koAdmin from './ko/admin.json';
 import koCommon from './ko/common.json';
 import koAuth from './ko/auth.json';
@@ -15,6 +16,7 @@ import koLedger from './ko/ledger.json';
 import koPortal from './ko/portal.json';
 import koReports from './ko/reports.json';
 import koTickets from './ko/tickets.json';
+import koTrust from './ko/trust.json';
 
 const ko = {
   admin: koAdmin,
@@ -25,6 +27,7 @@ const ko = {
   portal: koPortal,
   reports: koReports,
   tickets: koTickets,
+  trust: koTrust,
 };
 // 한국어 파일의 키가 기준이다. 영어에 빠진 키가 있으면 타입 오류가 난다.
 const en: typeof ko = {
@@ -36,6 +39,7 @@ const en: typeof ko = {
   portal: enPortal,
   reports: enReports,
   tickets: enTickets,
+  trust: enTrust,
 };
 
 declare module 'i18next' {

@@ -7,6 +7,7 @@ export const healthResponse = z.object({
   dataMode: z.enum(DATA_MODES),
   version: z.string(),
   commit: z.string(),
+  codeCommit: z.string(),
 });
 
 export const errorResponse = z.object({

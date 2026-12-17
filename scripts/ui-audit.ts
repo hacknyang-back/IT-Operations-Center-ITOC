@@ -56,6 +56,9 @@ const ROUTES: Record<string, { roles: readonly Role[]; urls: (s: Samples) => str
   // 담당자에게는 둘 다, 팀장에게는 계정 관리가 '페이지를 찾을 수 없습니다'여야 한다.
   '/users': { roles: STAFF, urls: () => ['/users'] },
   '/audit': { roles: STAFF, urls: () => ['/audit', '/audit?action=USER_UPDATE&to=2020-01-01'] },
+  '/trust': { roles: ['직원'], urls: () => ['/trust'] },
+  // 담당자에게는 '페이지를 찾을 수 없습니다'여야 한다.
+  '/security': { roles: STAFF, urls: () => ['/security'] },
   '/network/duplicates': { roles: STAFF, urls: () => ['/network/duplicates'] },
 };
 

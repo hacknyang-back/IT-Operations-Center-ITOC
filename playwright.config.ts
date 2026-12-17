@@ -10,6 +10,13 @@ export default defineConfig({
   projects: [
     { name: 'e2e', testDir: './e2e' },
     { name: 'ui-audit', testDir: './scripts', testMatch: 'ui-audit.ts' },
+    // 보안 점검 04. scripts/security/run-all.sh가 ZAP 프록시를 켜고 실행한다.
+    {
+      name: 'dast',
+      testDir: './scripts/security',
+      testMatch: 'zap.ts',
+      dependencies: ['e2e'],
+    },
   ],
   forbidOnly: true,
   workers: 1, // 모든 시나리오가 itoc_test 하나를 공유한다.
@@ -17,6 +24,11 @@ export default defineConfig({
     ...devices['Desktop Chrome'],
     baseURL: WEB_URL,
     ignoreHTTPSErrors: true, // 시험용 사내 CA
+    ...(process.env.ITOC_ZAP && {
+      proxy: { server: process.env.ITOC_ZAP },
+      // Chromium은 localhost를 프록시에 보내지 않는다.
+      launchOptions: { args: ['--proxy-bypass-list=<-loopback>'] },
+    }),
     viewport: { width: 1366, height: 768 },
     locale: 'ko-KR',
     timezoneId: 'Asia/Seoul',

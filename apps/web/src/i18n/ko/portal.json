@@ -5,7 +5,8 @@
     "label": "요청 메뉴",
     "new": "요청하기",
     "lookup": "진행 조회",
-    "staff": "IT팀 로그인"
+    "staff": "IT팀 로그인",
+    "trust": "보안 검증"
   },
   "who": {
     "label": "요청하는 사람",

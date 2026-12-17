@@ -5,7 +5,8 @@
     "label": "Support menu",
     "new": "New request",
     "lookup": "Check status",
-    "staff": "IT staff sign-in"
+    "staff": "IT staff sign-in",
+    "trust": "Security & Trust"
   },
   "who": {
     "label": "Who is asking",

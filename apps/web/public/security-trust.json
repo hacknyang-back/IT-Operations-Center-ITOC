@@ -1,0 +1,497 @@
+{
+  "fixes": [
+    {
+      "severity": "HIGH",
+      "text": {
+        "ko": "개발 서버(Vite)가 저장소 전체 파일을 사내망에 노출",
+        "en": "The development server (Vite) exposed every repository file to the internal network"
+      },
+      "commit": "aeb4549",
+      "retest": "PASS"
+    },
+    {
+      "severity": "MEDIUM",
+      "text": {
+        "ko": "로그인 응답으로 계정 잠금 여부와 잠금 중 정답 여부가 드러남",
+        "en": "Sign-in responses revealed whether an account was locked and whether the password was right while locked"
+      },
+      "commit": "8535e64",
+      "retest": "PASS"
+    },
+    {
+      "severity": "MEDIUM",
+      "text": {
+        "ko": "비밀번호 변경에서 현재 비밀번호를 무제한 시도할 수 있음",
+        "en": "The current password could be guessed without limit on the change-password form"
+      },
+      "commit": "8535e64",
+      "retest": "PASS"
+    },
+    {
+      "severity": "MEDIUM",
+      "text": {
+        "ko": "비밀번호가 바뀌는 순간 이전 비밀번호로 세션이 만들어질 수 있음",
+        "en": "A session could be created with the old password at the moment it was being changed"
+      },
+      "commit": "8535e64",
+      "retest": "PASS"
+    },
+    {
+      "severity": "MEDIUM",
+      "text": {
+        "ko": "확인코드를 재발급한 뒤에도 옛 접수 양식을 다시 보내면 요청이 열림",
+        "en": "After an access code was reissued, resending the old request form still opened the request"
+      },
+      "commit": "1f46ec1",
+      "retest": "PASS"
+    },
+    {
+      "severity": "HIGH",
+      "text": {
+        "ko": "하위 의존성 unzipper 0.10.14(GHSA-2756-j7rr-9464), uuid 8.3.2(GHSA-w5hq-g745-h8pq). 엑셀 파일을 읽지 않아 실제로 닿는 경로는 확인되지 않음",
+        "en": "Transitive dependencies unzipper 0.10.14 (GHSA-2756-j7rr-9464) and uuid 8.3.2 (GHSA-w5hq-g745-h8pq). No reachable path was confirmed, because Excel files are never read"
+      },
+      "commit": "aa9bfc3",
+      "retest": "PASS"
+    },
+    {
+      "severity": "MEDIUM",
+      "text": {
+        "ko": "하위 의존성 glob 7.2.3(GHSA-c6wh-w8c3-cv3g), esbuild 0.18.20(GHSA-67mh-4wv8-2f99, 개발 도구)",
+        "en": "Transitive dependencies glob 7.2.3 (GHSA-c6wh-w8c3-cv3g) and esbuild 0.18.20 (GHSA-67mh-4wv8-2f99, development tool)"
+      },
+      "commit": "aa9bfc3",
+      "retest": "PASS"
+    },
+    {
+      "severity": "MEDIUM",
+      "text": {
+        "ko": "배포 스크립트가 DB 소유자 비밀번호를 API와 같은 계정의 프로세스에 넘김(설치 전 발견)",
+        "en": "The deployment script passed the database owner password to a process running as the API account (found before installation)"
+      },
+      "commit": "8a7d27b",
+      "retest": "PASS"
+    },
+    {
+      "severity": "MEDIUM",
+      "text": {
+        "ko": "운영 최초 설치에서 관리자와 다른 계정의 초기 비밀번호가 같음(설치 전 발견)",
+        "en": "On first installation the administrator shared the initial password with other accounts (found before installation)"
+      },
+      "commit": "8a7d27b",
+      "retest": "PASS"
+    }
+  ],
+  "risks": [
+    {
+      "text": {
+        "ko": "서버 인증서를 공인 기관이 아닌 사내 CA가 발급",
+        "en": "The server certificate is issued by an internal CA, not a public one"
+      },
+      "reason": {
+        "ko": "사내망 전용이라 공인 인증서를 받을 수 없음. CA는 사설 IP 대역과 사내 이름에만 쓸 수 있게 제한함. 인증서를 설치하지 않은 PC에는 브라우저 경고가 나옴",
+        "en": "The service is internal only, so a public certificate is not available. The CA is restricted to private addresses and internal names. PCs without the CA installed show a browser warning"
+      },
+      "owner": { "ko": "IT 관리자", "en": "IT administrator" },
+      "reviewBy": "2027-03-31"
+    },
+    {
+      "text": {
+        "ko": "직원 접수는 로그인이 없어 남의 사번으로 접수할 수 있음",
+        "en": "Requests need no sign-in, so someone could submit with another person’s employee number"
+      },
+      "reason": {
+        "ko": "전 직원 계정을 만들지 않기로 한 결정. 이름은 가려서 보여 주고, 요청은 확인코드로만 열리며, 계정·권한 업무는 담당자가 본인 확인을 기록해야 처리됨",
+        "en": "A deliberate choice not to create accounts for every employee. Names are masked, requests open only with an access code, and account changes require a recorded identity check"
+      },
+      "owner": { "ko": "IT 관리자", "en": "IT administrator" },
+      "reviewBy": "2027-03-31"
+    },
+    {
+      "text": {
+        "ko": "아이디를 아는 사람이 일부러 5회 틀려 계정을 10분간 잠글 수 있음",
+        "en": "Anyone who knows a user name can lock that account for 10 minutes by failing five times"
+      },
+      "reason": {
+        "ko": "비밀번호 추측을 막는 효과가 더 크고 10분 뒤 풀림. 잠금은 감사 로그에 남음",
+        "en": "Stopping password guessing matters more, and the lock clears after 10 minutes. Every lockout is written to the audit log"
+      },
+      "owner": { "ko": "IT 관리자", "en": "IT administrator" },
+      "reviewBy": "2027-03-31"
+    },
+    {
+      "text": {
+        "ko": "백업이 같은 서버에만 저장됨",
+        "en": "Backups are stored only on the same server"
+      },
+      "reason": {
+        "ko": "복사할 다른 장비가 아직 정해지지 않음. 서버가 통째로 사라지면 복구할 수 없으므로 우선 해결해야 함",
+        "en": "No other machine has been chosen yet. Losing the whole server would mean losing the backups, so this should be resolved first"
+      },
+      "owner": { "ko": "IT 관리자", "en": "IT administrator" },
+      "reviewBy": "2027-03-31"
+    },
+    {
+      "text": {
+        "ko": "개발과 운영이 같은 서버에서 실행됨",
+        "en": "Development and production run on the same server"
+      },
+      "reason": {
+        "ko": "VM이 한 대임. DB·계정·포트를 나누고 개발 계정은 운영 DB에 접속할 수 없게 함. 개발 서버는 HTTP이며 쓸 때만 켬",
+        "en": "Only one VM is available. Databases, accounts and ports are separate, and development accounts cannot reach the production database. The development server uses HTTP and runs only when needed"
+      },
+      "owner": { "ko": "IT 관리자", "en": "IT administrator" },
+      "reviewBy": "2027-03-31"
+    }
+  ],
+  "notTested": [
+    {
+      "text": {
+        "ko": "Windows PC에 사내 CA 인증서를 설치한 뒤 경고 없이 접속되는지",
+        "en": "Access without warnings from a Windows PC with the internal CA installed"
+      },
+      "plan": {
+        "ko": "브라우저 접속은 확인됨. 인증서 설치 여부는 사용자 확인 필요",
+        "en": "Browser access is confirmed. Certificate installation still needs the user’s confirmation"
+      }
+    },
+    {
+      "text": { "ko": "동시 사용자 부하", "en": "Load with concurrent users" },
+      "plan": { "ko": "Phase 7에서 k6로 측정", "en": "To be measured with k6 in Phase 7" }
+    },
+    {
+      "text": { "ko": "외부 전문가의 모의해킹", "en": "Penetration test by an outside specialist" },
+      "plan": {
+        "ko": "계획 없음. 이 기록은 직접 실행한 자동 점검임",
+        "en": "Not planned. This record covers automated checks we ran ourselves"
+      }
+    }
+  ],
+  "version": "0.1.0-dev",
+  "codeCommit": "9175133",
+  "generatedAt": "2026-12-17T02:19:49.716Z",
+  "environment": {
+    "ko": "개발 VM(2 vCPU, RAM 3.8GB, Ubuntu 22.04), 예시 데이터",
+    "en": "Development VM (2 vCPU, 3.8 GB RAM, Ubuntu 22.04), sample data"
+  },
+  "checks": [
+    {
+      "id": "01",
+      "name": { "ko": "소스 코드 정적 분석", "en": "Static code analysis" },
+      "steps": [
+        {
+          "key": "semgrep",
+          "name": { "ko": "위험한 코드 패턴", "en": "Unsafe code patterns" },
+          "tool": "-",
+          "verdict": "NOT_TESTED",
+          "result": { "ko": "아직 실행하지 않았습니다.", "en": "Not run yet." },
+          "codeCommit": null,
+          "date": null
+        }
+      ]
+    },
+    {
+      "id": "02",
+      "name": { "ko": "외부 패키지 취약점", "en": "Dependency vulnerabilities" },
+      "steps": [
+        {
+          "key": "pnpm-audit",
+          "name": { "ko": "운영 패키지", "en": "Production packages" },
+          "tool": "-",
+          "verdict": "NOT_TESTED",
+          "result": { "ko": "아직 실행하지 않았습니다.", "en": "Not run yet." },
+          "codeCommit": null,
+          "date": null
+        },
+        {
+          "key": "osv",
+          "name": {
+            "ko": "개발 도구를 포함한 전체 패키지",
+            "en": "All packages, including development tools"
+          },
+          "tool": "-",
+          "verdict": "NOT_TESTED",
+          "result": { "ko": "아직 실행하지 않았습니다.", "en": "Not run yet." },
+          "codeCommit": null,
+          "date": null
+        }
+      ]
+    },
+    {
+      "id": "03",
+      "name": { "ko": "비밀정보 유출", "en": "Leaked secrets" },
+      "steps": [
+        {
+          "key": "gitleaks-history",
+          "name": { "ko": "저장소 전체 이력", "en": "Full repository history" },
+          "tool": "-",
+          "verdict": "NOT_TESTED",
+          "result": { "ko": "아직 실행하지 않았습니다.", "en": "Not run yet." },
+          "codeCommit": null,
+          "date": null
+        },
+        {
+          "key": "gitleaks-bundle",
+          "name": { "ko": "설치 묶음", "en": "Release bundle" },
+          "tool": "-",
+          "verdict": "NOT_TESTED",
+          "result": { "ko": "아직 실행하지 않았습니다.", "en": "Not run yet." },
+          "codeCommit": null,
+          "date": null
+        }
+      ]
+    },
+    {
+      "id": "04",
+      "name": { "ko": "실행 중인 서비스 공격 시험", "en": "Dynamic attack testing" },
+      "steps": [
+        {
+          "key": "zap",
+          "name": {
+            "ko": "역할별 능동 점검 (시험 서버)",
+            "en": "Active scan per role (test server)"
+          },
+          "tool": "-",
+          "verdict": "NOT_TESTED",
+          "result": { "ko": "아직 실행하지 않았습니다.", "en": "Not run yet." },
+          "codeCommit": null,
+          "date": null
+        }
+      ]
+    },
+    {
+      "id": "05",
+      "name": { "ko": "악성코드", "en": "Malware" },
+      "steps": [
+        {
+          "key": "clamav-bundle",
+          "name": { "ko": "설치 묶음", "en": "Release bundle" },
+          "tool": "-",
+          "verdict": "NOT_TESTED",
+          "result": { "ko": "아직 실행하지 않았습니다.", "en": "Not run yet." },
+          "codeCommit": null,
+          "date": null
+        },
+        {
+          "key": "clamav-attachments",
+          "name": { "ko": "운영에 올라온 첨부 파일", "en": "Uploaded attachments in production" },
+          "tool": "-",
+          "verdict": "NOT_TESTED",
+          "result": { "ko": "아직 실행하지 않았습니다.", "en": "Not run yet." },
+          "codeCommit": null,
+          "date": null
+        }
+      ]
+    },
+    {
+      "id": "06",
+      "name": { "ko": "네트워크 통신", "en": "Network traffic" },
+      "steps": [
+        {
+          "key": "browser-requests",
+          "name": {
+            "ko": "화면의 외부 접속과 보안 정책(CSP) 위반",
+            "en": "External requests and CSP violations from the UI"
+          },
+          "tool": "-",
+          "verdict": "NOT_TESTED",
+          "result": { "ko": "아직 실행하지 않았습니다.", "en": "Not run yet." },
+          "codeCommit": null,
+          "date": null
+        },
+        {
+          "key": "ports",
+          "name": {
+            "ko": "운영 서버가 외부에 연 포트",
+            "en": "Ports open to the network in production"
+          },
+          "tool": "-",
+          "verdict": "NOT_TESTED",
+          "result": { "ko": "아직 실행하지 않았습니다.", "en": "Not run yet." },
+          "codeCommit": null,
+          "date": null
+        }
+      ]
+    },
+    {
+      "id": "07",
+      "name": { "ko": "서비스 격리", "en": "Service isolation" },
+      "steps": [
+        {
+          "key": "systemd",
+          "name": {
+            "ko": "운영 API 프로세스의 권한",
+            "en": "Privileges of the production API process"
+          },
+          "tool": "-",
+          "verdict": "NOT_TESTED",
+          "result": { "ko": "아직 실행하지 않았습니다.", "en": "Not run yet." },
+          "codeCommit": null,
+          "date": null
+        }
+      ]
+    },
+    {
+      "id": "08",
+      "name": { "ko": "파일 무결성", "en": "File integrity" },
+      "steps": [
+        {
+          "key": "bundle-hash",
+          "name": { "ko": "설치 묶음", "en": "Release bundle" },
+          "tool": "-",
+          "verdict": "NOT_TESTED",
+          "result": { "ko": "아직 실행하지 않았습니다.", "en": "Not run yet." },
+          "codeCommit": null,
+          "date": null
+        },
+        {
+          "key": "installed-hash",
+          "name": { "ko": "운영에 설치된 파일", "en": "Files installed in production" },
+          "tool": "-",
+          "verdict": "NOT_TESTED",
+          "result": { "ko": "아직 실행하지 않았습니다.", "en": "Not run yet." },
+          "codeCommit": null,
+          "date": null
+        }
+      ]
+    },
+    {
+      "id": "09",
+      "name": { "ko": "입력 검증", "en": "Input validation" },
+      "steps": [
+        {
+          "key": "input",
+          "name": {
+            "ko": "잘못된 값·수식·검색 특수문자",
+            "en": "Malformed values, formulas, search wildcards"
+          },
+          "tool": "-",
+          "verdict": "NOT_TESTED",
+          "result": { "ko": "아직 실행하지 않았습니다.", "en": "Not run yet." },
+          "codeCommit": null,
+          "date": null
+        }
+      ]
+    },
+    {
+      "id": "10",
+      "name": { "ko": "접근 통제", "en": "Access control" },
+      "steps": [
+        {
+          "key": "authz",
+          "name": {
+            "ko": "역할별 권한표와 모든 API 주소",
+            "en": "Permission matrix and every API route"
+          },
+          "tool": "-",
+          "verdict": "NOT_TESTED",
+          "result": { "ko": "아직 실행하지 않았습니다.", "en": "Not run yet." },
+          "codeCommit": null,
+          "date": null
+        }
+      ]
+    },
+    {
+      "id": "11",
+      "name": { "ko": "다른 사람의 자료 접근", "en": "Access to other people’s records" },
+      "steps": [
+        {
+          "key": "rows",
+          "name": {
+            "ko": "남의 요청·첨부·실적·민감 요청",
+            "en": "Other requests, attachments, results, sensitive requests"
+          },
+          "tool": "-",
+          "verdict": "NOT_TESTED",
+          "result": { "ko": "아직 실행하지 않았습니다.", "en": "Not run yet." },
+          "codeCommit": null,
+          "date": null
+        }
+      ]
+    },
+    {
+      "id": "12",
+      "name": { "ko": "파일 올리기", "en": "File uploads" },
+      "steps": [
+        {
+          "key": "upload",
+          "name": { "ko": "종류 위조·크기·경로 조작", "en": "Forged types, size, path tricks" },
+          "tool": "-",
+          "verdict": "NOT_TESTED",
+          "result": { "ko": "아직 실행하지 않았습니다.", "en": "Not run yet." },
+          "codeCommit": null,
+          "date": null
+        }
+      ]
+    },
+    {
+      "id": "13",
+      "name": { "ko": "로그인과 세션", "en": "Sign-in and sessions" },
+      "steps": [
+        {
+          "key": "session",
+          "name": { "ko": "쿠키·CSRF·잠금·만료", "en": "Cookies, CSRF, lockout, expiry" },
+          "tool": "-",
+          "verdict": "NOT_TESTED",
+          "result": { "ko": "아직 실행하지 않았습니다.", "en": "Not run yet." },
+          "codeCommit": null,
+          "date": null
+        },
+        {
+          "key": "timing",
+          "name": {
+            "ko": "응답 시간으로 아이디를 알아낼 수 있는지",
+            "en": "Whether response time reveals valid user names"
+          },
+          "tool": "-",
+          "verdict": "NOT_TESTED",
+          "result": { "ko": "아직 실행하지 않았습니다.", "en": "Not run yet." },
+          "codeCommit": null,
+          "date": null
+        }
+      ]
+    },
+    {
+      "id": "14",
+      "name": { "ko": "감사 로그 보호", "en": "Audit log protection" },
+      "steps": [
+        {
+          "key": "audit",
+          "name": { "ko": "수정·삭제 시도", "en": "Attempts to edit or delete" },
+          "tool": "-",
+          "verdict": "NOT_TESTED",
+          "result": { "ko": "아직 실행하지 않았습니다.", "en": "Not run yet." },
+          "codeCommit": null,
+          "date": null
+        }
+      ]
+    },
+    {
+      "id": "15",
+      "name": { "ko": "암호화 통신과 백업", "en": "Encryption in transit and backups" },
+      "steps": [
+        {
+          "key": "tls",
+          "name": { "ko": "운영 HTTPS", "en": "Production HTTPS" },
+          "tool": "-",
+          "verdict": "NOT_TESTED",
+          "result": { "ko": "아직 실행하지 않았습니다.", "en": "Not run yet." },
+          "codeCommit": null,
+          "date": null
+        },
+        {
+          "key": "backup",
+          "name": {
+            "ko": "운영 백업 파일 권한과 복원 비교",
+            "en": "Production backup permissions and restore comparison"
+          },
+          "tool": "-",
+          "verdict": "NOT_TESTED",
+          "result": { "ko": "아직 실행하지 않았습니다.", "en": "Not run yet." },
+          "codeCommit": null,
+          "date": null
+        }
+      ]
+    }
+  ]
+}

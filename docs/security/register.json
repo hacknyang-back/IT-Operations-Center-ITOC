@@ -1,0 +1,195 @@
+{
+  "fixes": [
+    {
+      "severity": "HIGH",
+      "text": {
+        "ko": "개발 서버(Vite)가 저장소 전체 파일을 사내망에 노출",
+        "en": "The development server (Vite) exposed every repository file to the internal network"
+      },
+      "commit": "aeb4549",
+      "retest": "PASS"
+    },
+    {
+      "severity": "MEDIUM",
+      "text": {
+        "ko": "로그인 응답으로 계정 잠금 여부와 잠금 중 정답 여부가 드러남",
+        "en": "Sign-in responses revealed whether an account was locked and whether the password was right while locked"
+      },
+      "commit": "8535e64",
+      "retest": "PASS"
+    },
+    {
+      "severity": "MEDIUM",
+      "text": {
+        "ko": "비밀번호 변경에서 현재 비밀번호를 무제한 시도할 수 있음",
+        "en": "The current password could be guessed without limit on the change-password form"
+      },
+      "commit": "8535e64",
+      "retest": "PASS"
+    },
+    {
+      "severity": "MEDIUM",
+      "text": {
+        "ko": "비밀번호가 바뀌는 순간 이전 비밀번호로 세션이 만들어질 수 있음",
+        "en": "A session could be created with the old password at the moment it was being changed"
+      },
+      "commit": "8535e64",
+      "retest": "PASS"
+    },
+    {
+      "severity": "MEDIUM",
+      "text": {
+        "ko": "확인코드를 재발급한 뒤에도 옛 접수 양식을 다시 보내면 요청이 열림",
+        "en": "After an access code was reissued, resending the old request form still opened the request"
+      },
+      "commit": "1f46ec1",
+      "retest": "PASS"
+    },
+    {
+      "severity": "HIGH",
+      "text": {
+        "ko": "하위 의존성 unzipper 0.10.14(GHSA-2756-j7rr-9464), uuid 8.3.2(GHSA-w5hq-g745-h8pq). 엑셀 파일을 읽지 않아 실제로 닿는 경로는 확인되지 않음",
+        "en": "Transitive dependencies unzipper 0.10.14 (GHSA-2756-j7rr-9464) and uuid 8.3.2 (GHSA-w5hq-g745-h8pq). No reachable path was confirmed, because Excel files are never read"
+      },
+      "commit": "aa9bfc3",
+      "retest": "PASS"
+    },
+    {
+      "severity": "MEDIUM",
+      "text": {
+        "ko": "하위 의존성 glob 7.2.3(GHSA-c6wh-w8c3-cv3g), esbuild 0.18.20(GHSA-67mh-4wv8-2f99, 개발 도구)",
+        "en": "Transitive dependencies glob 7.2.3 (GHSA-c6wh-w8c3-cv3g) and esbuild 0.18.20 (GHSA-67mh-4wv8-2f99, development tool)"
+      },
+      "commit": "aa9bfc3",
+      "retest": "PASS"
+    },
+    {
+      "severity": "MEDIUM",
+      "text": {
+        "ko": "배포 스크립트가 DB 소유자 비밀번호를 API와 같은 계정의 프로세스에 넘김(설치 전 발견)",
+        "en": "The deployment script passed the database owner password to a process running as the API account (found before installation)"
+      },
+      "commit": "8a7d27b",
+      "retest": "PASS"
+    },
+    {
+      "severity": "MEDIUM",
+      "text": {
+        "ko": "운영 최초 설치에서 관리자와 다른 계정의 초기 비밀번호가 같음(설치 전 발견)",
+        "en": "On first installation the administrator shared the initial password with other accounts (found before installation)"
+      },
+      "commit": "8a7d27b",
+      "retest": "PASS"
+    }
+  ],
+  "risks": [
+    {
+      "text": {
+        "ko": "서버 인증서를 공인 기관이 아닌 사내 CA가 발급",
+        "en": "The server certificate is issued by an internal CA, not a public one"
+      },
+      "reason": {
+        "ko": "사내망 전용이라 공인 인증서를 받을 수 없음. CA는 사설 IP 대역과 사내 이름에만 쓸 수 있게 제한함. 인증서를 설치하지 않은 PC에는 브라우저 경고가 나옴",
+        "en": "The service is internal only, so a public certificate is not available. The CA is restricted to private addresses and internal names. PCs without the CA installed show a browser warning"
+      },
+      "owner": {
+        "ko": "IT 관리자",
+        "en": "IT administrator"
+      },
+      "reviewBy": "2027-03-31"
+    },
+    {
+      "text": {
+        "ko": "직원 접수는 로그인이 없어 남의 사번으로 접수할 수 있음",
+        "en": "Requests need no sign-in, so someone could submit with another person’s employee number"
+      },
+      "reason": {
+        "ko": "전 직원 계정을 만들지 않기로 한 결정. 이름은 가려서 보여 주고, 요청은 확인코드로만 열리며, 계정·권한 업무는 담당자가 본인 확인을 기록해야 처리됨",
+        "en": "A deliberate choice not to create accounts for every employee. Names are masked, requests open only with an access code, and account changes require a recorded identity check"
+      },
+      "owner": {
+        "ko": "IT 관리자",
+        "en": "IT administrator"
+      },
+      "reviewBy": "2027-03-31"
+    },
+    {
+      "text": {
+        "ko": "아이디를 아는 사람이 일부러 5회 틀려 계정을 10분간 잠글 수 있음",
+        "en": "Anyone who knows a user name can lock that account for 10 minutes by failing five times"
+      },
+      "reason": {
+        "ko": "비밀번호 추측을 막는 효과가 더 크고 10분 뒤 풀림. 잠금은 감사 로그에 남음",
+        "en": "Stopping password guessing matters more, and the lock clears after 10 minutes. Every lockout is written to the audit log"
+      },
+      "owner": {
+        "ko": "IT 관리자",
+        "en": "IT administrator"
+      },
+      "reviewBy": "2027-03-31"
+    },
+    {
+      "text": {
+        "ko": "백업이 같은 서버에만 저장됨",
+        "en": "Backups are stored only on the same server"
+      },
+      "reason": {
+        "ko": "복사할 다른 장비가 아직 정해지지 않음. 서버가 통째로 사라지면 복구할 수 없으므로 우선 해결해야 함",
+        "en": "No other machine has been chosen yet. Losing the whole server would mean losing the backups, so this should be resolved first"
+      },
+      "owner": {
+        "ko": "IT 관리자",
+        "en": "IT administrator"
+      },
+      "reviewBy": "2027-03-31"
+    },
+    {
+      "text": {
+        "ko": "개발과 운영이 같은 서버에서 실행됨",
+        "en": "Development and production run on the same server"
+      },
+      "reason": {
+        "ko": "VM이 한 대임. DB·계정·포트를 나누고 개발 계정은 운영 DB에 접속할 수 없게 함. 개발 서버는 HTTP이며 쓸 때만 켬",
+        "en": "Only one VM is available. Databases, accounts and ports are separate, and development accounts cannot reach the production database. The development server uses HTTP and runs only when needed"
+      },
+      "owner": {
+        "ko": "IT 관리자",
+        "en": "IT administrator"
+      },
+      "reviewBy": "2027-03-31"
+    }
+  ],
+  "notTested": [
+    {
+      "text": {
+        "ko": "Windows PC에 사내 CA 인증서를 설치한 뒤 경고 없이 접속되는지",
+        "en": "Access without warnings from a Windows PC with the internal CA installed"
+      },
+      "plan": {
+        "ko": "브라우저 접속은 확인됨. 인증서 설치 여부는 사용자 확인 필요",
+        "en": "Browser access is confirmed. Certificate installation still needs the user’s confirmation"
+      }
+    },
+    {
+      "text": {
+        "ko": "동시 사용자 부하",
+        "en": "Load with concurrent users"
+      },
+      "plan": {
+        "ko": "Phase 7에서 k6로 측정",
+        "en": "To be measured with k6 in Phase 7"
+      }
+    },
+    {
+      "text": {
+        "ko": "외부 전문가의 모의해킹",
+        "en": "Penetration test by an outside specialist"
+      },
+      "plan": {
+        "ko": "계획 없음. 이 기록은 직접 실행한 자동 점검임",
+        "en": "Not planned. This record covers automated checks we ran ourselves"
+      }
+    }
+  ],
+  "judgements": []
+}

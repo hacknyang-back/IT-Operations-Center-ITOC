@@ -18,9 +18,11 @@ import { Route as AppDashboardRouteImport } from './routes/_app/dashboard'
 import { Route as AppEmployeesRouteImport } from './routes/_app/employees'
 import { Route as AppNotificationsRouteImport } from './routes/_app/notifications'
 import { Route as AppReportsRouteImport } from './routes/_app/reports'
+import { Route as AppSecurityRouteImport } from './routes/_app/security'
 import { Route as AppUsersRouteImport } from './routes/_app/users'
 import { Route as PortalIndexRouteImport } from './routes/_portal/index'
 import { Route as PortalLookupRouteImport } from './routes/_portal/lookup'
+import { Route as PortalTrustRouteImport } from './routes/_portal/trust'
 import { Route as AppAssetsIndexRouteImport } from './routes/_app/assets.index'
 import { Route as AppAssetsIdRouteImport } from './routes/_app/assets.$id'
 import { Route as AppAssetsNewRouteImport } from './routes/_app/assets.new'
@@ -76,6 +78,11 @@ const AppReportsRoute = AppReportsRouteImport.update({
   path: '/reports',
   getParentRoute: () => AppRoute,
 } as any)
+const AppSecurityRoute = AppSecurityRouteImport.update({
+  id: '/security',
+  path: '/security',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppUsersRoute = AppUsersRouteImport.update({
   id: '/users',
   path: '/users',
@@ -89,6 +96,11 @@ const PortalIndexRoute = PortalIndexRouteImport.update({
 const PortalLookupRoute = PortalLookupRouteImport.update({
   id: '/lookup',
   path: '/lookup',
+  getParentRoute: () => PortalRoute,
+} as any)
+const PortalTrustRoute = PortalTrustRouteImport.update({
+  id: '/trust',
+  path: '/trust',
   getParentRoute: () => PortalRoute,
 } as any)
 const AppAssetsIndexRoute = AppAssetsIndexRouteImport.update({
@@ -156,8 +168,10 @@ export interface FileRoutesByFullPath {
   '/employees': typeof AppEmployeesRoute
   '/notifications': typeof AppNotificationsRoute
   '/reports': typeof AppReportsRoute
+  '/security': typeof AppSecurityRoute
   '/users': typeof AppUsersRoute
   '/lookup': typeof PortalLookupRoute
+  '/trust': typeof PortalTrustRoute
   '/assets/$id': typeof AppAssetsIdRoute
   '/assets/new': typeof AppAssetsNewRoute
   '/network/$id': typeof AppNetworkIdRoute
@@ -179,8 +193,10 @@ export interface FileRoutesByTo {
   '/employees': typeof AppEmployeesRoute
   '/notifications': typeof AppNotificationsRoute
   '/reports': typeof AppReportsRoute
+  '/security': typeof AppSecurityRoute
   '/users': typeof AppUsersRoute
   '/lookup': typeof PortalLookupRoute
+  '/trust': typeof PortalTrustRoute
   '/assets/$id': typeof AppAssetsIdRoute
   '/assets/new': typeof AppAssetsNewRoute
   '/network/$id': typeof AppNetworkIdRoute
@@ -204,8 +220,10 @@ export interface FileRoutesById {
   '/_app/employees': typeof AppEmployeesRoute
   '/_app/notifications': typeof AppNotificationsRoute
   '/_app/reports': typeof AppReportsRoute
+  '/_app/security': typeof AppSecurityRoute
   '/_app/users': typeof AppUsersRoute
   '/_portal/lookup': typeof PortalLookupRoute
+  '/_portal/trust': typeof PortalTrustRoute
   '/_portal/': typeof PortalIndexRoute
   '/_app/assets/$id': typeof AppAssetsIdRoute
   '/_app/assets/new': typeof AppAssetsNewRoute
@@ -230,8 +248,10 @@ export interface FileRouteTypes {
     | '/employees'
     | '/notifications'
     | '/reports'
+    | '/security'
     | '/users'
     | '/lookup'
+    | '/trust'
     | '/assets/$id'
     | '/assets/new'
     | '/network/$id'
@@ -253,8 +273,10 @@ export interface FileRouteTypes {
     | '/employees'
     | '/notifications'
     | '/reports'
+    | '/security'
     | '/users'
     | '/lookup'
+    | '/trust'
     | '/assets/$id'
     | '/assets/new'
     | '/network/$id'
@@ -277,8 +299,10 @@ export interface FileRouteTypes {
     | '/_app/employees'
     | '/_app/notifications'
     | '/_app/reports'
+    | '/_app/security'
     | '/_app/users'
     | '/_portal/lookup'
+    | '/_portal/trust'
     | '/_portal/'
     | '/_app/assets/$id'
     | '/_app/assets/new'
@@ -365,6 +389,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppReportsRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/security': {
+      id: '/_app/security'
+      path: '/security'
+      fullPath: '/security'
+      preLoaderRoute: typeof AppSecurityRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/users': {
       id: '/_app/users'
       path: '/users'
@@ -384,6 +415,13 @@ declare module '@tanstack/react-router' {
       path: '/lookup'
       fullPath: '/lookup'
       preLoaderRoute: typeof PortalLookupRouteImport
+      parentRoute: typeof PortalRoute
+    }
+    '/_portal/trust': {
+      id: '/_portal/trust'
+      path: '/trust'
+      fullPath: '/trust'
+      preLoaderRoute: typeof PortalTrustRouteImport
       parentRoute: typeof PortalRoute
     }
     '/_app/assets/': {
@@ -472,6 +510,7 @@ interface AppRouteChildren {
   AppEmployeesRoute: typeof AppEmployeesRoute
   AppNotificationsRoute: typeof AppNotificationsRoute
   AppReportsRoute: typeof AppReportsRoute
+  AppSecurityRoute: typeof AppSecurityRoute
   AppUsersRoute: typeof AppUsersRoute
   AppAssetsIdRoute: typeof AppAssetsIdRoute
   AppAssetsNewRoute: typeof AppAssetsNewRoute
@@ -491,6 +530,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppEmployeesRoute: AppEmployeesRoute,
   AppNotificationsRoute: AppNotificationsRoute,
   AppReportsRoute: AppReportsRoute,
+  AppSecurityRoute: AppSecurityRoute,
   AppUsersRoute: AppUsersRoute,
   AppAssetsIdRoute: AppAssetsIdRoute,
   AppAssetsNewRoute: AppAssetsNewRoute,
@@ -508,12 +548,14 @@ const AppRouteWithChildren = AppRoute._addFileChildren(AppRouteChildren)
 
 interface PortalRouteChildren {
   PortalLookupRoute: typeof PortalLookupRoute
+  PortalTrustRoute: typeof PortalTrustRoute
   PortalIndexRoute: typeof PortalIndexRoute
   PortalRequestsTicketNoRoute: typeof PortalRequestsTicketNoRoute
 }
 
 const PortalRouteChildren: PortalRouteChildren = {
   PortalLookupRoute: PortalLookupRoute,
+  PortalTrustRoute: PortalTrustRoute,
   PortalIndexRoute: PortalIndexRoute,
   PortalRequestsTicketNoRoute: PortalRequestsTicketNoRoute,
 }

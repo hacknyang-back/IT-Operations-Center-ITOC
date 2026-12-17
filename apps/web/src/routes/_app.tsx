@@ -22,6 +22,7 @@ import {
   Menu,
   Network,
   ScrollText,
+  ShieldCheck,
   UserCog,
   Users,
   X,
@@ -57,7 +58,8 @@ const NAV: {
     | 'nav.network'
     | 'nav.employees'
     | 'nav.users'
-    | 'nav.audit';
+    | 'nav.audit'
+    | 'nav.security';
   icon: LucideIcon;
   permission: Permission;
 }[] = [
@@ -90,6 +92,7 @@ const NAV: {
   { link: { to: '/employees' }, label: 'nav.employees', icon: Users, permission: 'employee.read' },
   { link: { to: '/users' }, label: 'nav.users', icon: UserCog, permission: 'user.manage' },
   { link: { to: '/audit' }, label: 'nav.audit', icon: ScrollText, permission: 'audit.read' },
+  { link: { to: '/security' }, label: 'nav.security', icon: ShieldCheck, permission: 'audit.read' },
 ];
 
 function AppLayout() {

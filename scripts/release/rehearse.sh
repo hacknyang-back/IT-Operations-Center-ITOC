@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # 배포 스크립트를 sudo 없이 예행한다. 임시 폴더와 임시 PostgreSQL에 설치·업그레이드·롤백·백업·복원을 실제로 실행한다.
+# 운영이 설치된 서버에서도 실행할 수 있다. API는 3900 포트, DB는 임시 PostgreSQL만 쓴다.
 # 사용법: scripts/release/build.sh && scripts/release/rehearse.sh
 # 확인하지 못하는 것: systemd(자동 시작, 보안 제한), 80·443 포트, ufw, 계정 생성. 이것은 설치 뒤 `sudo itoc doctor`가 본다.
 set -Eeuo pipefail
@@ -7,7 +8,7 @@ cd "$(dirname "$0")/../.."
 trap 'echo "✖ 예행 실패: 줄 $LINENO — $BASH_COMMAND" >&2' ERR
 TARBALL=$PWD/dist/itoc-$(cat VERSION).tar.gz
 [ -f "$TARBALL" ] || { echo "먼저 scripts/release/build.sh를 실행하세요." >&2; exit 1; }
-! ss -ltnH 'sport = :3000' | grep -q . || { echo "3000 포트를 쓰는 프로그램이 있습니다." >&2; exit 1; }
+! ss -ltnH 'sport = :3900' | grep -q . || { echo "3900 포트를 쓰는 프로그램이 있습니다." >&2; exit 1; }
 
 W=$(mktemp -d /tmp/itoc-rehearse.XXXX)
 PGBIN=$(ls -d /usr/lib/postgresql/*/bin | sort -V | tail -1)
@@ -35,7 +36,7 @@ case "\$*" in
   'restart itoc-api')
     [ ! -f $W/api.pid ] || { kill \$(cat $W/api.pid); sleep 1; }
     cd $ITOC_PREFIX/opt/itoc/current
-    set -a; . ./release.env; . $ITOC_PREFIX/etc/itoc/itoc.env; NODE_ENV=production HOME=/nonexistent
+    set -a; . ./release.env; . $ITOC_PREFIX/etc/itoc/itoc.env; NODE_ENV=production HOME=/nonexistent PORT=3900
     setsid node apps/api/src/server.ts >$W/api.log 2>&1 & echo \$! >$W/api.pid ;;
   'start itoc-backup')
     set -a; . $ITOC_PREFIX/etc/itoc/backup.env; exec bash $ITOC_PREFIX/opt/itoc/current/deploy/backup.sh ;;
@@ -58,7 +59,7 @@ variant() {
   tar -xzf "$TARBALL" -C "$W/variant"
   (
     cd "$W"/variant/itoc-*
-    echo "ITOC_COMMIT=$1" >release.env
+    sed -i "s/^ITOC_COMMIT=.*/ITOC_COMMIT=$1/" release.env
     [ -z "${2:-}" ] || echo 'process.exit(1);' >apps/api/src/server.ts
     find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum >SHA256SUMS
   )
@@ -107,7 +108,7 @@ for login in itoc_owner:dev-owner itoc_app:dev-app; do
   refused psql "postgresql://$login@localhost:$PGPORT/itoc" -c 'select 1'
 done
 [ -z "$(find "$ITOC_PREFIX/etc/itoc" "$ITOC_PREFIX/var/backups" -type f ! -perm 600 ! -name '*.crt' ! -name '*.srl')" ]
-curl -fsS http://127.0.0.1:3000/api/health && echo
+curl -fsS http://127.0.0.1:3900/api/health && echo
 
 say "업그레이드"
 variant aaaaaaa
@@ -157,7 +158,7 @@ sql -c 'ALTER DATABASE itoc RENAME TO itoc_before_restore' -c 'ALTER DATABASE it
 rm -r "$ITOC_PREFIX/var/lib/itoc/attachments/ab"
 tar -C "$ITOC_PREFIX/var/lib/itoc" --zstd -xpf "$last/attachments.tar.zst"
 [ -f "$ITOC_PREFIX/var/lib/itoc/attachments/ab/ab-rehearse" ]
-systemctl restart itoc-api && sleep 3 && curl -fsS http://127.0.0.1:3000/api/health && echo
+systemctl restart itoc-api && sleep 3 && curl -fsS http://127.0.0.1:3900/api/health && echo
 [ "$(sql -d itoc -c "select count(*) from tickets where title = '백업 뒤에 바뀐 제목'")" = 0 ]
 refused psql "postgresql://itoc_app:dev-app@localhost:$PGPORT/itoc" -c 'select 1'
 systemctl start itoc-backup # 복구한 DB도 매일 백업이 된다.

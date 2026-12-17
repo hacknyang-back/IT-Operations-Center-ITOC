@@ -34,8 +34,9 @@ function PortalLayout() {
       <main className="mx-auto w-full max-w-[1120px] px-4 py-6">
         <Outlet />
       </main>
-      <footer className="border-t border-line px-4 py-2 text-xs text-fg-2">
+      <footer className="flex flex-wrap gap-x-4 border-t border-line px-4 py-2 text-xs text-fg-2">
         <BuildInfo />
+        <Link to="/trust">{t('nav.trust')}</Link>
       </footer>
     </div>
   );

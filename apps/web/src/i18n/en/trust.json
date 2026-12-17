@@ -1,0 +1,34 @@
+{
+  "title": "Security & Trust",
+  "publicLead": "A summary of what was checked in this system and how it turned out.",
+  "staffLead": "What was checked, with which tool and when, plus the issues fixed and the risks that remain.",
+  "summary": "Verdict summary",
+  "mismatch": "Build mismatch",
+  "mismatchDetail": "The running code ({{running}}) differs from the code that was checked ({{checked}}). The results below may not apply to this version.",
+  "basis": "{{count}} areas · as of {{when}} · code checked {{commit}} · version {{version}}.",
+  "disclaimer": "This is a record of checks we ran ourselves, not a certification. Checks that were not run are never counted as passed.",
+  "area": "Area",
+  "verdict": "Verdict",
+  "checks": "Checks by area",
+  "fixes": "Security issues fixed",
+  "risks": "Accepted risks",
+  "notTested": "Not yet verified",
+  "severity": "Severity",
+  "level": {
+    "HIGH": "High",
+    "MEDIUM": "Medium",
+    "LOW": "Low"
+  },
+  "retest": "Retest",
+  "owner": "Owner",
+  "reviewBy": "Review by",
+  "meaning": {
+    "PASS": "Ran and met the standard.",
+    "ACCEPTED_RISK": "A known issue, accepted for a recorded reason.",
+    "RETEST_NEEDED": "Passed before, but the code has changed since and it must be run again.",
+    "NOT_TESTED": "Not run.",
+    "BLOCKED": "Could not be run in this environment.",
+    "FAIL": "Ran and did not meet the standard."
+  },
+  "openPublic": "View public summary"
+}

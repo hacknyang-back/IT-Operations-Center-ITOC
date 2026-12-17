@@ -25,7 +25,7 @@ browser=${PLAYWRIGHT_BROWSERS_PATH:-$HOME/.cache/ms-playwright}/chromium_headles
 mkdir "$tree/browsers"
 cp -r "$browser" "$tree/browsers/"
 
-echo "ITOC_COMMIT=$sha" >"$tree/release.env"
+printf 'ITOC_COMMIT=%s\nITOC_CODE_COMMIT=%s\n' "$sha" "$(scripts/code-commit.sh)" >"$tree/release.env"
 (cd "$tree" && find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum >SHA256SUMS)
 mkdir -p dist
 tar --owner=0 --group=0 --sort=name -C "$stage" -czf "dist/$name.tar.gz" "$name"

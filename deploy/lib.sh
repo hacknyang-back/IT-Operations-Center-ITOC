@@ -13,6 +13,9 @@ BACKUPS=$PREFIX/var/backups/itoc
 UNITS=$PREFIX/etc/systemd/system
 NGINX=$PREFIX/etc/nginx
 BIN=$PREFIX/usr/local/bin
+# 예행은 운영 API(3000)와 겹치지 않는 포트를 쓴다. 운영 응답을 예행의 성공으로 잘못 볼 수 없다.
+API_PORT=${PREFIX:+3900}
+API_PORT=${API_PORT:-3000}
 
 step() { printf '\n━━━ %s ━━━\n' "$*"; }
 info() { printf '  • %s\n' "$*"; }
@@ -72,7 +75,7 @@ wait_healthy() {
   local sha i
   sha=$(release_commit "$1")
   for i in $(seq 30); do
-    if curl -fsS --max-time 3 http://127.0.0.1:3000/api/health 2>/dev/null | grep -q "\"commit\":\"$sha\""; then
+    if curl -fsS --max-time 3 "http://127.0.0.1:$API_PORT/api/health" 2>/dev/null | grep -q "\"commit\":\"$sha\""; then
       info "상태 확인 성공: $sha"
       return 0
     fi

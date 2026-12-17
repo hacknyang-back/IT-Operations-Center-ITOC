@@ -18,7 +18,8 @@
     "dashboard": "Dashboard",
     "reports": "Reports",
     "users": "Accounts",
-    "audit": "Audit log"
+    "audit": "Audit log",
+    "security": "Security & Trust"
   },
   "theme": {
     "toDark": "Switch to dark mode",

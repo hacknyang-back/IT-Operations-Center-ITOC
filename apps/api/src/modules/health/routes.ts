@@ -3,7 +3,7 @@ import { errorResponse, healthResponse } from '@itoc/shared';
 import { sql } from 'drizzle-orm';
 import { appSettings } from '../../db/schema.ts';
 import { AppError } from '../../lib/errors.ts';
-import { COMMIT, VERSION } from '../../version.ts';
+import { CODE_COMMIT, COMMIT, VERSION } from '../../version.ts';
 
 export const healthRoutes: FastifyPluginAsyncZod = async (app) => {
   app.get(
@@ -24,6 +24,7 @@ export const healthRoutes: FastifyPluginAsyncZod = async (app) => {
           dataMode: row.dataMode,
           version: VERSION,
           commit: COMMIT,
+          codeCommit: CODE_COMMIT,
         };
       } catch (err) {
         req.log.error(err, 'DB 상태 확인 실패');

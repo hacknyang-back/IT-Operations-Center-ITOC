@@ -18,7 +18,8 @@
     "dashboard": "대시보드",
     "reports": "보고서",
     "users": "계정 관리",
-    "audit": "감사 로그"
+    "audit": "감사 로그",
+    "security": "보안 검증"
   },
   "theme": {
     "toDark": "다크 모드로 전환",
