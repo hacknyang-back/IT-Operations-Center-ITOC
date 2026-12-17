@@ -1,5 +1,7 @@
 # 진행 상황 — 2026-12-17 · 코드 커밋 6392710
 
+> **Phase 6 당시의 기록이다.** 아래 "사용자가 할 일"과 "다음 작업"은 끝났거나 v1.0.0 범위에서 제외됐다. 현재 상태는 [PROJECT_STATUS.md](../PROJECT_STATUS.md).
+
 전체 상태와 개발 메모는 [PROJECT_STATUS.md](../PROJECT_STATUS.md), 검증 기록은 [VERIFICATION.md](../VERIFICATION.md), 운영 방법은 [OPERATIONS.md](OPERATIONS.md).
 
 ## Phase 6 (보안·운영)

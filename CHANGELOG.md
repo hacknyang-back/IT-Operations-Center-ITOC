@@ -1,8 +1,12 @@
 # 변경 기록
 
-[Keep a Changelog](https://keepachangelog.com/ko/1.1.0/) 형식, [SemVer](https://semver.org/lang/ko/)를 따른다. 아직 릴리스한 버전은 없다.
+[Keep a Changelog](https://keepachangelog.com/ko/1.1.0/) 형식, [SemVer](https://semver.org/lang/ko/)를 따른다.
 
-## [Unreleased] — 0.1.0-dev
+## [Unreleased]
+
+## [1.0.0] - 2026-12-17
+
+첫 정식 릴리스. 개발 중에 쓰던 `0.1.0-dev`의 내용을 모두 포함한다. `0.1.0-dev`(`a63aeb3`)에서 올릴 때 DB 구조 변경은 없다.
 
 ### Added
 - 아이디·비밀번호 로그인, 로그아웃, 비밀번호 변경. 첫 로그인 시 비밀번호 변경 강제
@@ -31,6 +35,7 @@
 - Security & Trust: 로그인 없이 보는 요약(`/trust`)과 팀장·관리자용 상세(`/security`). 분야별 판정·근거·수정 이력·남은 위험. 실행 중인 코드가 점검한 코드와 다르면 경고
 - 보안 점검 실행기 `scripts/security/run-all.sh`: 정적 분석, 패키지·비밀정보·악성코드 검사, 역할별 동적 점검(ZAP), 권한·입력·세션 시험, 운영 설정 점검. 결과 파일과 문서를 생성
 - 샘플 데이터가 들어 있으면 "예시 데이터" 배지 표시, 화면 아래에 버전과 커밋 표시
+- 학생 프로젝트 안내서(`docs/STUDENT_PROJECT_GUIDE.md`), 새 서버 기준 설치 안내, Apache-2.0 라이선스
 
 ### Changed
 - 개발 DB 이름을 `itoc_dev`로, 개발 API 포트를 3001로 바꿨다. `itoc`와 3000은 운영용이며 `db:reset`은 `itoc`를 항상 거부한다
@@ -44,3 +49,6 @@
 
 ### Security
 - [SECURITY.md](SECURITY.md)의 수정 이력 참고
+
+[Unreleased]: https://github.com/hacknyang-back/itoc/compare/v1.0.0...HEAD
+[1.0.0]: https://github.com/hacknyang-back/itoc/releases/tag/v1.0.0

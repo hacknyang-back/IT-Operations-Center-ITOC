@@ -2,6 +2,11 @@
 
 최신이 위. 시각과 커밋은 `git log` 기준(KST).
 
+## 2026-12-17 · v1.0.0 릴리스 준비 · 커밋 0106b7b부터
+- 한 일: 버전 1.0.0, Apache-2.0 라이선스, README 전면 개편과 실제 화면, 학생 프로젝트 안내서, 새 서버 기준 설치 안내, 문서 사이의 모순 정리
+- 결정: PDF용 Chromium이 든 설치 묶음은 공개하지 않고 소스 묶음만 올림 ([DECISIONS.md](docs/DECISIONS.md))
+- 검증: [VERIFICATION.md](VERIFICATION.md)의 v1.0.0 기록
+
 ## 2026-12-17 · Shared Foundation 1.0.0 적용 · 커밋 faf9d13..ee345b0
 - 한 일: 공통 틀·토큰·컴포넌트 적용, 4모드, 메뉴 어댑터(`apps/web/src/lib/nav.ts`), 4모드 E2E
 - 막힌 점과 해결: Ember가 제목 위 요청번호를 숨김, 여러 줄 입력을 38px로 접음, "37시간 40분" 같은 값이 겹침 → 모두 `components-itoc.css`에서 덮어씀(공통 저장소에 알릴 내용)

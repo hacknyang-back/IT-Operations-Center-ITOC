@@ -34,7 +34,7 @@ pnpm ui:audit            # 모든 라우트 × 역할 × 폭 3 × 테마 2 × �
 scripts/release/build.sh    # 설치 묶음 dist/itoc-<버전>.tar.gz (커밋한 상태에서만)
 scripts/release/rehearse.sh # sudo 없이 설치·업그레이드·롤백·복원 예행. deploy/를 고치면 반드시 실행
 # 운영 설치·점검은 docs/OPERATIONS.md (sudo 필요 → 사용자에게 요청)
-# 아직 없음: ./scripts/security/run-all.sh (Phase 6)
+scripts/security/run-all.sh # 보안 점검 15개 분야(1시간 안팎, 커밋한 상태에서만). 일부만: run-all.sh 06 08
 ```
 `pnpm test`, `pnpm test:e2e`, `pnpm ui:audit`는 같은 `itoc_test`를 쓰므로 동시에 실행하지 않는다. 새 라우트는 `scripts/ui-audit.ts`의 `ROUTES`에 등록한다(빠지면 감사 실패). 명령이 바뀌면 이 목록을 갱신한다.
 

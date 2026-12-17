@@ -2,6 +2,27 @@
 
 최신이 위. 판정 용어는 [docs/QUALITY_GATES.md](docs/QUALITY_GATES.md) 1절을 따른다. 실행하지 않은 검사는 통과로 세지 않는다. 이 기록은 인증이 아니다.
 
+## 2026-12-17 · v1.0.0 (코드 커밋 0106b7b) · 개발 VM 2 vCPU / RAM 3.8GB
+릴리스에 꼭 필요한 검사만 했다(사용자 지시). 환경은 아래 `6392710` 기록과 같고 수치는 예시 데이터(`itoc_test`) 기준이다. 코드가 마지막으로 바뀐 커밋은 `0106b7b`(버전·라이선스)이고 이후는 문서와 이미지, 보안 검증 화면의 안내 문구만 바뀐다.
+
+| 항목 | 도구/방법 | 판정 | 결과 |
+|---|---|---|---|
+| 린트·포맷·타입·웹 빌드 | oxlint, Prettier, tsc, Vite | PASS | 오류 0 |
+| 단위·API 테스트 | Vitest, 실제 PostgreSQL `itoc_test` | PASS | 229개 통과 |
+| E2E(직원 접수 → 배정·처리 → 종결, 4모드 포함) | Playwright, Chromium, 운영 nginx 설정(HTTPS·CSP) | PASS | 24개 통과 |
+| 대표 화면 | 같은 시험 서버에서 찍은 화면을 눈으로 확인 | PASS | 대시보드 4모드, 접수, 요청 목록·상세, 장비, IP, 보고서, 보안 검증 |
+| 새로 받은 저장소로 묶음 제작과 설치 예행 | `git clone` → `pnpm install` → `build.sh` → `rehearse.sh` | PASS | 새 설치, 업그레이드, 켜지지 않는 릴리스의 자동 복귀, 롤백, 백업·복원 비교(표 29개 14,247행), 빈 상태 설치까지 통과. root 전용 명령은 흉내만 냄 |
+| 공개할 커밋과 파일의 비밀정보 | Gitleaks 8.30.1 | PASS | 실제 비밀 0건. 2건은 공통 디자인 원본의 파일 체크섬(SHA-256)을 키로 잘못 본 것 |
+| README·문서의 이미지와 상대 링크 | 스크립트로 파일 존재 확인 | PASS | 깨진 링크 0개 |
+
+### 검증하지 않은 것
+| 항목 | 판정 | 이유 |
+|---|---|---|
+| 보안 점검 15개 분야, 전체 UI 감사 | RETEST NEEDED | 마지막 결과는 `6392710` 기준. 이번 범위에서 제외 |
+| 새 Ubuntu 서버에서 `setup-dev.sh`부터 `install.sh`까지 | NOT TESTED | 예행은 이 VM의 임시 폴더에서 했고 root 전용 명령은 흉내만 냄 |
+| 운영 서버 업그레이드(`a63aeb3` → v1.0.0) | NOT TESTED | 이 기록을 쓸 때는 실행 전. 결과는 [Release 페이지](https://github.com/hacknyang-back/itoc/releases/tag/v1.0.0)에 적는다 |
+| 부하 시험, 기능 전수 실측, Firefox·Edge·실제 휴대폰 | NOT TESTED | 이번 범위에서 제외 |
+
 ## 2026-12-17 · 코드 커밋 ee345b0 · HackNyang Shared Foundation 1.0.0 적용
 범위를 디자인 통합으로 한정했다(사용자 지시). 환경은 아래 `6392710` 기록과 같고 개발 DB·시험 DB만 썼다.
 
@@ -35,6 +56,8 @@ Security & Trust 화면(`/trust`, `/security`)과 보안 점검 실행기(`scrip
 | 운영 HTTPS | `openssl s_client` | PASS | TLS 1.2·1.3만 받고 1.0·1.1은 거절, 인증서 검증 성공 |
 
 PASS가 아닌 세부 검사 4개(05 첨부 파일, 06 포트, 08 설치된 파일, 15 백업)는 아래 표의 같은 번호 항목이다.
+
+> 추가(같은 날, `a63aeb3`): 아래 표의 05·06·08·15는 사용자가 관리자 권한으로 실행하고 업그레이드한 뒤 다시 점검해 모두 PASS가 됐다. 최종 결과는 [docs/SECURITY_AND_TRUST.md](docs/SECURITY_AND_TRUST.md)에 있다. 아래 표는 당시 기록 그대로 둔다.
 
 ### 검증하지 않은 것·다시 확인할 것
 | 항목 | 판정 | 이유·예정 |
