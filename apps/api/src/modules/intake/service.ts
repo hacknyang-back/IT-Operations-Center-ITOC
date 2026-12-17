@@ -156,9 +156,11 @@ export async function submit(
       const departmentId = await findDepartment(tx, departmentName);
 
       // 직원 대장과 연결됐는지에 따라 기준이 달라지면 이름이 맞는지 드러나므로, 항상 적은 이름으로 센다.
+      // 공백으로 보는 문자가 Node와 PostgreSQL이 달라서(U+00A0 등) 양쪽 모두 DB에서 정리한다.
+      const key = (value: unknown) => sql`lower(regexp_replace(${value}, '\\s', '', 'g'))`;
       const sameRequester = and(
         eq(tickets.channel, 'PORTAL'),
-        sql`lower(regexp_replace(${tickets.requesterName}, '\\s', '', 'g')) = ${compact(name)}`,
+        sql`${key(tickets.requesterName)} = ${key(name)}`,
       );
       const since = (minutes: number) =>
         gt(tickets.createdAt, sql`now() - make_interval(mins => ${minutes})`);

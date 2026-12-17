@@ -309,7 +309,8 @@ describe('접수', () => {
   });
 
   it('같은 내용을 다시 접수하면 확인을 받는다', async () => {
-    const who = { employeeNo: undefined, name: `중복-${key}` };
+    // 웹에서 붙여 넣은 이름에는 줄바꿈 없는 공백(U+00A0)이 섞일 수 있다.
+    const who = { employeeNo: undefined, name: `중복\u00a0-${key}` };
     await submit(browser(), { ...who, confirmDuplicate: false });
     const again = form({ ...who, confirmDuplicate: false });
     expect(code(await browser().send('POST', '/tickets', again))).toBe('DUPLICATE_REQUEST');
