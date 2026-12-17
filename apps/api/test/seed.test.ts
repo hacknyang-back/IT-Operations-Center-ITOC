@@ -105,7 +105,27 @@ describe('generateSeed', () => {
   });
 });
 
-describe('createFirstAdmin', () => {
+describe('운영 최초 설치', () => {
+  it('예시 데이터의 관리자는 다른 비밀번호를 쓰고, 모두 첫 로그인에서 바꿔야 한다', async () => {
+    await resetDatabase(testOwnerUrl);
+    await seedDatabase(testOwnerUrl, {
+      password: 'shared-password',
+      adminPassword: 'admin-only-1',
+    });
+    const db = connectApp();
+    try {
+      const accounts = await db.select().from(s.users);
+      expect(accounts).toHaveLength(6);
+      for (const { role, passwordHash, mustChangePassword } of accounts) {
+        expect(mustChangePassword).toBe(true);
+        expect(await verifyPassword(passwordHash, 'shared-password')).toBe(role !== 'ADMIN');
+        expect(await verifyPassword(passwordHash, 'admin-only-1')).toBe(role === 'ADMIN');
+      }
+    } finally {
+      await db.$client.end();
+    }
+  });
+
   it('빈 DB에 관리자 하나만 만들고, 다시 실행하면 거부한다', async () => {
     await resetDatabase(testOwnerUrl);
     await createFirstAdmin(testOwnerUrl, 'first-password');
@@ -118,7 +138,7 @@ describe('createFirstAdmin', () => {
       expect((await db.select().from(s.appSettings))[0]?.dataMode).toBe('LIVE');
       await expect(createFirstAdmin(testOwnerUrl, 'first-password')).rejects.toThrow(/이미/);
       await expect(
-        seedDatabase(testOwnerUrl, { password: 'first-password', firstInstall: true }),
+        seedDatabase(testOwnerUrl, { password: 'first-password', adminPassword: 'admin-password' }),
       ).rejects.toThrow(/이미/);
     } finally {
       await db.$client.end();

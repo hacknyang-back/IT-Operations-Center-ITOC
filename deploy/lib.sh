@@ -62,10 +62,9 @@ unpack_release() {
   info "릴리스 $sha"
 }
 
-migrate() {
-  (set -a && . "$ETC/admin.env" && set +a && cd "$1" &&
-    runuser -u itoc -- node apps/api/src/db/migrate.ts)
-}
+# DB 소유자 비밀번호가 필요한 릴리스 명령. itoc 계정으로 실행하면 API 프로세스가 /proc에서 비밀번호를 읽을 수 있어 root로 실행한다.
+as_db_owner() { (set -a && . "$ETC/admin.env" && set +a && cd "$1" && shift && "$@"); }
+migrate() { as_db_owner "$1" node apps/api/src/db/migrate.ts; }
 
 link() { ln -sfn "releases/$(basename "$2")" "$APP/.$1.new" && mv -Tf "$APP/.$1.new" "$APP/$1"; }
 

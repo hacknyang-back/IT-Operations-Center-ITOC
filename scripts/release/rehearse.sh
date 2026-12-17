@@ -118,8 +118,16 @@ say "롤백"
 bash "$ITOC_PREFIX/opt/itoc/current/deploy/rollback.sh"
 [ "$(current)" = "$first" ]
 
-say "복원: 손상·불일치를 찾아내고, 운영 DB 이름은 거부한다"
+say "복원: 첨부 파일이 빠진 백업을 찾아낸다"
 restore=$ITOC_PREFIX/opt/itoc/current/deploy/restore.sh
+sql -d itoc -c "insert into attachments (ticket_id, original_name, storage_key, mime_type, size_bytes, sha256) select min(id), 'a.txt', 'ab-rehearse', 'text/plain', 1, 'x' from tickets"
+systemctl start itoc-backup
+refused bash "$restore" latest itoc_restore_check
+mkdir "$ITOC_PREFIX/var/lib/itoc/attachments/ab" && echo a >"$ITOC_PREFIX/var/lib/itoc/attachments/ab/ab-rehearse"
+sleep 1 && systemctl start itoc-backup
+bash "$restore" latest itoc_restore_check
+
+say "복원: 손상·불일치를 찾아내고, 운영 DB 이름은 거부한다"
 refused bash "$restore" latest itoc
 last=$(ls -d "$ITOC_PREFIX"/var/backups/itoc/2* | tail -1)
 cp -r "$last" "$W/tampered"

@@ -628,10 +628,10 @@ export function generateSeed({ seed, now, passwordHash, categories, slaMinutes }
 
 export async function seedDatabase(
   ownerUrl: string,
-  options: { password: string; seed?: number; now?: Date; firstInstall?: boolean },
+  options: { password: string; seed?: number; now?: Date; adminPassword?: string },
 ) {
   // 운영 최초 설치(first-install.ts)만 예외다. 사용자가 있는 DB는 아래에서 항상 거부한다.
-  if (!options.firstInstall) assertResettable(ownerUrl);
+  if (options.adminPassword === undefined) assertResettable(ownerUrl);
   if (options.password.length < 10) throw new Error('SEED_PASSWORD는 10자 이상이어야 합니다.');
   const db = createDb(ownerUrl, (err) => {
     throw err;
@@ -650,6 +650,14 @@ export async function seedDatabase(
         number
       >,
     });
+    if (options.adminPassword !== undefined) {
+      // 여러 사람에게 알려 줄 비밀번호로 관리자까지 로그인할 수 없게 하고, 모두 첫 로그인에서 바꾸게 한다.
+      const adminHash = await hashPassword(options.adminPassword);
+      for (const user of rows.users) {
+        user.mustChangePassword = true;
+        if (user.role === 'ADMIN') user.passwordHash = adminHash;
+      }
+    }
     await db.transaction(async (tx) => {
       await tx.update(s.appSettings).set({ dataMode: 'SAMPLE' });
       // 반환 객체의 키 순서가 외래 키를 만족하는 삽입 순서다.

@@ -52,6 +52,7 @@ DATABASE_OWNER_URL=postgresql://itoc_prod_owner:$OWNER_PW@localhost:$pg_port/ito
 OWNER_PW=$OWNER_PW
 APP_PW=$APP_PW
 BACKUP_PW=$BACKUP_PW
+ADMIN_PASSWORD=$(openssl rand -hex 8)
 SEED_PASSWORD=$(openssl rand -hex 8)
 ENV
     mv "$ETC/admin.env.new" "$ETC/admin.env"
@@ -89,8 +90,7 @@ step "6/8 릴리스와 데이터"
 unpack_release "$TARBALL"
 migrate "$RELEASE"
 if [ "$(psql_admin -d itoc -c 'select count(*) from users')" = 0 ]; then
-  (set -a && . "$ETC/admin.env" && set +a && cd "$RELEASE" &&
-    runuser -u itoc -- node apps/api/src/db/first-install.ts $MODE)
+  as_db_owner "$RELEASE" node apps/api/src/db/first-install.ts $MODE
 else
   info "이미 데이터가 있어 그대로 둡니다."
 fi
@@ -117,7 +117,7 @@ cat <<MSG
 
 ✔ 설치를 마쳤습니다.
   접속:        https://$(hostname -I | awk '{print $1}')
-  관리자 계정: admin   (예시 데이터면 agent01~04, lead도 같은 비밀번호)
-  비밀번호:    sudo grep SEED_PASSWORD $ETC/admin.env
+  최초 비밀번호(첫 로그인에서 바꿔야 함): sudo grep _PASSWORD $ETC/admin.env
+               admin은 ADMIN_PASSWORD, 예시 데이터의 agent01~04와 lead는 SEED_PASSWORD
   CA 인증서:   $APP/itoc-ca.crt → Windows에 설치하는 방법은 docs/OPERATIONS.md
 MSG

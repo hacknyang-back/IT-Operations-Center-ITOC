@@ -29,8 +29,8 @@ export async function createFirstAdmin(ownerUrl: string, password: string) {
 
 if (import.meta.main) {
   const url = requireEnv('DATABASE_OWNER_URL');
-  const password = requireEnv('SEED_PASSWORD');
-  if (process.argv.includes('--empty')) await createFirstAdmin(url, password);
-  else await seedDatabase(url, { password, firstInstall: true });
+  const adminPassword = requireEnv('ADMIN_PASSWORD');
+  if (process.argv.includes('--empty')) await createFirstAdmin(url, adminPassword);
+  else await seedDatabase(url, { password: requireEnv('SEED_PASSWORD'), adminPassword });
   process.stdout.write('최초 데이터 준비 완료\n');
 }
