@@ -215,8 +215,8 @@
         "en": "Load with concurrent users"
       },
       "plan": {
-        "ko": "Phase 7에서 k6로 측정",
-        "en": "To be measured with k6 in Phase 7"
+        "ko": "계획 없음. k6로 측정할 수 있음",
+        "en": "Not planned. Can be measured with k6"
       }
     },
     {
@@ -231,22 +231,12 @@
     },
     {
       "text": {
-        "ko": "`scripts/security/root-checks.sh`(운영 첨부 파일 악성코드 검사, 백업 복원 비교) 자체의 실행",
-        "en": "Running `scripts/security/root-checks.sh` itself (malware scan of production attachments, backup restore comparison)"
+        "ko": "v1.0.0 코드 기준의 보안 점검 15개 분야",
+        "en": "The 15 security areas against the v1.0.0 code"
       },
       "plan": {
-        "ko": "관리자 권한이 필요해 사용자가 실행한다. 한 번도 실행해 보지 않았으므로 고쳐야 할 수 있다",
-        "en": "Needs administrator rights, so the user runs it. It has never been run and may need fixes"
-      }
-    },
-    {
-      "text": {
-        "ko": "운영에 설치된 코드의 보안 점검(포트·파일 무결성)을 새 코드 기준으로 다시 확인",
-        "en": "Re-checking the installed production code (ports, file integrity) against the new code"
-      },
-      "plan": {
-        "ko": "업그레이드한 뒤 `scripts/security/run-all.sh 06 08`",
-        "en": "After upgrading, run `scripts/security/run-all.sh 06 08`"
+        "ko": "점검한 코드는 `6392710`. 다시 하려면 `scripts/security/run-all.sh`",
+        "en": "The checked code is `6392710`. To repeat, run `scripts/security/run-all.sh`"
       }
     }
   ],
