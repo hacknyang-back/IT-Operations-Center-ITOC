@@ -149,7 +149,7 @@ const rootChecks = () => {
     .object({
       at: z.iso.datetime(),
       installed: z.string(),
-      attachments: z.object({ scanned: z.number(), infected: z.number() }),
+      attachments: z.object({ files: z.number(), scanned: z.number(), infected: z.number() }),
       backup: z.object({ ageHours: z.number(), looseFiles: z.number(), restoreExit: z.number() }),
     })
     .parse(readJson(file));
@@ -572,10 +572,11 @@ const CHECKS: { id: string; name: Text; steps: Step[] }[] = [
         run: () => {
           const data = rootChecks();
           if (!data) return needsRoot('ClamAV');
-          const { scanned, infected } = data.attachments;
+          const { files, scanned, infected } = data.attachments;
           return {
             tool: 'ClamAV',
-            verdict: pass(infected === 0),
+            // 읽지 못해 건너뛴 파일이 있으면 감염 0건이어도 통과가 아니다.
+            verdict: pass(infected === 0 && scanned >= files),
             result: {
               ko: `파일 ${scanned}개 중 감염 ${infected}개`,
               en: `${infected} infected of ${scanned} files`,

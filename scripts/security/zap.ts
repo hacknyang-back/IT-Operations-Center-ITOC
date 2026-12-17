@@ -29,15 +29,23 @@ interface Alert {
   evidence: string;
 }
 
-/** ZAP이 이 역할로 보낸 요청의 응답 코드별 건수. 대부분 401·429면 점검한 것이 아니다. */
-async function statusCounts() {
-  // 응답은 {"stats.code.200": "12", …} 꼴이다.
-  const stats = await zap('stats/view/stats', { keyPrefix: 'stats.code.' });
-  const counts = Object.fromEntries(
-    Object.entries(stats).map(([key, value]) => [key.replace('stats.code.', ''), Number(value)]),
-  );
+/** 이 점검이 보낸 요청의 응답 코드별 건수. 대부분 401·429면 점검한 것이 아니다. */
+async function statusCounts(scanId: string) {
+  const { messagesIds } = (await zap('ascan/view/messagesIds', { scanId })) as {
+    messagesIds: string[];
+  };
+  const counts: Record<string, number> = {};
+  for (let i = 0; i < messagesIds.length; i += 100) {
+    const { messagesById } = (await zap('core/view/messagesById', {
+      ids: messagesIds.slice(i, i + 100).join(','),
+    })) as { messagesById: { responseHeader: string }[] };
+    for (const { responseHeader } of messagesById) {
+      const status = /^HTTP\/\S+ (\d{3})/.exec(responseHeader)?.[1] ?? '000';
+      counts[status] = (counts[status] ?? 0) + 1;
+    }
+  }
   // 하나도 없으면 집계가 안 되는 것이다. 0건으로 보고 통과시키지 않는다.
-  if (Object.keys(counts).length === 0) throw new Error('ZAP이 응답 코드를 집계하지 못했습니다.');
+  if (messagesIds.length === 0) throw new Error('ZAP이 보낸 요청을 찾지 못했습니다.');
   return counts;
 }
 
@@ -136,13 +144,12 @@ test('역할별 능동 점검', async ({ browser }) => {
     await setHeader('Cookie', session.cookie);
     await setHeader('X-CSRF-Token', session.csrf || 'none');
     await setHeader('X-Itoc-Client', 'web'); // 직원 접수 API가 요구한다.
-    await zap('stats/action/clearStats', { keyPrefix: 'stats.code.' });
     const { scan } = await zap('ascan/action/scan', { url: `${TARGET}/api`, recurse: 'true' });
     for (let progress = 0; progress < 100;) {
       await new Promise((r) => setTimeout(r, 5_000));
       progress = Number((await zap('ascan/view/status', { scanId: String(scan) })).status);
     }
-    const status = await statusCounts();
+    const status = await statusCounts(String(scan));
     const alive = (
       await session.context.request.get(role === '직원' ? '/api/intake/tickets' : '/api/auth/me')
     ).ok();
