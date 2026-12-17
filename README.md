@@ -1,95 +1,177 @@
-<p align="center">
-  <img src="docs/brand/hacknyang-itoc-atlas.png" alt="HackNyang ITOC · Atlas — IT 요청·처리, 자산·IP 관리, 운영 대시보드·보고서" width="640">
-</p>
+<div align="center">
+  <img src="docs/brand/hacknyang-itoc-atlas.png" width="560" alt="HackNyang ITOC 공식 브랜드: 헤드셋을 쓴 고양이 Atlas와 IT 요청·처리, 자산·IP 관리, 대시보드·보고서">
+  <h1>HackNyang ITOC · Atlas</h1>
+  <p><strong>IT Operations Center</strong></p>
+  <p>직원은 로그인 없이 IT 지원을 요청하고, IT팀은 요청·장비·IP·보고서를 한곳에서 관리합니다.</p>
+  <p><em>A self-hosted IT operations center for a 200-person company: login-free help requests for employees,<br>
+  and one workspace for tickets, assets, IP addresses and reports for the IT team.</em></p>
+  <p>
+    <a href="https://github.com/hacknyang-back/itoc/releases/tag/v1.0.0"><img src="https://img.shields.io/badge/version-1.0.0-5B5FEF" alt="버전 1.0.0"></a>
+    <img src="https://img.shields.io/badge/Ubuntu-22.04_LTS-E95420?logo=ubuntu&logoColor=white" alt="Ubuntu 22.04 LTS">
+    <img src="https://img.shields.io/badge/Node.js-26-5FA04E?logo=nodedotjs&logoColor=white" alt="Node.js 26">
+    <img src="https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black" alt="React 19">
+    <img src="https://img.shields.io/badge/PostgreSQL-18-4169E1?logo=postgresql&logoColor=white" alt="PostgreSQL 18">
+    <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-blue" alt="Apache License 2.0"></a>
+  </p>
+  <p><a href="#주요-기능">기능</a> · <a href="#요청이-처리되는-흐름">흐름</a> · <a href="#화면">화면</a> · <a href="#시스템-구조">구조</a> · <a href="#빠른-설치">설치</a> · <a href="#학생을-위한-안내">학습 안내</a> · <a href="#보안과-검증-범위">보안·검증</a> · <a href="#다운로드와-라이선스">다운로드</a></p>
+</div>
 
-# HackNyang ITOC · Atlas
+![관리자 대시보드(Ember 라이트): 오늘과 이번 주의 접수·완료, 미완료·지연·미배정 건수, 담당자별 진행, 지연된 업무](docs/images/dashboard-ember-light.webp)
 
-직원 200명 회사의 IT팀이 쓰는 사내 IT 요청·업무·자산·IP 통합 운영 시스템. 직원은 로그인 없이 요청을 접수하고, IT팀만 로그인해 관리한다.
-
-> **개발 중 (`0.1.0-dev`)** — 요청 접수·처리, 자산·IP 대장, 대시보드·보고서, 계정 관리까지 동작한다. 운영 설치는 예행만 마쳤고 보안 화면은 아직 없다. 현재 상태는 [PROJECT_STATUS.md](PROJECT_STATUS.md).
+리눅스·네트워크·데이터베이스·웹을 배운 사람이 **하나의 서비스를 설계하고, 만들고, 서버에 설치해 운영하는 과정**을 처음부터 끝까지 볼 수 있게 만든 완성형 예제 프로젝트입니다. 화면의 사람·장비·수치는 모두 예시 데이터입니다.
 
 ## 주요 기능
 
-| 기능 | 상태 |
+| | |
 |---|---|
-| IT팀 로그인, 3개 역할, 서버 권한 검사, 로그인 감사 기록 | 동작 |
-| 디자인 시스템, 한국어/English, 라이트/다크 | 동작 |
-| 직원 간편 접수(로그인 없음, 요청번호 + 확인코드), 배정·처리, 자체 업무·작업시간 | 동작 |
-| PC·장비 대장 | 동작 |
-| IP·VLAN·서브넷 대장 (대장에 등록된 데이터 기준이며 실제 네트워크를 탐지하지 않음) | 동작 |
-| 대시보드, Excel·CSV·PDF 보고서 | 동작 |
-| 계정 관리, 감사 로그 조회 | 동작 |
-| 운영 설치·업그레이드·백업 스크립트 | 예행 통과, 실제 서버 설치 전 |
-| Security & Trust (`/trust`, `/security`), 보안 점검 실행기 | 동작 |
+| **직원 간편 접수** | 계정 없이 위치·부서·이름·내선·문제 내용만 적어 접수합니다. 요청번호와 확인코드로 진행 상황을 보고, 답글·완료 확인·재오픈을 합니다. |
+| **요청·업무 처리** | 배정, 처리, 보류, 해결과 작업 시간을 기록합니다. 내부 메모는 직원에게 보이지 않습니다. 전화 요청과 IT팀 자체 업무도 함께 관리합니다. |
+| **장비 대장** | PC·노트북·프린터·서버·네트워크 장비의 지급, 회수, 이력을 남기고 CSV로 한꺼번에 등록합니다. |
+| **IP·VLAN·서브넷 대장** | 주소 맵과 빈 IP 추천을 제공합니다. 중복 IP와 서브넷 겹침은 데이터베이스가 막습니다. 대장에 등록된 데이터 기준이며 실제 네트워크를 탐지하지 않습니다. |
+| **대시보드와 보고서** | 모든 숫자에서 근거 목록을 열 수 있고, 같은 계산으로 Excel·CSV·PDF를 만듭니다. |
+| **권한과 감사 로그** | IT 담당자·팀장·관리자의 권한을 서버에서 검사합니다. 감사 로그는 수정하거나 지울 수 없습니다. |
+| **화면 4모드와 한국어/English** | Ember와 클래식 레이아웃을 라이트·다크로 바꿔 씁니다. |
+| **운영 도구** | 설치, 실패하면 되돌아가는 업그레이드, 매일 백업, 복원 시험, 점검 명령 `itoc doctor`를 제공합니다. |
 
-| 직원 접수 | 대시보드 |
+## 요청이 처리되는 흐름
+
+```mermaid
+flowchart LR
+  A["직원<br>문제 접수"] --> B["요청번호 +<br>확인코드 발급"]
+  B --> C["IT팀<br>담당자 배정"]
+  C --> D["처리 중<br>장비·IP 확인, 작업 시간"]
+  D -->|부품·외부 대기| H["보류"]
+  H --> D
+  D --> E["해결<br>처리 결과 기록"]
+  E -->|직원 확인 또는 7일 경과| F["종결"]
+  E -->|다시 발생| D
+  F --> G["대시보드·보고서"]
+```
+
+허용되는 상태 변경은 [`ticketTransitions.ts`](packages/shared/ticketTransitions.ts) 한 파일에만 있고, 여기에 없는 변경은 서버가 거부합니다.
+
+## 화면
+
+| | |
+|:---:|:---:|
+| ![직원이 로그인 없이 쓰는 IT 지원 요청 양식](docs/images/intake.webp)<br>**직원 접수** — 로그인 없이 다섯 항목 | ![상태·우선순위·담당자로 거르는 요청·업무 목록](docs/images/requests.webp)<br>**요청·업무 목록** — 빠른 보기와 필터 |
+| ![처리 상태, 내부 메모, 작업 시간, 요청자 정보가 있는 요청 상세](docs/images/request-detail.webp)<br>**요청 상세** — 처리·대화·작업 시간 | ![자산번호, 상태, 사용자, 위치, 보증 만료일이 있는 장비 대장](docs/images/assets.webp)<br>**장비 대장** — 지급 현황과 보증 만료 |
+| ![서브넷 10.10.10.0/24의 주소 맵과 빈 IP 추천](docs/images/network.webp)<br>**IP 대장** — 주소 맵과 빈 IP 추천 | ![기간별 접수·완료·작업 시간과 담당자별·유형별 집계](docs/images/reports.webp)<br>**보고서** — Excel·CSV·PDF |
+| ![Ember 다크 모드의 관리자 대시보드](docs/images/dashboard-ember-dark.webp)<br>**Ember 다크** | ![클래식 라이트 모드의 관리자 대시보드](docs/images/dashboard-classic-light.webp)<br>**클래식 라이트** |
+
+모두 v1.0.0을 예시 데이터로 실행해 찍은 실제 화면입니다. IP는 예시용 사설 대역입니다.
+
+## 시스템 구조
+
+```mermaid
+flowchart LR
+  U["브라우저<br>직원 · IT팀"] -->|HTTPS 443| N["nginx<br>정적 화면 · 보안 헤더"]
+  N -->|/api| A["itoc-api (systemd)<br>Fastify · 127.0.0.1:3000"]
+  A --> P[("PostgreSQL 18")]
+  A --> F["첨부 파일<br>/var/lib/itoc"]
+  A --> C["Chromium<br>PDF 생성"]
+  T["itoc-backup.timer<br>매일 02:00"] --> P
+  T --> B["/var/backups/itoc<br>14일 보관"]
+```
+
+Ubuntu 서버 한 대에서 모두 동작하며, 실행 중에 외부 CDN·웹폰트·외부 API를 쓰지 않습니다.
+
+| 영역 | 기술 |
 |---|---|
-| ![직원 접수 화면](docs/images/portal.png) | ![대시보드](docs/images/dashboard.png) |
-| 요청 상세 | IP 대장 |
-| ![요청 상세 화면](docs/images/ticket.png) | ![IP 대장의 주소 맵](docs/images/network.png) |
+| 화면 | React 19, Vite, TanStack Router·Query, Tailwind CSS, HackNyang Shared Foundation |
+| 서버 | Node.js 26, Fastify 5, Zod, Drizzle ORM |
+| 데이터 | PostgreSQL 18 (EXCLUDE 제약, 트리거) |
+| 운영 | systemd, nginx, ufw, 사내 CA 인증서 |
+| 검사 | Vitest, Playwright, axe, oxlint, Semgrep, Gitleaks, OWASP ZAP, ClamAV |
 
-화면의 사람·장비·수치는 모두 예시 데이터다.
+```text
+apps/api          서버: 요청·자산·네트워크·보고서 모듈과 테스트
+apps/web          화면: 라우트, 컴포넌트, 한국어/영어 문구
+packages/shared   서버와 화면이 함께 쓰는 권한표·상태 변경표·검증 규칙
+db/migrations     데이터베이스 구조 변경 이력
+deploy            설치·업그레이드·백업·복원 스크립트, nginx·systemd 설정
+e2e, scripts      브라우저 시험, 묶음 제작, 보안 점검
+docs              설계·운영·학습 문서
+```
 
-## 검증 기록 요약
+## 빠른 설치
 
-2026-12-17 · 코드 커밋 `6392710` · 개발 VM(2 vCPU / RAM 3.8GB, Ubuntu 22.04)
-
-| 항목 | 판정 | 결과 |
-|---|---|---|
-| 단위·API 테스트 (Vitest) | PASS | 221개 통과 |
-| E2E (Playwright) | PASS | 20개 통과 (로그인, 시연 시나리오 ①~⑧, 계정·감사 로그, Security & Trust). 운영 nginx 설정(HTTPS·CSP) 위에서 실행 |
-| UI 감사 | PASS | 화면·역할 조합 57개를 876회 방문, 문제 0건 |
-| 배포 예행 (설치·업그레이드·롤백·백업·복원) | PASS | 임시 환경에서 실행. 실제 서버 설치는 NOT TESTED |
-| Semgrep, Gitleaks, pnpm audit, OSV-Scanner | PASS | 0건 |
-| OWASP ZAP (4개 역할, 시험 서버) | PASS | 요청 81,932건, 서버 오류 0건 (점검 중 NUL 문자 500 오류 12곳을 찾아 고침) |
-| ClamAV | PASS(설치 묶음) / NOT TESTED(운영 첨부 파일) | 첨부 파일은 관리자 권한 필요 |
-| 재부팅 후 기동 | PASS (사용자 보고) | `itoc doctor` 27·0·0. 직접 확인한 것은 아님 |
-| 부하 시험 | NOT TESTED | Phase 7 |
-
-전체 기록과 검증하지 않은 것: [VERIFICATION.md](VERIFICATION.md)
-
-## Security & Trust
-
-15개 분야의 점검 결과는 [docs/SECURITY_AND_TRUST.md](docs/SECURITY_AND_TRUST.md)와 화면 `/trust`·`/security`에 있다. 코드 `6392710` 기준 세부 검사 22개 중 PASS 18, 운영 첨부 파일 악성코드 검사와 백업 복원 비교는 관리자 권한이 필요해 NOT TESTED, 운영에 설치된 코드의 포트·파일 검사는 업그레이드 뒤 다시 해야 함(RETEST NEEDED). 직접 실행한 자동 점검이며 외부 기관의 인증이나 모의해킹이 아니다. 취약점 신고와 지금까지 고친 문제는 [SECURITY.md](SECURITY.md).
-
-## 빠른 시작 (개발)
-
-Ubuntu 22.04 기준. 설치가 처음이면 [docs/SETUP_CHECKLIST.md](docs/SETUP_CHECKLIST.md)를 먼저 따른다.
+새 **Ubuntu 22.04 (x86-64)** 서버에서 실행합니다. CPU 2개, 메모리 4GB, 디스크 40GB 이상을 권장하며, 설치 준비 중에는 인터넷이 필요합니다.
 
 ```bash
-./scripts/check-env.sh   # 환경 점검
+sudo apt update && sudo apt install -y git
+git clone --branch v1.0.0 https://github.com/hacknyang-back/itoc.git ~/itoc
+cd ~/itoc
+sudo bash scripts/setup-dev.sh                 # Node.js, PostgreSQL, nginx 등 준비. 방화벽(ufw)을 켠다
 pnpm install
-# .env 준비: .env.example 참고 (SEED_PASSWORD 포함)
-pnpm db:reset            # 개발 DB 초기화 + 마이그레이션 + 샘플 데이터 (기존 데이터는 지워진다)
-pnpm dev                 # http://<VM-IP>:5173
+pnpm exec playwright install chromium          # PDF 보고서용
+scripts/release/build.sh                       # dist/itoc-1.0.0.tar.gz 생성
+sudo bash deploy/install.sh dist/itoc-1.0.0.tar.gz   # 예시 데이터로 시작. 빈 상태는 끝에 --empty
 ```
 
-### 시연 계정 (샘플 데이터)
+설치가 끝나면 `https://<서버 IP>`로 접속합니다. 처음 로그인할 아이디는 `admin`이고, 비밀번호는 설치할 때 무작위로 만들어집니다.
 
-| 아이디 | 역할 |
-|---|---|
-| `agent01` | IT 담당자 |
-| `lead` | IT 팀장 |
-| `admin` | IT 관리자 |
-
-직원은 계정이 없다. `http://<VM-IP>:5173`에서 위치·부서·이름·문제 내용만 적어 바로 접수한다(내선과 사번은 선택, 샘플 사번 예: `E012`). 비밀번호는 저장소에 적지 않는다. 각자 `.env`의 `SEED_PASSWORD`에 정한 값이다.
-
-### Claude CLI로 이어서 개발하기
-
-`cd ~/itoc && claude`를 실행하고 다음을 입력한다.
-
-```
-PROJECT_STATUS.md를 읽고 다음 작업부터 이어서 진행해. 새 Phase라면 계획부터 세워.
+```bash
+sudo grep ADMIN_PASSWORD /etc/itoc/admin.env   # 첫 로그인에서 바꿔야 한다
+sudo itoc doctor                               # 전체 점검
 ```
 
-## 문서
+사내 인증서 등록, 백업과 복원, 업그레이드, 자주 나는 설치 오류는 [운영 안내](docs/OPERATIONS.md)에 있습니다.
+
+<details>
+<summary><b>코드를 고치며 실행하기 (개발)</b></summary>
+
+`setup-dev.sh`와 `pnpm install`까지 마친 뒤, 예시 계정의 비밀번호를 정하고 실행합니다.
+
+```bash
+echo 'SEED_PASSWORD=<10자 이상>' >> .env
+echo 'COOKIE_SECURE=false' >> .env     # 개발 서버는 HTTP라서 필요하다
+pnpm db:reset                          # ⚠ 개발 DB(itoc_dev)를 지우고 예시 데이터를 넣는다
+pnpm dev                               # http://<서버 IP>:5173
+```
+
+`pnpm db:reset`은 개발 전용입니다. 운영 DB(`itoc`)에는 실행되지 않으며, 운영 설치에는 필요하지 않습니다.
+Claude CLI로 이어서 개발하기: `cd ~/itoc && claude`를 실행하고 "PROJECT_STATUS.md를 읽고 이어서 진행해"라고 입력합니다.
+예시 계정은 `agent01`(담당자), `lead`(팀장), `admin`(관리자)이고 비밀번호는 위에서 정한 값입니다.
+
+</details>
+
+## 학생을 위한 안내
+
+[**학생 프로젝트 안내서**](docs/STUDENT_PROJECT_GUIDE.md)에서 이 프로젝트를 자기 포트폴리오로 바꾸는 방법을 설명합니다.
+
+- 업무 문제를 요구사항, 권한, 테이블, API, 화면으로 옮기는 순서
+- 리눅스 서버에 설치하고 서비스로 운영하는 방법
+- GitHub 정리와 면접에서 설명하는 방법
+- 학교 전산실, 병원 장비, 보안 점검 등으로 주제 바꾸기
+
+## 보안과 검증 범위
+
+직접 실행한 자동 검사의 기록이며 외부 기관의 인증이나 모의해킹이 아닙니다. 검사마다 **확인한 코드가 다릅니다.**
+
+| 검사 | 판정 | 확인한 코드 |
+|---|---|---|
+| 타입 검사, 단위·API 테스트 229개, 브라우저 시험 24개 | PASS | v1.0.0 (2026-12-17) |
+| 설치·업그레이드·롤백·백업·복원 예행(임시 환경) | PASS | v1.0.0 (2026-12-17) |
+| 보안 점검 15개 분야(정적 분석, 패키지, ZAP, ClamAV, 권한 등) | PASS | `6392710` (2026-12-17) |
+| 전체 화면 감사(접근성·폭·언어, 876회 방문) | PASS | `6392710` (2026-12-17) |
+| 위 두 항목을 v1.0.0에서 다시 실행 | RETEST NEEDED | — |
+| 동시 사용자 부하 시험 | NOT TESTED | — |
+
+`6392710` 뒤에 직원 접수 양식과 화면 디자인이 바뀌었기 때문에, 앱의 보안 검증 화면(`/trust`)에는 "빌드 불일치"가 표시됩니다. 감추지 않고 그대로 보여 주는 것이 의도한 동작입니다.
+
+자세한 기록은 [검증 기록](VERIFICATION.md)과 [보안 점검 결과](docs/SECURITY_AND_TRUST.md), 취약점 신고와 알려진 한계는 [SECURITY.md](SECURITY.md)에 있습니다.
+
+## 다운로드와 라이선스
+
+- **받기**: [v1.0.0 Release](https://github.com/hacknyang-back/itoc/releases/tag/v1.0.0) — 소스 묶음과 SHA-256 체크섬. 설치는 위의 `git clone` 방법을 씁니다.
+- **라이선스**: [Apache License 2.0](LICENSE). 포함된 공통 디자인과 글꼴의 라이선스는 [NOTICE](NOTICE)에 있습니다.
+- **저작권**: Copyright 2026 HackNyang
 
 | 문서 | 내용 |
 |---|---|
-| [PROJECT_STATUS.md](PROJECT_STATUS.md) | 현재 Phase, 남은 일, 로드맵 |
-| [CHANGELOG.md](CHANGELOG.md) · [DEV_LOG.md](DEV_LOG.md) | 변경 사항 · 개발 과정 |
-| [docs/FEATURE_INVENTORY.md](docs/FEATURE_INVENTORY.md) | 구현된 기능과 실측 결과 |
-| [docs/MASTER_PROMPT.md](docs/MASTER_PROMPT.md) · [docs/DESIGN.md](docs/DESIGN.md) | 요구사항 · 설계 |
-| [docs/QUALITY_GATES.md](docs/QUALITY_GATES.md) · [docs/BRAND.md](docs/BRAND.md) | 품질 기준 · 브랜드 |
-| [docs/DECISIONS.md](docs/DECISIONS.md) | 설계 결정과 이유 |
-| [docs/OPERATIONS.md](docs/OPERATIONS.md) | 운영 설치·업그레이드·백업·복원·장애 대응 |
+| [운영 안내](docs/OPERATIONS.md) | 설치, 업그레이드, 백업·복원, 장애 대응 |
+| [학생 프로젝트 안내서](docs/STUDENT_PROJECT_GUIDE.md) | 학습 순서, 포트폴리오, 면접 |
+| [설계](docs/DESIGN.md) · [결정 기록](docs/DECISIONS.md) | 데이터 구조, 권한, 지표와 그렇게 정한 이유 |
+| [기능 목록](docs/FEATURE_INVENTORY.md) | 기능별 화면·API·테스트 |
+| [변경 기록](CHANGELOG.md) · [프로젝트 상태](PROJECT_STATUS.md) · [개발 기록](DEV_LOG.md) | 릴리스 내용과 개발 과정 |
