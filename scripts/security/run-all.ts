@@ -91,7 +91,10 @@ const bundle = once(() => {
       sh('tar', ['-xOzf', tarball, '--wildcards', '*/release.env']).out,
       'ITOC_CODE_COMMIT',
     );
-  if (of() !== codeCommit) must('scripts/release/build.sh');
+  if (of() !== codeCommit) {
+    const res = sh('scripts/release/build.sh', [], { ITOC_ALLOW_REPORT_CHANGES: '1' });
+    if (res.code !== 0) throw new Error(res.all.slice(-800));
+  }
   if (of() !== codeCommit) throw new Error('묶음의 코드가 지금 코드와 다릅니다.');
   const dir = join(DATA, 'bundle');
   rmSync(dir, { recursive: true, force: true });

@@ -5,7 +5,9 @@ set -Eeuo pipefail
 cd "$(dirname "$0")/../.."
 die() { echo "✖ $*" >&2; exit 1; }
 
-[ -z "$(git status --porcelain)" ] || die "커밋하지 않은 변경이 있습니다. 묶음은 커밋과 정확히 같아야 합니다."
+# 점검 결과(run-all.sh가 갱신)는 코드가 아니므로 점검용 묶음에서만 허용한다. 배포용 묶음은 모두 커밋해야 한다.
+allowed=(); [ -z "${ITOC_ALLOW_REPORT_CHANGES:-}" ] || allowed=(':(exclude)docs' ':(exclude)apps/web/public/security-trust.json')
+[ -z "$(git status --porcelain -- . "${allowed[@]}")" ] || die "커밋하지 않은 변경이 있습니다. 묶음은 커밋과 정확히 같아야 합니다."
 sha=$(git rev-parse --short=7 HEAD)
 name=itoc-$(cat VERSION)
 stage=$(mktemp -d)

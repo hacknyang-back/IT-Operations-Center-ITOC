@@ -97,6 +97,7 @@ test('역할별 능동 점검', async ({ browser }) => {
   const timing: { known: number[]; unknown: number[] } = { known: [], unknown: [] };
   const fail = async (loginId: string, into: number[]) => {
     const started = performance.now();
+    // nosemgrep: typescript.react.security.react-insecure-request.react-insecure-request -- 같은 컴퓨터(127.0.0.1)의 시험 서버, 암호화할 구간이 없다.
     const res = await fetch(`${API}/api/auth/login`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
