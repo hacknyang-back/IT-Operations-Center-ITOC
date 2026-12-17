@@ -5,6 +5,7 @@ import type { Db } from '../../db/client.ts';
 import { categories, departments, tickets, users, workLogs } from '../../db/schema.ts';
 import { AppError } from '../../lib/errors.ts';
 import { ticketConditions, visibleTickets } from '../tickets/filter.ts';
+import { requesterDepartment } from '../tickets/queries.ts';
 import { atOneMoment } from './dashboard.ts';
 import * as m from './metrics.ts';
 
@@ -131,7 +132,7 @@ export function buildReport(
         kind: tickets.kind,
         categoryCode: categories.code,
         categoryName: categories.name,
-        departmentName: departments.name,
+        departmentName: requesterDepartment,
         requesterName: tickets.requesterName,
         assigneeName: assignee.name,
         status: tickets.status,

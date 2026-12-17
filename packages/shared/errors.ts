@@ -106,8 +106,8 @@ export const ERRORS = {
   // 직원 접수
   EMPLOYEE_NOT_FOUND: {
     status: 404,
-    ko: '직원 대장에서 찾을 수 없는 사번입니다. 사번을 확인하거나 이름으로 접수해 주세요.',
-    en: 'This employee number is not on record. Check it or submit with your name instead.',
+    ko: '직원 대장에서 찾을 수 없는 사번입니다. 사번을 확인하거나 비워 두고 접수해 주세요.',
+    en: 'This employee number is not on record. Check it, or leave it blank and submit.',
   },
   INVALID_ACCESS_CODE: {
     status: 403,

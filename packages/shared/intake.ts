@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { id, line, timestamp } from './common.ts';
+import { line, timestamp } from './common.ts';
 import { TICKET_STATUSES } from './enums.ts';
 import { basicAsset, category, myAsset, requestFields } from './tickets.ts';
 
@@ -44,17 +44,26 @@ export const lookupEmployeeRequest = z.object({ employeeNo });
 
 export const intakeRequest = requestFields.extend({
   formToken: z.string().max(200),
-  requester: z.discriminatedUnion('by', [
-    z.object({ by: z.literal('EMPLOYEE_NO'), employeeNo }),
-    /** 접속 IP로 추정한 장비의 사용자 */
-    z.object({ by: z.literal('DEVICE') }),
-    z.object({ by: z.literal('NAME'), name: line(50), departmentId: id.optional() }),
-  ]),
+  name: line(50),
+  /** 적은 그대로 받는다. 대장에 같은 이름의 부서가 있으면 연결하고, 없어도 접수된다. */
+  departmentName: line(50),
+  locationText: line(),
+  /** 선택. 이름이 대장과 같을 때만 그 직원의 요청으로 연결한다. */
+  employeeNo: employeeNo.optional(),
   /** REMEMBER_DAYS 동안 기억. 아니면 브라우저를 닫거나 TEMPORARY_HOURS가 지나면 잊는다. */
   remember: z.boolean(),
   confirmDuplicate: z.boolean().default(false),
 });
 export type IntakeRequest = z.input<typeof intakeRequest>;
+
+const TITLE_MAX = 200;
+/** '문제 내용' 한 칸을 제목과 설명으로 나눈다. 제목에 다 들어가지 않을 때만 전문을 설명에 남긴다. */
+export function splitProblem(problem: string): { title: string; description: string } {
+  const text = problem.trim();
+  const firstLine = (text.split('\n', 1)[0] ?? '').trim();
+  const title = firstLine.length > TITLE_MAX ? `${firstLine.slice(0, TITLE_MAX - 1)}…` : firstLine;
+  return { title, description: title === text ? '' : text };
+}
 export const intakeCreated = z.object({ ticketNo: z.string(), accessCode: z.string() });
 
 export const ticketNo = z

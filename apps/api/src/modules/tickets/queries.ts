@@ -37,6 +37,11 @@ const assignee = alias(users, 'assignee');
 const creator = alias(users, 'creator');
 const verifier = alias(users, 'verifier');
 
+/** 대장의 부서, 없으면 직원이 적은 부서 이름 */
+export const requesterDepartment = sql<
+  string | null
+>`coalesce(${departments.name}, ${tickets.requesterDepartmentName})`;
+
 const listColumns = {
   id: tickets.id,
   ticketNo: tickets.ticketNo,
@@ -47,7 +52,7 @@ const listColumns = {
   categoryCode: categories.code,
   categoryName: categories.name,
   requesterName: tickets.requesterName,
-  departmentName: departments.name,
+  departmentName: requesterDepartment,
   assigneeId: tickets.assigneeId,
   assigneeName: assignee.name,
   isSensitive: tickets.isSensitive,

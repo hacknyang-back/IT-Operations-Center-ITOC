@@ -1,4 +1,4 @@
-import { intakeContext, maskName, myTicket, requesterTicket } from '@itoc/shared';
+import { intakeContext, maskName, myTicket, requesterTicket, splitProblem } from '@itoc/shared';
 import { and, eq } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { z } from 'zod';
@@ -108,7 +108,10 @@ const form = (values: object = {}) => ({
   formToken: oldToken(),
   title: '인터넷이 안 돼요',
   categoryId: category,
-  requester: { by: 'EMPLOYEE_NO', employeeNo: employee.employeeNo.toUpperCase() },
+  name: '김 직원',
+  departmentName: `접수-${key}`,
+  locationText: '3층',
+  employeeNo: employee.employeeNo,
   remember: false,
   confirmDuplicate: true,
   ...values,
@@ -175,7 +178,7 @@ describe('접수 화면', () => {
 });
 
 describe('접수', () => {
-  it('제목 한 줄과 사번만으로 접수되고 번호와 확인코드를 준다', async () => {
+  it('이름이 대장과 같은 사번이면 직원과 연결되고 번호와 확인코드를 준다', async () => {
     const b = browser();
     const { ticketNo, accessCode } = await submit(b, { assetIds: [pc] });
     expect(ticketNo).toMatch(/^REQ-\d{4}-\d{5}$/);
@@ -183,7 +186,7 @@ describe('접수', () => {
     const saved = await row(ticketNo);
     expect(saved).toMatchObject({
       requesterId: employee.id,
-      requesterName: '김직원',
+      requesterName: '김 직원',
       requesterDepartmentId: employee.departmentId,
       channel: 'PORTAL',
       createdBy: null,
@@ -192,27 +195,80 @@ describe('접수', () => {
     expect((await open(b, ticketNo)).assets.map((a) => a.id)).toEqual([pc]);
   });
 
-  it('추정한 장비의 사용자로, 또는 대장에 없으면 이름으로 접수한다', async () => {
-    const byDevice = await submit(browser(PC_IP), { requester: { by: 'DEVICE' }, assetIds: [pc] });
-    expect((await row(byDevice.ticketNo)).requesterId).toBe(employee.id);
-    const byName = await submit(browser(PC_IP), {
-      requester: { by: 'NAME', name: '신입', departmentId: employee.departmentId },
+  it('직원 대장에 없고 내선·사번·장비가 없어도 다섯 항목만으로 접수된다', async () => {
+    const b = browser();
+    const { ticketNo } = await submit(b, {
+      employeeNo: undefined,
+      name: '홍길동',
+      departmentName: '신설 회계팀',
+      locationText: '3층',
+      title: '모니터 화면이 안 나옵니다.',
+    });
+    const saved = await row(ticketNo);
+    expect(saved).toMatchObject({
+      requesterId: null,
+      requesterName: '홍길동',
+      requesterDepartmentId: null,
+      requesterDepartmentName: '신설 회계팀',
+      locationText: '3층',
+      contactPhone: null,
+    });
+    const url = `/api/tickets/${saved.id}`;
+    expect((await app.inject({ url, headers: staff })).json()).toMatchObject({
+      departmentName: '신설 회계팀',
+      locationText: '3층',
+    });
+    for (const missing of ['name', 'departmentName', 'locationText', 'title'])
+      expect(code(await browser().send('POST', '/tickets', form({ [missing]: ' ' })))).toBe(
+        'VALIDATION_ERROR',
+      );
+  });
+
+  it('부서는 띄어쓰기가 달라도 대장의 부서와 연결한다', async () => {
+    const { ticketNo } = await submit(browser(), {
+      employeeNo: undefined,
+      departmentName: ` 접수 - ${key.toUpperCase()}`,
+    });
+    expect(await row(ticketNo)).toMatchObject({
+      requesterDepartmentId: employee.departmentId,
+      requesterDepartmentName: null,
+    });
+  });
+
+  it('이 PC의 사용자는 이름이 같을 때만 직원 대장과 연결한다', async () => {
+    const same = await submit(browser(PC_IP), { employeeNo: undefined, assetIds: [pc] });
+    expect((await row(same.ticketNo)).requesterId).toBe(employee.id);
+    const guest = await submit(browser(PC_IP), {
+      employeeNo: undefined,
+      name: '신입',
       assetIds: [pc],
     });
-    expect(await row(byName.ticketNo)).toMatchObject({ requesterId: null, requesterName: '신입' });
-    const noDevice = await browser().send(
-      'POST',
-      '/tickets',
-      form({ requester: { by: 'DEVICE' } }),
+    expect(await row(guest.ticketNo)).toMatchObject({ requesterId: null, requesterName: '신입' });
+  });
+
+  it('남의 사번을 적어도 그 직원의 요청이 되지 않고, 이름이 다르다고 알려 주지 않는다', async () => {
+    const { ticketNo } = await submit(browser(), { name: '다른사람', assetIds: [pc] });
+    expect(await row(ticketNo)).toMatchObject({ requesterId: null, requesterName: '다른사람' });
+    expect(code(await browser().send('POST', '/tickets', form({ employeeNo: '없음' })))).toBe(
+      'EMPLOYEE_NOT_FOUND',
     );
-    expect(code(noDevice)).toBe('EMPLOYEE_NOT_FOUND');
   });
 
   it('본인 것이 아닌 장비는 붙일 수 없다', async () => {
     const other = await createEmployee(app.db);
-    const requester = { by: 'EMPLOYEE_NO', employeeNo: other.employeeNo };
-    const res = await browser().send('POST', '/tickets', form({ requester, assetIds: [pc] }));
-    expect(code(res)).toBe('INVALID_REFERENCE');
+    const body = form({ employeeNo: other.employeeNo, assetIds: [pc] });
+    expect(code(await browser().send('POST', '/tickets', body))).toBe('INVALID_REFERENCE');
+  });
+
+  it('문제 내용 한 칸을 제목과 설명으로 나눈다', () => {
+    expect(splitProblem(' 화면이 안 나옵니다. ')).toEqual({
+      title: '화면이 안 나옵니다.',
+      description: '',
+    });
+    const lines = '화면이 안 나옵니다.\n어제부터요';
+    expect(splitProblem(lines)).toEqual({ title: '화면이 안 나옵니다.', description: lines });
+    const long = '가'.repeat(300);
+    expect(splitProblem(long)).toEqual({ title: `${'가'.repeat(199)}…`, description: long });
   });
 
   it('같은 화면에서 동시에 여러 번 보내도 한 건이고, 모두 같은 코드를 받는다', async () => {
@@ -240,22 +296,22 @@ describe('접수', () => {
   });
 
   it('같은 내용을 다시 접수하면 확인을 받는다', async () => {
-    const requester = { by: 'NAME', name: `중복-${key}` };
-    await submit(browser(), { requester, confirmDuplicate: false });
-    const again = form({ requester, confirmDuplicate: false });
+    const who = { employeeNo: undefined, name: `중복-${key}` };
+    await submit(browser(), { ...who, confirmDuplicate: false });
+    const again = form({ ...who, confirmDuplicate: false });
     expect(code(await browser().send('POST', '/tickets', again))).toBe('DUPLICATE_REQUEST');
-    await submit(browser(), { requester, confirmDuplicate: true });
-    await submit(browser(), { requester, confirmDuplicate: false, title: '다른 문제' });
+    await submit(browser(), { ...who, confirmDuplicate: true });
+    await submit(browser(), { ...who, confirmDuplicate: false, title: '다른 문제' });
   });
 
   it('한 IP의 같은 요청자는 10분에 5건까지, 같은 IP의 다른 직원은 계속 접수할 수 있다', async () => {
     const shared = browser('10.8.200.1');
-    const flood = { by: 'NAME', name: `대량-${key}` };
-    for (let i = 0; i < 5; i += 1) await submit(shared, { requester: flood });
-    const sixth = await shared.send('POST', '/tickets', form({ requester: flood }));
+    const flood = { employeeNo: undefined, name: `대량-${key}` };
+    for (let i = 0; i < 5; i += 1) await submit(shared, flood);
+    const sixth = await shared.send('POST', '/tickets', form(flood));
     expect(code(sixth)).toBe('TOO_MANY_REQUESTS');
     for (let i = 0; i < 20; i += 1) {
-      await submit(shared, { requester: { by: 'NAME', name: `동료${i}-${key}` } });
+      await submit(shared, { employeeNo: undefined, name: `동료${i}-${key}` });
     }
   });
 
@@ -391,10 +447,10 @@ describe('진행 확인', () => {
     expect((await mine(b))[0]?.hasUpdate).toBe(true);
 
     const res = await b.send('GET', `/tickets/${ticketNo}`);
-    for (const secret of ['내부 메모', '김직원', PC_IP, '7777'])
+    for (const secret of ['내부 메모', '김직원', '김 직원', PC_IP, '7777'])
       expect(res.body).not.toContain(secret);
     expect(requesterTicket.parse(res.json())).toMatchObject({
-      requesterName: '김*원',
+      requesterName: '김**원',
       comments: [{ body: '곧 방문하겠습니다', staffName: '테스트' }],
     });
     expect((await mine(b))[0]?.hasUpdate).toBe(false);

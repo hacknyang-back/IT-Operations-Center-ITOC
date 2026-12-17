@@ -209,6 +209,8 @@ export const tickets = pgTable(
     requesterName: text(),
     /** 접수 시점 부서. 이후 부서 이동이 과거 보고서를 바꾸지 않게 한다. */
     requesterDepartmentId: integer().references(() => departments.id),
+    /** 직원이 적은 부서가 대장에 없을 때만 적은 그대로 남긴다. */
+    requesterDepartmentName: text(),
     /** 대신 등록한 IT 담당자. NULL = 직원이 직접 접수 */
     createdBy: integer().references(() => users.id),
     channel: text({ enum: TICKET_CHANNELS }),

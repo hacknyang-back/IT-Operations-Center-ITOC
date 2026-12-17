@@ -28,11 +28,14 @@ async function reload(page: Page) {
   await page.getByRole('heading', { level: 1 }).waitFor();
 }
 
-async function submitRequest(page: Page, employeeNo: string, title: string) {
+/** 직원 대장에 없는 사람이 다섯 항목만 채운다. */
+async function fillRequest(page: Page, problem: string) {
   await page.goto('/');
-  await page.getByLabel('사번').fill(employeeNo);
-  await page.getByLabel('어떤 문제가 있나요?').fill(title);
-  await expect(page.getByRole('status').filter({ hasText: '팀' })).toBeVisible();
+  await page.getByLabel('위치').fill('3층');
+  await page.getByLabel('부서').fill('회계팀');
+  await page.getByLabel('이름').fill('홍길동');
+  await page.getByLabel('내선').fill('1234');
+  await page.getByLabel('문제 내용').fill(problem);
   // 화면을 연 지 2초 안에 보낸 접수는 자동 접수로 보고 거부한다.
   await page.waitForTimeout(2_000);
 }
@@ -69,8 +72,12 @@ test('①② 직원이 접수하고 담당자가 처리하고, 재오픈을 거�
   let ticket = { ticketNo: '', code: '' };
 
   await test.step('로그인 없이 접수하고 파일을 첨부한다', async () => {
-    await submitRequest(employee, 'E012', title);
+    await fillRequest(employee, title);
+    await employee.getByText('추가 정보 (선택)').click();
     await expect(employee.getByRole('radio', { name: '네트워크·VPN' })).toBeChecked();
+    await employee.getByLabel('사번').fill('E012');
+    await employee.getByLabel('사번').blur();
+    await expect(employee.getByRole('status').filter({ hasText: '팀' })).toBeVisible();
     await employee.locator('input[type=file]').setInputFiles({
       name: '오류 화면.txt',
       mimeType: 'text/plain',
@@ -82,6 +89,9 @@ test('①② 직원이 접수하고 담당자가 처리하고, 재오픈을 거�
     await employee.getByRole('link', { name: '진행 상태 보기' }).click();
     await expect(employee.getByRole('heading', { level: 1, name: title })).toBeVisible();
     await expect(employee.getByText('오류 화면.txt')).toBeVisible();
+    await employee.getByLabel('답글').fill('오후 3시 이후에 와 주세요.');
+    await employee.getByRole('button', { name: '답글 보내기' }).click();
+    await expect(employee.getByText('오후 3시 이후에 와 주세요.')).toBeVisible();
   });
 
   await test.step('다른 PC에서는 번호만으로 볼 수 없고 확인코드가 있어야 열린다', async () => {
@@ -103,6 +113,8 @@ test('①② 직원이 접수하고 담당자가 처리하고, 재오픈을 거�
     await agent.getByRole('link', { name: '요청·업무' }).click();
     await agent.getByLabel('검색').fill(ticket.ticketNo);
     await agent.getByRole('link', { name: title }).click();
+    for (const value of ['홍길동', '회계팀', '1234', '3층', '오후 3시 이후에 와 주세요.'])
+      await expect(agent.getByText(value, { exact: true }).first()).toBeVisible();
     const work = panel(agent, '처리');
     await work.getByRole('button', { name: '내가 맡기' }).click();
     await work.getByRole('button', { name: '처리 시작' }).click();
@@ -407,7 +419,7 @@ test('⑧ 로그인하지 않은 직원은 관리 화면과 API에 접근할 수
     expect((await employee.request.get(path)).status(), path).toBe(401);
   }
   // 접수로 생긴 쿠키로도 관리 API를 쓸 수 없다.
-  await submitRequest(employee, 'E040', '프린터에 종이가 걸렸어요');
+  await fillRequest(employee, '프린터에 종이가 걸렸어요');
   await employee.getByRole('button', { name: '접수하기' }).click();
   await receipt(employee);
   expect((await employee.request.get('/api/tickets')).status()).toBe(401);

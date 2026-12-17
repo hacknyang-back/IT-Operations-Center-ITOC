@@ -169,19 +169,23 @@ const one = <T>(rows: T[]): T => {
 };
 
 export interface NewRequest extends z.output<typeof requestFields> {
-  /** 직원 대장의 직원. 대장에 없으면 이름만 적는다. */
-  requester: { employeeId: number } | { name: string; departmentId?: number };
+  /** 직원 대장의 직원. 이름을 적었으면 이름·부서는 적은 값을 쓰고, 직원을 찾았을 때만 연결한다. */
+  requester:
+    | { employeeId: number }
+    | { name: string; departmentId?: number; departmentName?: string; employeeId?: number };
   channel: TicketChannel;
   clientIp?: string;
   submissionId?: string;
   accessCode: string;
   /** 접속 IP로 추정한 장비. 대장에 없는 직원도 고를 수 있다. */
   deviceId?: number;
+  /** 이 직원의 장비를 고를 수 있다. 사번으로 찾아 장비를 보여 준 직원이며 요청자와 다를 수 있다. */
+  devicesOf?: number;
 }
 
 export async function insertRequest(tx: Tx, actor: Actor, input: NewRequest) {
-  const { assetIds, requester, accessCode, deviceId, ...values } = input;
-  const employee = 'employeeId' in requester ? await findEmployee(tx, requester.employeeId) : null;
+  const { assetIds, requester, accessCode, deviceId, devicesOf, ...values } = input;
+  const employee = requester.employeeId ? await findEmployee(tx, requester.employeeId) : null;
   const { defaultPriority } = await findCategory(tx, values.categoryId, 'REQUEST');
   const createdAt = new Date();
   const ticket = one(
@@ -196,6 +200,7 @@ export async function insertRequest(tx: Tx, actor: Actor, input: NewRequest) {
         requesterName: 'name' in requester ? requester.name : employee?.name,
         requesterDepartmentId:
           'name' in requester ? requester.departmentId : employee?.departmentId,
+        requesterDepartmentName: 'name' in requester ? requester.departmentName : undefined,
         createdBy: staffId(actor),
         accessCodeHash: hashAccessCode(accessCode),
         createdAt,
@@ -204,8 +209,9 @@ export async function insertRequest(tx: Tx, actor: Actor, input: NewRequest) {
       .returning(),
   );
   await addEvent(tx, ticket.id, actor, 'CREATED', { toValue: 'NEW' });
+  const owner = devicesOf ?? employee?.id;
   const allowed = or(
-    employee ? employeeAssets(employee.id) : undefined,
+    owner ? employeeAssets(owner) : undefined,
     deviceId ? eq(assets.id, deviceId) : undefined,
   );
   await linkAssets(tx, ticket.id, assetIds, staffId(actor), allowed ?? sql`false`);

@@ -71,12 +71,15 @@ export const employeeDevices = (db: Db, employeeId: number) =>
 const activeEmployee = (employeeNo: string) =>
   and(eq(employees.employeeNo, employeeNo), eq(employees.isActive, true));
 
-async function findByNo(tx: Tx, employeeNo: string) {
-  const [row] = await tx
-    .select({ id: employees.id })
-    .from(employees)
-    .where(activeEmployee(employeeNo));
-  return row?.id;
+const compact = (text: string) => text.replace(/\s/g, '').toLowerCase();
+
+/** 적은 부서 이름을 대장의 부서와 맞춘다. 띄어쓰기와 대소문자는 무시한다. */
+async function findDepartment(tx: Tx, name: string) {
+  const rows = await tx
+    .select({ id: departments.id, name: departments.name })
+    .from(departments)
+    .where(eq(departments.isActive, true));
+  return rows.find((d) => compact(d.name) === compact(name))?.id;
 }
 
 export async function employeeHint(db: Db, by: { id: number } | { employeeNo: string }) {
@@ -106,7 +109,15 @@ export async function submit(
   /** 요청을 만든 트랜잭션 안에서 이 브라우저와 연결한다. */
   link: (tx: Tx, ticketId: number) => Promise<void>,
 ) {
-  const { formToken, requester: by, remember: _, confirmDuplicate, ...fields } = body;
+  const {
+    formToken,
+    name,
+    departmentName,
+    employeeNo,
+    remember: _,
+    confirmDuplicate,
+    ...fields
+  } = body;
   const submissionId = readFormToken(formToken, secret);
   const accessCode = accessCodeFor(submissionId, secret);
 
@@ -130,22 +141,23 @@ export async function submit(
   try {
     return await db.transaction(async (tx) => {
       const device = await deviceByIp(tx, req);
-      const requester =
-        by.by === 'NAME'
-          ? { name: by.name, departmentId: by.departmentId }
-          : {
-              employeeId:
-                by.by === 'DEVICE' ? device?.employeeId : await findByNo(tx, by.employeeNo),
-            };
-      if ('employeeId' in requester && !requester.employeeId)
-        throw new AppError('EMPLOYEE_NOT_FOUND');
-      const employeeId = requester.employeeId;
+      // 적은 사번, 없으면 이 PC의 사용자. 본인 인증이 아니므로 적은 이름까지 같을 때만 직원 대장과 연결한다.
+      // 이름이 다르다고 알려 주면 남의 이름을 맞혀 볼 수 있으므로, 연결하지 않고 적은 이름으로 접수한다.
+      const who = employeeNo
+        ? activeEmployee(employeeNo)
+        : device?.employeeId
+          ? eq(employees.id, device.employeeId)
+          : undefined;
+      const [found] = who
+        ? await tx.select({ id: employees.id, name: employees.name }).from(employees).where(who)
+        : [];
+      if (employeeNo && !found) throw new AppError('EMPLOYEE_NOT_FOUND');
+      const employeeId = found && compact(found.name) === compact(name) ? found.id : undefined;
+      const departmentId = await findDepartment(tx, departmentName);
 
       const sameRequester = and(
         eq(tickets.channel, 'PORTAL'),
-        employeeId
-          ? eq(tickets.requesterId, employeeId)
-          : eq(tickets.requesterName, requester.name ?? ''),
+        employeeId ? eq(tickets.requesterId, employeeId) : eq(tickets.requesterName, name),
       );
       const since = (minutes: number) =>
         gt(tickets.createdAt, sql`now() - make_interval(mins => ${minutes})`);
@@ -178,12 +190,18 @@ export async function submit(
 
       const ticket = await insertRequest(tx, 'REQUESTER', {
         ...fields,
-        requester: employeeId ? { employeeId } : { name: '', ...requester },
+        requester: {
+          name,
+          employeeId,
+          departmentId,
+          departmentName: departmentId ? undefined : departmentName,
+        },
         channel: 'PORTAL',
         clientIp: clientIp(req),
         submissionId,
         accessCode,
         deviceId: device?.id,
+        devicesOf: found?.id,
       });
       await link(tx, ticket.id);
       return { ticketNo: ticket.ticketNo, accessCode };

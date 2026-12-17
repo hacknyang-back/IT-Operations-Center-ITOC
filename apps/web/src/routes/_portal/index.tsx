@@ -1,12 +1,12 @@
 import {
   type Category,
-  type EmployeeHint,
   employeeHint,
   intakeCreated,
   type IntakeContext,
   type IntakeRequest,
   MAX_ATTACHMENTS,
   type MyAsset,
+  splitProblem,
   suggestCategory,
 } from '@itoc/shared';
 import { useMutation, useQuery } from '@tanstack/react-query';
@@ -21,10 +21,9 @@ import {
   type LucideIcon,
   Printer,
   Send,
-  UserRound,
   Wifi,
 } from 'lucide-react';
-import { type ReactNode, useState } from 'react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { RememberField } from '@/components/access-form';
 import { FailedFiles, FileField } from '@/components/file-field';
@@ -93,8 +92,6 @@ function NewRequest() {
   );
 }
 
-type Who = 'DEVICE' | 'EMPLOYEE_NO' | 'NAME';
-
 /** 유형에 맞는 장비를 미리 골라 둔다. 요청자가 손대면 그 선택을 따른다. */
 function suggestDevices(
   category: Category | undefined,
@@ -121,9 +118,8 @@ function RequestForm({
   onDone: (done: Done) => void;
 }) {
   const { t } = useTranslation('portal');
-  const [who, setWho] = useState<Who>(context.owner ? 'DEVICE' : 'EMPLOYEE_NO');
-  const [title, setTitle] = useState('');
-  const [description, setDescription] = useState('');
+  const [department, setDepartment] = useState('');
+  const [problem, setProblem] = useState('');
   const [pickedCategory, setPickedCategory] = useState<number | null>(null);
   const [pickedDevices, setPickedDevices] = useState<number[] | null>(null);
   const [files, setFiles] = useState<File[]>([]);
@@ -131,16 +127,17 @@ function RequestForm({
   const lookup = useMutation({
     mutationFn: (employeeNo: string) =>
       apiSend('POST', '/api/intake/employee', { employeeNo }, employeeHint),
+    onSuccess: (found) => setDepartment((now) => now || (found.departmentName ?? '')),
   });
-  const hint: EmployeeHint | null | undefined =
-    who === 'DEVICE' ? context.owner : who === 'EMPLOYEE_NO' ? lookup.data : null;
-  // 대장에 없는 사람도 지금 쓰는 PC는 고를 수 있다.
-  const devices = hint?.devices ?? (context.device ? [{ ...context.device, shared: false }] : []);
+  const thisPc = context.device ? [{ ...context.device, shared: false }] : [];
+  const devices = lookup.data?.devices ?? context.owner?.devices ?? thisPc;
 
-  const suggested = suggestCategory(`${title} ${description}`, context.categories);
+  const suggested = suggestCategory(problem, context.categories);
   const fallback = context.categories.at(-1); // 마지막이 '기타'
   const category = context.categories.find((c) => c.id === pickedCategory) ?? suggested ?? fallback;
-  const deviceIds = pickedDevices ?? suggestDevices(category, devices, context.device?.id);
+  // 미리 고르는 것은 사번으로 찾은 장비뿐이다. 접속 주소로 추정한 장비는 접힌 곳에 있어 본인이 직접 고른다.
+  const deviceIds =
+    pickedDevices ?? (lookup.data ? suggestDevices(category, devices, context.device?.id) : []);
 
   const submit = useMutation({
     mutationFn: async (body: IntakeRequest): Promise<Done> => {
@@ -166,18 +163,10 @@ function RequestForm({
         const value = (name: string) => String(form.get(name) ?? '');
         submit.mutate({
           formToken: context.formToken,
-          requester:
-            who === 'DEVICE'
-              ? { by: 'DEVICE' }
-              : who === 'EMPLOYEE_NO'
-                ? { by: 'EMPLOYEE_NO', employeeNo: value('employeeNo') }
-                : {
-                    by: 'NAME',
-                    name: value('name'),
-                    departmentId: Number(value('departmentId')) || undefined,
-                  },
-          title,
-          description,
+          name: value('name'),
+          departmentName: department,
+          employeeNo: value('employeeNo').trim() || undefined,
+          ...splitProblem(problem),
           categoryId: category?.id ?? 0,
           assetIds: deviceIds.filter((id) => devices.some((d) => d.id === id)),
           contactPhone: value('contactPhone'),
@@ -190,45 +179,77 @@ function RequestForm({
     >
       <Panel title={t('nav.new')} icon={Send}>
         <div className="grid gap-5">
-          <fieldset className="m-0 grid gap-2 border-0 p-0">
-            <legend className="mb-1 p-0 text-sm font-semibold">{t('who.label')}</legend>
-            {who === 'DEVICE' && context.owner && (
-              <div className="hn-guard flex-wrap items-center">
-                <UserRound className="hn-i" aria-hidden />
-                <span className="min-w-0 flex-1">
-                  <b translate="no">{context.owner.maskedName}</b>{' '}
-                  <span translate="no">{context.owner.departmentName}</span>
-                  <span className="block text-sm text-fg-2">{t('who.device')}</span>
-                </span>
-                <button
-                  type="button"
-                  className="hn-btn sm"
-                  onClick={() => {
-                    setWho('EMPLOYEE_NO');
-                    setPickedDevices(null);
-                  }}
-                >
-                  {t('who.change')}
-                </button>
-              </div>
+          <div className="hn-grid c2">
+            <Field
+              label={t('location')}
+              name="locationText"
+              hint={t('locationHint')}
+              maxLength={200}
+              required
+            />
+            <Field
+              label={t('department')}
+              hint={t('departmentHint')}
+              list="departments"
+              value={department}
+              onChange={(e) => setDepartment(e.currentTarget.value)}
+              maxLength={50}
+              autoComplete="off"
+              required
+            />
+            <datalist id="departments" translate="no">
+              {context.departments.map((d) => (
+                <option key={d.id}>{d.name}</option>
+              ))}
+            </datalist>
+            <Field label={t('name')} name="name" maxLength={50} autoComplete="name" required />
+            <Field
+              label={t('phone')}
+              name="contactPhone"
+              hint={t('phoneHint')}
+              maxLength={50}
+              autoComplete="tel-extension"
+            />
+          </div>
+
+          <Field label={t('problem')} hint={t('problemHint')} required>
+            {(control) => (
+              <textarea
+                {...control}
+                className="hn-input"
+                rows={3}
+                maxLength={10_000}
+                value={problem}
+                onChange={(e) => setProblem(e.currentTarget.value)}
+                required
+              />
             )}
-            {who === 'EMPLOYEE_NO' && (
-              <>
+          </Field>
+          {category?.requiresIdentityCheck && (
+            <p className="hn-guard warn text-sm">{t('identityNotice')}</p>
+          )}
+
+          <details>
+            <summary className="cursor-pointer text-sm font-semibold">{t('more')}</summary>
+            <div className="mt-3 grid gap-5">
+              <div className="grid gap-2">
                 <Field
-                  label={t('who.employeeNo')}
+                  label={t('employeeNo')}
                   name="employeeNo"
-                  hint={t('who.employeeNoHint')}
+                  hint={t('employeeNoHint')}
                   autoComplete="off"
                   maxLength={30}
-                  required
-                  onChange={() => lookup.reset()}
+                  onChange={() => {
+                    lookup.reset();
+                    setPickedDevices(null);
+                  }}
                   onBlur={(e) => {
                     const value = e.currentTarget.value.trim();
                     if (value && lookup.isIdle) lookup.mutate(value);
                   }}
                 />
                 <div role="status" className="text-sm empty:hidden">
-                  {lookup.isPending && t('who.checking')}
+                  {lookup.isPending && t('checking')}
                   {lookup.data && (
                     <span className="inline-flex items-center gap-1.5 font-semibold" translate="no">
                       <CircleCheck className="hn-i text-ok" aria-hidden />
@@ -237,135 +258,74 @@ function RequestForm({
                   )}
                 </div>
                 <FormError error={lookup.error} />
-                <TextButton onClick={() => setWho('NAME')}>{t('who.noNumber')}</TextButton>
-              </>
-            )}
-            {who === 'NAME' && (
-              <>
-                <div className="hn-grid c2">
-                  <Field label={t('who.name')} name="name" maxLength={50} required />
-                  <Field label={t('who.department')}>
-                    {(control) => (
-                      <select {...control} name="departmentId" className="hn-input">
-                        <option value="">{t('who.departmentNone')}</option>
-                        {context.departments.map((d) => (
-                          <option key={d.id} value={d.id} translate="no">
-                            {d.name}
-                          </option>
-                        ))}
-                      </select>
-                    )}
-                  </Field>
+              </div>
+              <fieldset className="m-0 border-0 p-0">
+                <legend className="mb-2 p-0 text-sm font-semibold">{t('category')}</legend>
+                <div className="flex flex-wrap gap-2">
+                  {context.categories.map((c) => {
+                    const Icon = CATEGORY_ICONS[c.code] ?? CircleHelp;
+                    return (
+                      <label key={c.id} className="itoc-choice">
+                        <input
+                          type="radio"
+                          name="category"
+                          checked={c.id === category?.id}
+                          onChange={() => setPickedCategory(c.id)}
+                        />
+                        <Icon className="hn-i" aria-hidden />
+                        {categoryLabel(c.code, c.name)}
+                      </label>
+                    );
+                  })}
                 </div>
-                <TextButton onClick={() => setWho('EMPLOYEE_NO')}>{t('who.useNumber')}</TextButton>
-              </>
-            )}
-          </fieldset>
-
-          <Field
-            label={t('symptom')}
-            hint={t('symptomHint')}
-            value={title}
-            onChange={(e) => setTitle(e.currentTarget.value)}
-            maxLength={200}
-            autoComplete="off"
-            required
-          />
-
-          <fieldset className="m-0 border-0 p-0">
-            <legend className="mb-2 p-0 text-sm font-semibold">{t('category')}</legend>
-            <div className="flex flex-wrap gap-2">
-              {context.categories.map((c) => {
-                const Icon = CATEGORY_ICONS[c.code] ?? CircleHelp;
-                return (
-                  <label key={c.id} className="itoc-choice">
-                    <input
-                      type="radio"
-                      name="category"
-                      checked={c.id === category?.id}
-                      onChange={() => setPickedCategory(c.id)}
-                    />
-                    <Icon className="hn-i" aria-hidden />
-                    {categoryLabel(c.code, c.name)}
-                  </label>
-                );
-              })}
-            </div>
-            {pickedCategory === null && suggested && (
-              <p className="mt-1.5 text-xs text-fg-2">{t('categoryAuto')}</p>
-            )}
-            {category?.requiresIdentityCheck && (
-              <p className="hn-guard warn mt-2 text-sm">{t('identityNotice')}</p>
-            )}
-          </fieldset>
-
-          {devices.length > 0 && (
-            <fieldset className="m-0 border-0 p-0">
-              <legend className="mb-2 p-0 text-sm font-semibold">{t('device')}</legend>
-              <div className="flex flex-wrap gap-2">
-                {devices.map((d) => (
-                  <label key={d.id} className="itoc-choice">
-                    <input
-                      type="checkbox"
-                      checked={deviceIds.includes(d.id)}
-                      onChange={(e) =>
-                        setPickedDevices(
-                          e.currentTarget.checked
-                            ? [...deviceIds, d.id]
-                            : deviceIds.filter((id) => id !== d.id),
-                        )
-                      }
-                    />
-                    <span>
-                      {t(`assetType.${d.type}`, { ns: 'enums' })}{' '}
-                      <span translate="no">
-                        {d.manufacturer} {d.model}
-                      </span>{' '}
-                      <span className="text-xs text-fg-2">
-                        <span translate="no">{d.assetTag}</span>
-                        {d.shared && ` · ${t('sharedPrinter')}`}
-                      </span>
-                    </span>
-                  </label>
-                ))}
-              </div>
-              {context.device && who === 'DEVICE' && (
-                <p className="mt-1.5 text-xs text-fg-2">{t('deviceGuess')}</p>
-              )}
-            </fieldset>
-          )}
-
-          <FileField
-            label={t('files')}
-            hint={t('filesHint')}
-            files={files}
-            onChange={(next) => setFiles(next.slice(0, MAX_ATTACHMENTS))}
-          />
-
-          <details>
-            <summary className="cursor-pointer text-sm font-semibold">{t('more')}</summary>
-            <div className="mt-3 grid gap-4">
-              <Field label={t('description')}>
-                {(control) => (
-                  <textarea
-                    {...control}
-                    className="hn-input"
-                    rows={4}
-                    maxLength={10_000}
-                    value={description}
-                    onChange={(e) => setDescription(e.currentTarget.value)}
-                  />
+                {pickedCategory === null && suggested && (
+                  <p className="mt-1.5 text-xs text-fg-2">{t('categoryAuto')}</p>
                 )}
-              </Field>
-              <div className="hn-grid c2">
-                <Field label={t('phone')} name="contactPhone" maxLength={50} autoComplete="tel" />
-                <Field
-                  label={t('location')}
-                  name="locationText"
-                  hint={t('locationHint')}
-                  maxLength={200}
-                />
-              </div>
+              </fieldset>
+
+              {devices.length > 0 && (
+                <fieldset className="m-0 border-0 p-0">
+                  <legend className="mb-2 p-0 text-sm font-semibold">{t('device')}</legend>
+                  <div className="flex flex-wrap gap-2">
+                    {devices.map((d) => (
+                      <label key={d.id} className="itoc-choice">
+                        <input
+                          type="checkbox"
+                          checked={deviceIds.includes(d.id)}
+                          onChange={(e) =>
+                            setPickedDevices(
+                              e.currentTarget.checked
+                                ? [...deviceIds, d.id]
+                                : deviceIds.filter((id) => id !== d.id),
+                            )
+                          }
+                        />
+                        <span>
+                          {t(`assetType.${d.type}`, { ns: 'enums' })}{' '}
+                          <span translate="no">
+                            {d.manufacturer} {d.model}
+                          </span>{' '}
+                          <span className="text-xs text-fg-2">
+                            <span translate="no">{d.assetTag}</span>
+                            {d.shared && ` · ${t('sharedPrinter')}`}
+                          </span>
+                        </span>
+                      </label>
+                    ))}
+                  </div>
+                  {context.device && !lookup.data && (
+                    <p className="mt-1.5 text-xs text-fg-2">{t('deviceGuess')}</p>
+                  )}
+                </fieldset>
+              )}
+
+              <FileField
+                label={t('files')}
+                hint={t('filesHint')}
+                files={files}
+                onChange={(next) => setFiles(next.slice(0, MAX_ATTACHMENTS))}
+              />
+
               <label className="flex items-center gap-2 text-sm">
                 <input type="checkbox" name="isSensitive" className="size-4 accent-brand" />
                 {t('sensitive')}
@@ -383,18 +343,6 @@ function RequestForm({
         </div>
       </Panel>
     </form>
-  );
-}
-
-function TextButton({ onClick, children }: { onClick: () => void; children: ReactNode }) {
-  return (
-    <button
-      type="button"
-      className="cursor-pointer justify-self-start text-sm text-brand-text underline"
-      onClick={onClick}
-    >
-      {children}
-    </button>
   );
 }
 
