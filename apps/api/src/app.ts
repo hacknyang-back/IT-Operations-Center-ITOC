@@ -38,6 +38,20 @@ export interface AppOptions extends AuthOptions {
   attachmentDir: string;
 }
 
+const NUL_MESSAGE = '제어 문자(NUL)는 입력할 수 없습니다.';
+/** 객체 안 문자열(키 포함)에 NUL이 있으면 그 위치를, 없으면 undefined. */
+function findNul(value: unknown, path = ''): string | undefined {
+  if (typeof value === 'string') return value.includes('\0') ? path : undefined;
+  if (typeof value !== 'object' || value === null) return undefined;
+  for (const [key, child] of Object.entries(value)) {
+    const here = `${path}/${key}`;
+    if (key.includes('\0')) return here;
+    const found = findNul(child, here);
+    if (found !== undefined) return found;
+  }
+  return undefined;
+}
+
 export function buildApp(
   { databaseUrl, attachmentDir, ...auth }: AppOptions,
   options: FastifyServerOptions = {},
@@ -72,6 +86,13 @@ export function buildApp(
     if (status >= 400 && status < 500) return send('BAD_REQUEST');
     req.log.error(err);
     return send('INTERNAL_ERROR');
+  });
+
+  // PostgreSQL은 문자열의 NUL 문자를 저장할 수 없어 500이 된다. 어떤 화면의 입력이든 여기서 400으로 거른다(보안 점검 04에서 발견).
+  app.addHook('preValidation', async (req) => {
+    const where = findNul(req.query) ?? findNul(req.body);
+    if (where !== undefined)
+      throw new AppError('VALIDATION_ERROR', [{ path: where, message: NUL_MESSAGE }]);
   });
 
   app.setNotFoundHandler(() => {

@@ -107,9 +107,15 @@ const bundle = once(() => {
 function installed(...paths: string[]) {
   const file = `${INSTALLED}/release.env`;
   if (!existsSync(file)) throw new Blocked('운영이 설치되어 있지 않음');
-  const commit = releaseEnv(readFileSync(file, 'utf8'), 'ITOC_COMMIT') ?? '';
-  const same = sh('git', ['diff', '--quiet', commit, codeCommit, '--', ...paths]).code === 0;
-  return { commit, codeCommit: same || paths.length === 0 ? codeCommit : commit };
+  const env = readFileSync(file, 'utf8');
+  const commit = releaseEnv(env, 'ITOC_COMMIT') ?? '';
+  // 설치본의 코드 커밋(예전 묶음에는 없어 빌드 커밋을 쓴다). 점검한 대상이 설치본이므로 도장은 지금 코드가 아니라 이것이다.
+  const installedCode = releaseEnv(env, 'ITOC_CODE_COMMIT') ?? commit;
+  // 점검과 관련된 파일이 설치본 이후 바뀌지 않았다면 지금 코드의 결과로도 본다. 파일을 지정하지 않으면 그렇게 보지 않는다.
+  const same =
+    paths.length > 0 &&
+    sh('git', ['diff', '--quiet', commit, codeCommit, '--', ...paths]).code === 0;
+  return { commit, codeCommit: same ? codeCommit : installedCode };
 }
 
 const vitest = once(() => {

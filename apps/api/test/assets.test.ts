@@ -191,6 +191,24 @@ describe('장비 대장', () => {
   });
 });
 
+describe('입력 검증', () => {
+  it('NUL 문자가 든 본문과 검색어는 500이 아니라 400이다(보안 점검 04에서 발견)', async () => {
+    const bad = 'a\u0000b';
+    for (const res of [
+      await send('POST', '/assets', fields({ assetTag: bad })),
+      await send('POST', '/assets', fields({ specs: { [bad]: 'x' } })),
+      await send('GET', `/assets?q=${encodeURIComponent(bad)}`),
+      await send('GET', `/people?q=${encodeURIComponent(bad)}`),
+      await send('GET', `/audit-logs?entityId=${encodeURIComponent(bad)}`, undefined, admin),
+    ]) {
+      expect(res.statusCode, res.body).toBe(400);
+      expect(code(res)).toBe('VALIDATION_ERROR');
+    }
+    // 같은 값을 NUL만 빼면 정상이다.
+    expect((await send('POST', '/assets', fields({ assetTag: tag() }))).statusCode).toBe(201);
+  });
+});
+
 describe('CSV', () => {
   it('따옴표·줄바꿈·BOM을 읽고, 수식으로 시작하는 값은 무력화한다', () => {
     expect(parseCsv('﻿a,"b ""x"", y"\r\n"1\n2",3\r\n\r\n,,\r\n끝,')).toEqual([

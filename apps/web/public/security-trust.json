@@ -168,8 +168,8 @@
     }
   ],
   "version": "0.1.0-dev",
-  "codeCommit": "9175133",
-  "generatedAt": "2026-12-17T02:19:49.716Z",
+  "codeCommit": "99885ee",
+  "generatedAt": "2026-12-17T03:33:54.660Z",
   "environment": {
     "ko": "개발 VM(2 vCPU, RAM 3.8GB, Ubuntu 22.04), 예시 데이터",
     "en": "Development VM (2 vCPU, 3.8 GB RAM, Ubuntu 22.04), sample data"
@@ -182,11 +182,11 @@
         {
           "key": "semgrep",
           "name": { "ko": "위험한 코드 패턴", "en": "Unsafe code patterns" },
-          "tool": "-",
-          "verdict": "NOT_TESTED",
-          "result": { "ko": "아직 실행하지 않았습니다.", "en": "Not run yet." },
-          "codeCommit": null,
-          "date": null
+          "tool": "Semgrep 1.189.0",
+          "verdict": "FAIL",
+          "result": { "ko": "파일 289개에서 1건", "en": "1 findings in 289 files" },
+          "codeCommit": "e08b79b",
+          "date": "2026-12-17"
         }
       ]
     },
@@ -197,11 +197,11 @@
         {
           "key": "pnpm-audit",
           "name": { "ko": "운영 패키지", "en": "Production packages" },
-          "tool": "-",
-          "verdict": "NOT_TESTED",
-          "result": { "ko": "아직 실행하지 않았습니다.", "en": "Not run yet." },
-          "codeCommit": null,
-          "date": null
+          "tool": "pnpm audit 12.29.0",
+          "verdict": "RETEST_NEEDED",
+          "result": { "ko": "0건 (Critical 0, High 0)", "en": "0 found (critical 0, high 0)" },
+          "codeCommit": "e08b79b",
+          "date": "2026-12-17"
         },
         {
           "key": "osv",
@@ -209,11 +209,14 @@
             "ko": "개발 도구를 포함한 전체 패키지",
             "en": "All packages, including development tools"
           },
-          "tool": "-",
-          "verdict": "NOT_TESTED",
-          "result": { "ko": "아직 실행하지 않았습니다.", "en": "Not run yet." },
-          "codeCommit": null,
-          "date": null
+          "tool": "OSV-Scanner 2.7.1",
+          "verdict": "RETEST_NEEDED",
+          "result": {
+            "ko": "패키지 457개에서 0건 (High 이상 0)",
+            "en": "0 found in 457 packages (0 high or above)"
+          },
+          "codeCommit": "e08b79b",
+          "date": "2026-12-17"
         }
       ]
     },
@@ -224,20 +227,23 @@
         {
           "key": "gitleaks-history",
           "name": { "ko": "저장소 전체 이력", "en": "Full repository history" },
-          "tool": "-",
-          "verdict": "NOT_TESTED",
-          "result": { "ko": "아직 실행하지 않았습니다.", "en": "Not run yet." },
-          "codeCommit": null,
-          "date": null
+          "tool": "Gitleaks 8.30.1",
+          "verdict": "RETEST_NEEDED",
+          "result": { "ko": "커밋 37개에서 0건", "en": "0 found in 37 commits" },
+          "codeCommit": "e08b79b",
+          "date": "2026-12-17"
         },
         {
           "key": "gitleaks-bundle",
           "name": { "ko": "설치 묶음", "en": "Release bundle" },
           "tool": "-",
-          "verdict": "NOT_TESTED",
-          "result": { "ko": "아직 실행하지 않았습니다.", "en": "Not run yet." },
-          "codeCommit": null,
-          "date": null
+          "verdict": "FAIL",
+          "result": {
+            "ko": "실행 중 오류가 나서 결과를 얻지 못했습니다.",
+            "en": "The check stopped with an error."
+          },
+          "codeCommit": "e08b79b",
+          "date": "2026-12-17"
         }
       ]
     },
@@ -251,11 +257,14 @@
             "ko": "역할별 능동 점검 (시험 서버)",
             "en": "Active scan per role (test server)"
           },
-          "tool": "-",
-          "verdict": "NOT_TESTED",
-          "result": { "ko": "아직 실행하지 않았습니다.", "en": "Not run yet." },
-          "codeCommit": null,
-          "date": null
+          "tool": "OWASP ZAP 2.17.1",
+          "verdict": "FAIL",
+          "result": {
+            "ko": "직원·담당자·팀장·관리자 4개 역할로 요청 81,786건. High 1종, Medium 0종(판단 전 1종), Low 3종. 서버 처리 오류(5xx) 70건. 속도 제한(429)에 막힌 요청 11%",
+            "en": "81,786 requests as 4 roles (employee, agent, lead, admin). High 1, Medium 0 (1 unreviewed), Low 3 alert types. 70 unhandled server errors (5xx). 11% of requests were stopped by rate limits"
+          },
+          "codeCommit": "99885ee",
+          "date": "2026-12-17"
         }
       ]
     },
@@ -323,11 +332,14 @@
             "ko": "운영 API 프로세스의 권한",
             "en": "Privileges of the production API process"
           },
-          "tool": "-",
-          "verdict": "NOT_TESTED",
-          "result": { "ko": "아직 실행하지 않았습니다.", "en": "Not run yet." },
-          "codeCommit": null,
-          "date": null
+          "tool": "systemd-analyze 249",
+          "verdict": "RETEST_NEEDED",
+          "result": {
+            "ko": "노출 점수 3.8/10(낮을수록 좋음). root 아님, 특권 없음, 쓰기는 첨부 폴더만",
+            "en": "Exposure score 3.8/10 (lower is better). Not root, no capabilities, writes only to the attachment folder"
+          },
+          "codeCommit": "e08b79b",
+          "date": "2026-12-17"
         }
       ]
     },
@@ -339,19 +351,25 @@
           "key": "bundle-hash",
           "name": { "ko": "설치 묶음", "en": "Release bundle" },
           "tool": "-",
-          "verdict": "NOT_TESTED",
-          "result": { "ko": "아직 실행하지 않았습니다.", "en": "Not run yet." },
-          "codeCommit": null,
-          "date": null
+          "verdict": "FAIL",
+          "result": {
+            "ko": "실행 중 오류가 나서 결과를 얻지 못했습니다.",
+            "en": "The check stopped with an error."
+          },
+          "codeCommit": "e08b79b",
+          "date": "2026-12-17"
         },
         {
           "key": "installed-hash",
           "name": { "ko": "운영에 설치된 파일", "en": "Files installed in production" },
-          "tool": "-",
-          "verdict": "NOT_TESTED",
-          "result": { "ko": "아직 실행하지 않았습니다.", "en": "Not run yet." },
-          "codeCommit": null,
-          "date": null
+          "tool": "sha256sum",
+          "verdict": "RETEST_NEEDED",
+          "result": {
+            "ko": "파일 9,449개 중 불일치 0개, 목록에 없는 파일 0개 (설치본 9175133)",
+            "en": "0 mismatches in 9,449 files, 0 unlisted files (installed 9175133)"
+          },
+          "codeCommit": "e08b79b",
+          "date": "2026-12-17"
         }
       ]
     },
@@ -431,11 +449,14 @@
         {
           "key": "session",
           "name": { "ko": "쿠키·CSRF·잠금·만료", "en": "Cookies, CSRF, lockout, expiry" },
-          "tool": "-",
-          "verdict": "NOT_TESTED",
-          "result": { "ko": "아직 실행하지 않았습니다.", "en": "Not run yet." },
-          "codeCommit": null,
-          "date": null
+          "tool": "Vitest 5.1.2",
+          "verdict": "RETEST_NEEDED",
+          "result": {
+            "ko": "자동 테스트 11개 중 11개 통과",
+            "en": "11 of 11 automated tests passed"
+          },
+          "codeCommit": "9c6cb80",
+          "date": "2026-12-17"
         },
         {
           "key": "timing",
@@ -443,11 +464,14 @@
             "ko": "응답 시간으로 아이디를 알아낼 수 있는지",
             "en": "Whether response time reveals valid user names"
           },
-          "tool": "-",
-          "verdict": "NOT_TESTED",
-          "result": { "ko": "아직 실행하지 않았습니다.", "en": "Not run yet." },
-          "codeCommit": null,
-          "date": null
+          "tool": "Node fetch",
+          "verdict": "RETEST_NEEDED",
+          "result": {
+            "ko": "로그인 실패 응답 중앙값: 있는 아이디 46.2ms, 없는 아이디 42.5ms (각 12회, 시험 서버)",
+            "en": "Median failed sign-in: existing user 46.2 ms, unknown user 42.5 ms (12 each, test server)"
+          },
+          "codeCommit": "9c6cb80",
+          "date": "2026-12-17"
         }
       ]
     },
@@ -473,11 +497,14 @@
         {
           "key": "tls",
           "name": { "ko": "운영 HTTPS", "en": "Production HTTPS" },
-          "tool": "-",
-          "verdict": "NOT_TESTED",
-          "result": { "ko": "아직 실행하지 않았습니다.", "en": "Not run yet." },
-          "codeCommit": null,
-          "date": null
+          "tool": "OpenSSL 3.0.2",
+          "verdict": "RETEST_NEEDED",
+          "result": {
+            "ko": "TLS 1.2·1.3만 받고 1.0·1.1은 거절, 인증서 검증 성공",
+            "en": "Accepts TLS 1.2 and 1.3 only, rejects 1.0 and 1.1; certificate verified"
+          },
+          "codeCommit": "e08b79b",
+          "date": "2026-12-17"
         },
         {
           "key": "backup",
@@ -485,9 +512,12 @@
             "ko": "운영 백업 파일 권한과 복원 비교",
             "en": "Production backup permissions and restore comparison"
           },
-          "tool": "-",
+          "tool": "restore.sh",
           "verdict": "NOT_TESTED",
-          "result": { "ko": "아직 실행하지 않았습니다.", "en": "Not run yet." },
+          "result": {
+            "ko": "관리자 권한이 필요한 점검이라 아직 실행하지 않았습니다.",
+            "en": "Needs administrator rights and has not been run yet."
+          },
           "codeCommit": null,
           "date": null
         }
