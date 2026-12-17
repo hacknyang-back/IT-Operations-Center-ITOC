@@ -25,7 +25,9 @@ export PGPASSWORD=rehearse
 
 # root가 있어야 하는 명령만 흉내 낸다. 나머지는 실제 설치와 같은 코드가 실행된다.
 mkdir -p "$W/shim" "$ITOC_PREFIX"/etc/nginx/{sites-available,sites-enabled}
-for cmd in chown useradd ufw nginx; do printf '#!/bin/sh\necho "    [예행] %s $*"\n' $cmd >"$W/shim/$cmd"; done
+for cmd in chown useradd ufw; do printf '#!/bin/sh\necho "    [예행] %s $*"\n' $cmd >"$W/shim/$cmd"; done
+# $W/fail-nginx가 있으면 실패한다(설치 중간 실패를 흉내 낸다).
+printf '#!/bin/sh\necho "    [예행] nginx $*"\n[ ! -e %s/fail-nginx ]\n' "$W" >"$W/shim/nginx"
 printf '#!/bin/sh\nshift 3\nexec "$@"\n' >"$W/shim/runuser"
 cat >"$W/shim/systemctl" <<SHIM
 #!/usr/bin/env bash
@@ -84,8 +86,17 @@ bash "$W/dev/deploy/split-dev-db.sh"
 [ "$(stat -c %a "$W/dev/.env")" = 600 ]
 [ "$(grep -c '/itoc_dev$' "$W/dev/.env")" = 2 ] && grep -q '/itoc_test$' "$W/dev/.env"
 
+say "설치 중간(데이터를 넣은 뒤)에 실패해도 같은 명령으로 이어서 설치한다"
+touch "$W/fail-nginx"
+refused bash deploy/install.sh "$TARBALL"
+[ "$(sql -d itoc -c 'select count(*) from users')" = 6 ] && [ ! -e "$ITOC_PREFIX/opt/itoc/current" ]
+secrets=$(sha256sum "$ITOC_PREFIX"/etc/itoc/*.env)
+rm "$W/fail-nginx"
+
 say "새 설치"
 bash deploy/install.sh "$TARBALL"
+[ "$(sha256sum "$ITOC_PREFIX"/etc/itoc/*.env)" = "$secrets" ]
+[ -z "$(find "$ITOC_PREFIX/opt/itoc/releases" ! -type l \( ! -perm -o+r -o -perm /022 \))" ]
 first=$(current)
 refused bash deploy/install.sh "$TARBALL"
 bash "$W/dev/deploy/split-dev-db.sh" # 설치 뒤에 다시 실행해도 운영 DB를 건드리지 않는다.
@@ -149,6 +160,8 @@ tar -C "$ITOC_PREFIX/var/lib/itoc" --zstd -xpf "$last/attachments.tar.zst"
 systemctl restart itoc-api && sleep 3 && curl -fsS http://127.0.0.1:3000/api/health && echo
 [ "$(sql -d itoc -c "select count(*) from tickets where title = '백업 뒤에 바뀐 제목'")" = 0 ]
 refused psql "postgresql://itoc_app:dev-app@localhost:$PGPORT/itoc" -c 'select 1'
+systemctl start itoc-backup # 복구한 DB도 매일 백업이 된다.
+bash "$restore" latest itoc_restore_check
 
 say "--empty로 설치하면 관리자만 있다"
 kill "$(cat "$W/api.pid")" && rm "$W/api.pid" && sleep 1

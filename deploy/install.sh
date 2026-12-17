@@ -98,14 +98,14 @@ fi
 step "7/8 서비스"
 # 기본 사이트가 80 포트의 default_server를 차지한다. 원본은 sites-available에 남는다.
 if [ -L "$NGINX/sites-enabled/default" ]; then rm "$NGINX/sites-enabled/default"; fi
-if ! activate "$RELEASE"; then
+if ! { activate "$RELEASE" && systemctl enable nginx itoc-api itoc-backup.timer && systemctl start itoc-backup.timer; }; then
   rm -f "$APP/current" # 다시 실행할 수 있게 한다.
   die "서비스를 시작하지 못했습니다. 원인을 고치고 같은 명령을 다시 실행하세요."
 fi
-systemctl enable nginx itoc-api itoc-backup.timer
-systemctl start itoc-backup.timer
 if command -v ufw >/dev/null; then
-  ufw delete allow 3000/tcp >/dev/null || true # 운영 API는 nginx로만 접속한다.
+  # 규칙만 바꾸고 방화벽을 켜거나 끄지 않는다. 운영 API(3000)는 nginx로만 접속한다.
+  ufw allow 80/tcp >/dev/null && ufw allow 443/tcp >/dev/null
+  ufw delete allow 3000/tcp >/dev/null || true
 fi
 
 step "8/8 첫 백업과 복원 시험"

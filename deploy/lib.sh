@@ -55,7 +55,7 @@ unpack_release() {
     rm -rf "$tmp"
     die "이미 실행 중인 버전입니다: $sha"
   fi
-  chmod -R go-w "$tmp"
+  chmod -R a+rX,go-w "$tmp" # itoc와 nginx가 읽고, root만 쓴다.
   chmod 755 "$tmp"
   rm -rf "$RELEASE"
   mv "$tmp" "$RELEASE"

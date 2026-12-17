@@ -25,6 +25,10 @@ if grep -q "\"commit\":\"$commit\"" <<<"$health"; then ok "HTTPS 접속과 버�
 headers=$(curl -fsSI --max-time 5 --cacert "$APP/itoc-ca.crt" https://localhost/ 2>&1)
 if grep -qi '^content-security-policy:' <<<"$headers"; then ok "보안 헤더(CSP)"; else ng "보안 헤더(CSP)"; fi
 if ss -ltnH 'sport = :3000' | awk '{print $4}' | grep -qv '^127\.0\.0\.1:'; then ng "API가 nginx를 거치지 않고 외부에 열려 있음"; else ok "API는 서버 안에서만 열림"; fi
+firewall=$(LC_ALL=C ufw status 2>&1)
+if ! grep -q '^Status: active' <<<"$firewall"; then meh "방화벽(ufw)이 꺼져 있음"
+elif grep -qE '^443(/tcp)? +ALLOW' <<<"$firewall"; then ok "방화벽이 켜져 있고 443 허용"
+else ng "방화벽이 443을 막음: sudo ufw allow 443/tcp"; fi
 
 # 운영 API 계정으로 직접 접속해 확인한다.
 app_sql() { PGPASSWORD=$(env_of admin APP_PW) psql -X -v ON_ERROR_STOP=1 -h localhost -p "$(env_of backup PGPORT)" -U itoc_prod_app -d itoc -qtA -c "$1" 2>&1; }

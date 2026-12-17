@@ -17,7 +17,9 @@ sudo bash deploy/install.sh dist/itoc-<버전>.tar.gz            # 예시 데이
 sudo bash deploy/install.sh dist/itoc-<버전>.tar.gz --empty    # 관리자 계정만 있는 빈 상태로 시작
 ```
 
-중간에 실패하면 원인을 고치고 같은 명령을 다시 실행한다. 최초 비밀번호는 `sudo grep _PASSWORD /etc/itoc/admin.env`로 본다(`admin`은 `ADMIN_PASSWORD`, 예시 데이터의 다른 계정은 `SEED_PASSWORD`). 모두 첫 로그인에서 바꿔야 한다.
+설치가 서버에 바꾸는 것: `itoc` 계정, `/opt/itoc`·`/etc/itoc`·`/var/lib/itoc`·`/var/backups/itoc`, PostgreSQL의 운영 계정 3개와 DB `itoc`, systemd 서비스(`/etc/systemd/system/itoc-*`), nginx 사이트(기본 사이트는 끈다), `/usr/local/bin/itoc`, ufw 규칙(80·443 허용, 3000 허용 삭제. 방화벽을 켜거나 끄지는 않는다).
+
+7단계까지 실패하면 원인을 고치고 같은 명령을 다시 실행한다. 8단계에서 실패하면 설치는 끝난 것이므로 `sudo itoc doctor`로 원인을 찾는다. 최초 비밀번호는 `sudo grep _PASSWORD /etc/itoc/admin.env`로 본다(`admin`은 `ADMIN_PASSWORD`, 예시 데이터의 다른 계정은 `SEED_PASSWORD`). 모두 첫 로그인에서 바꿔야 한다.
 
 ### Windows PC에 사내 인증서 설치
 1. PowerShell에서 `scp guru@<VM-IP>:/opt/itoc/itoc-ca.crt .`

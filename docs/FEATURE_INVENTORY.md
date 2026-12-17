@@ -44,6 +44,10 @@
 | F-AUD-02 | 감사 로그 조회 (기간·행위·행위자·대상, 변경 전후) | 팀장·관리자 | /audit | GET /api/audit-logs | users.test.ts, e2e/admin.spec.ts | NOT TESTED |  |  |
 | F-AUD-01 | 로그인·대장 변경·보고서 출력 감사 기록 | 시스템 | /audit | 없음 | auth.test.ts, constraints.test.ts, reports.test.ts | PASS | 2026-12-16 · 63be5bd | 실측은 로그인 기록만 |
 | F-SYS-01 | 서버 장애 안내와 다시 시도 | 전체 | 모든 화면 | GET /api/auth/me | e2e/auth.spec.ts | NOT TESTED |  |  |
+| F-OPS-01 | 운영 설치, 개발 DB 분리 | 서버 관리자 | 없음 | deploy/install.sh, split-dev-db.sh | scripts/release/rehearse.sh | NOT TESTED |  | 예행만 통과 |
+| F-OPS-02 | 업그레이드(실패 시 자동 복귀)·롤백 | 서버 관리자 | 없음 | deploy/upgrade.sh, rollback.sh | scripts/release/rehearse.sh | NOT TESTED |  | 예행만 통과 |
+| F-OPS-03 | 매일 백업, 복원 비교 | 시스템·서버 관리자 | 없음 | deploy/backup.sh, restore.sh | scripts/release/rehearse.sh | NOT TESTED |  | 예행만 통과 |
+| F-OPS-04 | 운영 점검 `itoc doctor` | 서버 관리자 | 없음 | deploy/itoc | scripts/release/rehearse.sh | NOT TESTED |  | 예행만 통과 |
 
 ## 결함
 
@@ -51,3 +55,5 @@
 |---|---|---|---|---|
 | D-1 | 중간 | 확인코드를 틀리면 오류 문구와 입력한 값이 함께 사라져 이유를 알 수 없음 | E2E ① | `aa9bfc3` |
 | D-2 | 낮음 | PDF 보고서에서 표가 쪽을 넘으면 합계 행이 쪽마다 반복되어 그 쪽의 합처럼 보임 | 실측 | `596a26b` |
+| D-3 | 높음 | 운영 nginx에서 장비 상세 `/assets/:id`를 새로고침하면 404. 빌드 파일 폴더와 주소가 겹침 | E2E ④ (운영 설정으로 실행) | `cb296b8` |
+| D-4 | 낮음 | Zod가 eval을 시험해 CSP 위반이 콘솔에 남음 | UI 감사 (운영 설정으로 실행) | `cb296b8` |
