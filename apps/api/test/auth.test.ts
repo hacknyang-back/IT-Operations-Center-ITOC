@@ -1,9 +1,17 @@
 import { sessionResponse } from '@itoc/shared';
 import { and, eq, sql } from 'drizzle-orm';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { auditLogs, sessions, users } from '../src/db/schema.ts';
 import { hashPassword, verifyPassword } from '../src/lib/password.ts';
-import { buildTestApp, createUser, sessionHeaders } from './helpers.ts';
+import { buildApp } from '../src/app.ts';
+import { testAppUrl } from './db-urls.ts';
+import {
+  attachmentDir,
+  buildTestApp,
+  createUser,
+  sessionHeaders,
+  sessionSecret,
+} from './helpers.ts';
 
 const PASSWORD = '올바른-비밀번호-1';
 const app = buildTestApp();
@@ -119,6 +127,23 @@ describe('로그인', () => {
     });
     expect((await pending)?.statusCode).toBe(401);
     expect(await app.db.select().from(sessions).where(eq(sessions.userId, user.id))).toEqual([]);
+  });
+
+  it('속도 제한 해제는 시험 서버에서만 켤 수 있다', async () => {
+    const options = { databaseUrl: testAppUrl, attachmentDir, sessionSecret, cookieSecure: true };
+    const open = buildApp({ ...options, rateLimitOff: true });
+    await open.ready();
+    const codes = [];
+    for (let i = 0; i < 35; i += 1)
+      codes.push(
+        (await open.inject({ method: 'POST', url: '/api/auth/login', payload: {} })).statusCode,
+      );
+    await open.close();
+    expect(new Set(codes)).toEqual(new Set([400]));
+
+    vi.stubEnv('NODE_ENV', 'production');
+    expect(() => buildApp({ ...options, rateLimitOff: true })).toThrow('운영에서는');
+    vi.unstubAllEnvs();
   });
 
   it('한 IP에서 1분에 30회를 넘기면 429', async () => {

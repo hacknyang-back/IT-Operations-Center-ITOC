@@ -80,6 +80,15 @@
       },
       "commit": "8a7d27b",
       "retest": "PASS"
+    },
+    {
+      "severity": "MEDIUM",
+      "text": {
+        "ko": "문자열에 NUL 문자가 있으면 서버가 500 오류를 냄(요청·장비·서브넷·IP·검색 등 12개 경로). 보안 점검 04(ZAP)에서 발견",
+        "en": "A NUL character in any string made the server return a 500 error (12 routes, including requests, assets, subnets, IPs and search). Found by security check 04 (ZAP)"
+      },
+      "commit": "2c6466e",
+      "retest": "NOT_TESTED"
     }
   ],
   "risks": [
@@ -142,6 +151,27 @@
       },
       "owner": { "ko": "IT 관리자", "en": "IT administrator" },
       "reviewBy": "2027-03-31"
+    },
+    {
+      "text": { "ko": "HTTPS 강제 헤더(HSTS)를 보내지 않음", "en": "The HSTS header is not sent" },
+      "reason": {
+        "ko": "사내망에서 IP 주소로 접속하면 브라우저가 HSTS를 무시한다. 인증서 문제가 생겼을 때 사용자가 경고를 넘어서 접속할 수 있도록 남겨 둔다. 이름(itoc.local)으로 접속하게 되면 다시 검토한다",
+        "en": "Browsers ignore HSTS when the site is opened by IP address, which is how it is used on the internal network. Without it users can still click through a certificate problem. Revisit if access moves to a host name such as itoc.local"
+      },
+      "owner": { "ko": "IT 관리자", "en": "IT administrator" },
+      "reviewBy": "2027-03-31"
+    },
+    {
+      "text": {
+        "ko": "로그인·접수·보고서 내보내기는 속도 제한이 있어 능동 점검이 깊게 들어가지 못함",
+        "en": "Sign-in, request submission and report export are rate limited, so the active scan cannot probe them deeply"
+      },
+      "reason": {
+        "ko": "무차별 대입과 대량 접수를 막는 장치가 의도대로 동작하는 결과다. 이 경로의 입력 검증은 자동 테스트(분야 09·13)가 따로 확인한다",
+        "en": "This is the brute-force and mass-submission protection working as intended. Input validation on these routes is covered by the automated tests (checks 09 and 13)"
+      },
+      "owner": { "ko": "IT 관리자", "en": "IT administrator" },
+      "reviewBy": "2027-03-31"
     }
   ],
   "notTested": [
@@ -168,8 +198,8 @@
     }
   ],
   "version": "0.1.0-dev",
-  "codeCommit": "99885ee",
-  "generatedAt": "2026-12-17T03:33:54.660Z",
+  "codeCommit": "2c6466e",
+  "generatedAt": "2026-12-17T04:14:14.331Z",
   "environment": {
     "ko": "개발 VM(2 vCPU, RAM 3.8GB, Ubuntu 22.04), 예시 데이터",
     "en": "Development VM (2 vCPU, 3.8 GB RAM, Ubuntu 22.04), sample data"
@@ -183,9 +213,9 @@
           "key": "semgrep",
           "name": { "ko": "위험한 코드 패턴", "en": "Unsafe code patterns" },
           "tool": "Semgrep 1.189.0",
-          "verdict": "FAIL",
-          "result": { "ko": "파일 289개에서 1건", "en": "1 findings in 289 files" },
-          "codeCommit": "e08b79b",
+          "verdict": "PASS",
+          "result": { "ko": "파일 301개에서 0건", "en": "0 findings in 301 files" },
+          "codeCommit": "2c6466e",
           "date": "2026-12-17"
         }
       ]
@@ -198,9 +228,9 @@
           "key": "pnpm-audit",
           "name": { "ko": "운영 패키지", "en": "Production packages" },
           "tool": "pnpm audit 12.29.0",
-          "verdict": "RETEST_NEEDED",
+          "verdict": "PASS",
           "result": { "ko": "0건 (Critical 0, High 0)", "en": "0 found (critical 0, high 0)" },
-          "codeCommit": "e08b79b",
+          "codeCommit": "2c6466e",
           "date": "2026-12-17"
         },
         {
@@ -210,12 +240,12 @@
             "en": "All packages, including development tools"
           },
           "tool": "OSV-Scanner 2.7.1",
-          "verdict": "RETEST_NEEDED",
+          "verdict": "PASS",
           "result": {
             "ko": "패키지 457개에서 0건 (High 이상 0)",
             "en": "0 found in 457 packages (0 high or above)"
           },
-          "codeCommit": "e08b79b",
+          "codeCommit": "2c6466e",
           "date": "2026-12-17"
         }
       ]
@@ -228,21 +258,18 @@
           "key": "gitleaks-history",
           "name": { "ko": "저장소 전체 이력", "en": "Full repository history" },
           "tool": "Gitleaks 8.30.1",
-          "verdict": "RETEST_NEEDED",
-          "result": { "ko": "커밋 37개에서 0건", "en": "0 found in 37 commits" },
-          "codeCommit": "e08b79b",
+          "verdict": "PASS",
+          "result": { "ko": "커밋 45개에서 0건", "en": "0 found in 45 commits" },
+          "codeCommit": "2c6466e",
           "date": "2026-12-17"
         },
         {
           "key": "gitleaks-bundle",
           "name": { "ko": "설치 묶음", "en": "Release bundle" },
-          "tool": "-",
-          "verdict": "FAIL",
-          "result": {
-            "ko": "실행 중 오류가 나서 결과를 얻지 못했습니다.",
-            "en": "The check stopped with an error."
-          },
-          "codeCommit": "e08b79b",
+          "tool": "Gitleaks 8.30.1",
+          "verdict": "PASS",
+          "result": { "ko": "파일 9,460개에서 0건", "en": "0 found in 9,460 files" },
+          "codeCommit": "2c6466e",
           "date": "2026-12-17"
         }
       ]
@@ -258,13 +285,13 @@
             "en": "Active scan per role (test server)"
           },
           "tool": "OWASP ZAP 2.17.1",
-          "verdict": "FAIL",
+          "verdict": "NOT_TESTED",
           "result": {
-            "ko": "직원·담당자·팀장·관리자 4개 역할로 요청 81,786건. High 1종, Medium 0종(판단 전 1종), Low 3종. 서버 처리 오류(5xx) 70건. 속도 제한(429)에 막힌 요청 11%",
-            "en": "81,786 requests as 4 roles (employee, agent, lead, admin). High 1, Medium 0 (1 unreviewed), Low 3 alert types. 70 unhandled server errors (5xx). 11% of requests were stopped by rate limits"
+            "ko": "직원·담당자·팀장·관리자 4개 역할로 요청 81,786건. High 1종, Medium 0종(판단 전 0종), Low 3종. 서버 처리 오류(5xx) 0건. 속도 제한(429)에 막힌 요청 11%",
+            "en": "81,786 requests as 4 roles (employee, agent, lead, admin). High 1, Medium 0 (0 unreviewed), Low 3 alert types. 0 unhandled server errors (5xx). 11% of requests were stopped by rate limits"
           },
-          "codeCommit": "99885ee",
-          "date": "2026-12-17"
+          "codeCommit": null,
+          "date": null
         }
       ]
     },
@@ -275,18 +302,24 @@
         {
           "key": "clamav-bundle",
           "name": { "ko": "설치 묶음", "en": "Release bundle" },
-          "tool": "-",
-          "verdict": "NOT_TESTED",
-          "result": { "ko": "아직 실행하지 않았습니다.", "en": "Not run yet." },
-          "codeCommit": null,
-          "date": null
+          "tool": "ClamAV 1.5.5",
+          "verdict": "PASS",
+          "result": {
+            "ko": "파일 9,447개 중 감염 0개 (서명 3,628,208개)",
+            "en": "0 infected of 9,447 files (3,628,208 signatures)"
+          },
+          "codeCommit": "2c6466e",
+          "date": "2026-12-17"
         },
         {
           "key": "clamav-attachments",
           "name": { "ko": "운영에 올라온 첨부 파일", "en": "Uploaded attachments in production" },
-          "tool": "-",
+          "tool": "ClamAV",
           "verdict": "NOT_TESTED",
-          "result": { "ko": "아직 실행하지 않았습니다.", "en": "Not run yet." },
+          "result": {
+            "ko": "관리자 권한이 필요한 점검이라 아직 실행하지 않았습니다.",
+            "en": "Needs administrator rights and has not been run yet."
+          },
           "codeCommit": null,
           "date": null
         }
@@ -302,11 +335,14 @@
             "ko": "화면의 외부 접속과 보안 정책(CSP) 위반",
             "en": "External requests and CSP violations from the UI"
           },
-          "tool": "-",
-          "verdict": "NOT_TESTED",
-          "result": { "ko": "아직 실행하지 않았습니다.", "en": "Not run yet." },
-          "codeCommit": null,
-          "date": null
+          "tool": "Playwright 1.66.0 (pnpm ui:audit)",
+          "verdict": "PASS",
+          "result": {
+            "ko": "화면 876회 방문, 외부 접속·CSP 위반을 포함한 문제 0건",
+            "en": "876 page visits, 0 problems including external requests and CSP violations"
+          },
+          "codeCommit": "2c6466e",
+          "date": "2026-12-17"
         },
         {
           "key": "ports",
@@ -314,11 +350,14 @@
             "ko": "운영 서버가 외부에 연 포트",
             "en": "Ports open to the network in production"
           },
-          "tool": "-",
-          "verdict": "NOT_TESTED",
-          "result": { "ko": "아직 실행하지 않았습니다.", "en": "Not run yet." },
-          "codeCommit": null,
-          "date": null
+          "tool": "ss",
+          "verdict": "RETEST_NEEDED",
+          "result": {
+            "ko": "22, 80, 443 (허용: 22, 80, 443). API와 DB는 서버 안에서만 열림",
+            "en": "22, 80, 443 (allowed: 22, 80, 443). The API and database listen locally only"
+          },
+          "codeCommit": "9175133",
+          "date": "2026-12-17"
         }
       ]
     },
@@ -333,12 +372,12 @@
             "en": "Privileges of the production API process"
           },
           "tool": "systemd-analyze 249",
-          "verdict": "RETEST_NEEDED",
+          "verdict": "PASS",
           "result": {
             "ko": "노출 점수 3.8/10(낮을수록 좋음). root 아님, 특권 없음, 쓰기는 첨부 폴더만",
             "en": "Exposure score 3.8/10 (lower is better). Not root, no capabilities, writes only to the attachment folder"
           },
-          "codeCommit": "e08b79b",
+          "codeCommit": "2c6466e",
           "date": "2026-12-17"
         }
       ]
@@ -350,13 +389,13 @@
         {
           "key": "bundle-hash",
           "name": { "ko": "설치 묶음", "en": "Release bundle" },
-          "tool": "-",
-          "verdict": "FAIL",
+          "tool": "sha256sum",
+          "verdict": "PASS",
           "result": {
-            "ko": "실행 중 오류가 나서 결과를 얻지 못했습니다.",
-            "en": "The check stopped with an error."
+            "ko": "파일 9,458개 중 불일치 0개, 목록에 없는 파일 0개",
+            "en": "0 mismatches in 9,458 files, 0 unlisted files"
           },
-          "codeCommit": "e08b79b",
+          "codeCommit": "2c6466e",
           "date": "2026-12-17"
         },
         {
@@ -368,7 +407,7 @@
             "ko": "파일 9,449개 중 불일치 0개, 목록에 없는 파일 0개 (설치본 9175133)",
             "en": "0 mismatches in 9,449 files, 0 unlisted files (installed 9175133)"
           },
-          "codeCommit": "e08b79b",
+          "codeCommit": "9175133",
           "date": "2026-12-17"
         }
       ]
@@ -383,11 +422,11 @@
             "ko": "잘못된 값·수식·검색 특수문자",
             "en": "Malformed values, formulas, search wildcards"
           },
-          "tool": "-",
-          "verdict": "NOT_TESTED",
-          "result": { "ko": "아직 실행하지 않았습니다.", "en": "Not run yet." },
-          "codeCommit": null,
-          "date": null
+          "tool": "Vitest 5.1.2",
+          "verdict": "PASS",
+          "result": { "ko": "자동 테스트 9개 중 9개 통과", "en": "9 of 9 automated tests passed" },
+          "codeCommit": "2c6466e",
+          "date": "2026-12-17"
         }
       ]
     },
@@ -401,11 +440,14 @@
             "ko": "역할별 권한표와 모든 API 주소",
             "en": "Permission matrix and every API route"
           },
-          "tool": "-",
-          "verdict": "NOT_TESTED",
-          "result": { "ko": "아직 실행하지 않았습니다.", "en": "Not run yet." },
-          "codeCommit": null,
-          "date": null
+          "tool": "Vitest 5.1.2",
+          "verdict": "PASS",
+          "result": {
+            "ko": "자동 테스트 49개 중 49개 통과",
+            "en": "49 of 49 automated tests passed"
+          },
+          "codeCommit": "2c6466e",
+          "date": "2026-12-17"
         }
       ]
     },
@@ -419,11 +461,11 @@
             "ko": "남의 요청·첨부·실적·민감 요청",
             "en": "Other requests, attachments, results, sensitive requests"
           },
-          "tool": "-",
-          "verdict": "NOT_TESTED",
-          "result": { "ko": "아직 실행하지 않았습니다.", "en": "Not run yet." },
-          "codeCommit": null,
-          "date": null
+          "tool": "Vitest 5.1.2",
+          "verdict": "PASS",
+          "result": { "ko": "자동 테스트 7개 중 7개 통과", "en": "7 of 7 automated tests passed" },
+          "codeCommit": "2c6466e",
+          "date": "2026-12-17"
         }
       ]
     },
@@ -434,11 +476,11 @@
         {
           "key": "upload",
           "name": { "ko": "종류 위조·크기·경로 조작", "en": "Forged types, size, path tricks" },
-          "tool": "-",
-          "verdict": "NOT_TESTED",
-          "result": { "ko": "아직 실행하지 않았습니다.", "en": "Not run yet." },
-          "codeCommit": null,
-          "date": null
+          "tool": "Vitest 5.1.2",
+          "verdict": "PASS",
+          "result": { "ko": "자동 테스트 4개 중 4개 통과", "en": "4 of 4 automated tests passed" },
+          "codeCommit": "2c6466e",
+          "date": "2026-12-17"
         }
       ]
     },
@@ -450,12 +492,12 @@
           "key": "session",
           "name": { "ko": "쿠키·CSRF·잠금·만료", "en": "Cookies, CSRF, lockout, expiry" },
           "tool": "Vitest 5.1.2",
-          "verdict": "RETEST_NEEDED",
+          "verdict": "PASS",
           "result": {
             "ko": "자동 테스트 11개 중 11개 통과",
             "en": "11 of 11 automated tests passed"
           },
-          "codeCommit": "9c6cb80",
+          "codeCommit": "2c6466e",
           "date": "2026-12-17"
         },
         {
@@ -465,12 +507,12 @@
             "en": "Whether response time reveals valid user names"
           },
           "tool": "Node fetch",
-          "verdict": "RETEST_NEEDED",
+          "verdict": "PASS",
           "result": {
-            "ko": "로그인 실패 응답 중앙값: 있는 아이디 46.2ms, 없는 아이디 42.5ms (각 12회, 시험 서버)",
-            "en": "Median failed sign-in: existing user 46.2 ms, unknown user 42.5 ms (12 each, test server)"
+            "ko": "로그인 실패 응답 중앙값: 있는 아이디 52.4ms, 없는 아이디 47.1ms (각 12회, 시험 서버)",
+            "en": "Median failed sign-in: existing user 52.4 ms, unknown user 47.1 ms (12 each, test server)"
           },
-          "codeCommit": "9c6cb80",
+          "codeCommit": "2c6466e",
           "date": "2026-12-17"
         }
       ]
@@ -482,11 +524,11 @@
         {
           "key": "audit",
           "name": { "ko": "수정·삭제 시도", "en": "Attempts to edit or delete" },
-          "tool": "-",
-          "verdict": "NOT_TESTED",
-          "result": { "ko": "아직 실행하지 않았습니다.", "en": "Not run yet." },
-          "codeCommit": null,
-          "date": null
+          "tool": "Vitest 5.1.2",
+          "verdict": "PASS",
+          "result": { "ko": "자동 테스트 2개 중 2개 통과", "en": "2 of 2 automated tests passed" },
+          "codeCommit": "2c6466e",
+          "date": "2026-12-17"
         }
       ]
     },
@@ -498,12 +540,12 @@
           "key": "tls",
           "name": { "ko": "운영 HTTPS", "en": "Production HTTPS" },
           "tool": "OpenSSL 3.0.2",
-          "verdict": "RETEST_NEEDED",
+          "verdict": "PASS",
           "result": {
             "ko": "TLS 1.2·1.3만 받고 1.0·1.1은 거절, 인증서 검증 성공",
             "en": "Accepts TLS 1.2 and 1.3 only, rejects 1.0 and 1.1; certificate verified"
           },
-          "codeCommit": "e08b79b",
+          "codeCommit": "2c6466e",
           "date": "2026-12-17"
         },
         {

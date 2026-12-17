@@ -9,6 +9,7 @@ const app = buildApp(
     attachmentDir: config.ATTACHMENT_DIR,
     sessionSecret: config.SESSION_SECRET,
     cookieSecure: config.COOKIE_SECURE,
+    rateLimitOff: config.RATE_LIMIT_OFF,
   },
   { logger: true },
 );

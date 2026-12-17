@@ -36,6 +36,8 @@ z.config(z.locales.ko());
 export interface AppOptions extends AuthOptions {
   databaseUrl: string;
   attachmentDir: string;
+  /** 시험 서버 전용. 운영에서 켜면 만들지 않는다. */
+  rateLimitOff?: boolean;
 }
 
 const NUL_MESSAGE = '제어 문자(NUL)는 입력할 수 없습니다.';
@@ -53,9 +55,11 @@ function findNul(value: unknown, path = ''): string | undefined {
 }
 
 export function buildApp(
-  { databaseUrl, attachmentDir, ...auth }: AppOptions,
+  { databaseUrl, attachmentDir, rateLimitOff = false, ...auth }: AppOptions,
   options: FastifyServerOptions = {},
 ) {
+  if (rateLimitOff && process.env.NODE_ENV === 'production')
+    throw new Error('운영에서는 속도 제한을 끌 수 없습니다.');
   // 같은 서버의 nginx·Vite 프록시가 보낸 X-Forwarded-For만 믿는다.
   const app = Fastify({ trustProxy: 'loopback', ...options });
   app.setValidatorCompiler(validatorCompiler);
@@ -100,7 +104,7 @@ export function buildApp(
   });
 
   app.register(cookie);
-  app.register(rateLimit, { global: false });
+  app.register(rateLimit, { global: false, allowList: () => rateLimitOff });
   app.register(multipart);
   setupAuth(app, auth);
   app.register(healthRoutes, { prefix: '/api' });

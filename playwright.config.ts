@@ -43,6 +43,8 @@ export default defineConfig({
         APP_HOST: '127.0.0.1',
         COOKIE_SECURE: 'true',
         SEED_PASSWORD: E2E_PASSWORD,
+        // 보안 점검(ZAP)은 한 IP에서 공격하므로 제한을 끈다. 제한 동작은 Vitest가 확인한다.
+        RATE_LIMIT_OFF: process.env.ITOC_ZAP ? 'true' : 'false',
       },
     },
     {
