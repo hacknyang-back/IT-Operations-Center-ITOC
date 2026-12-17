@@ -31,12 +31,14 @@ interface Alert {
 
 /** ZAP이 이 역할로 보낸 요청의 응답 코드별 건수. 대부분 401·429면 점검한 것이 아니다. */
 async function statusCounts() {
-  const { stats } = (await zap('stats/view/stats', { keyPrefix: 'stats.code.' })) as {
-    stats: Record<string, string>;
-  };
-  return Object.fromEntries(
+  // 응답은 {"stats.code.200": "12", …} 꼴이다.
+  const stats = await zap('stats/view/stats', { keyPrefix: 'stats.code.' });
+  const counts = Object.fromEntries(
     Object.entries(stats).map(([key, value]) => [key.replace('stats.code.', ''), Number(value)]),
   );
+  // 하나도 없으면 집계가 안 되는 것이다. 0건으로 보고 통과시키지 않는다.
+  if (Object.keys(counts).length === 0) throw new Error('ZAP이 응답 코드를 집계하지 못했습니다.');
+  return counts;
 }
 
 async function setHeader(name: string, value: string) {

@@ -1,26 +1,43 @@
 #!/usr/bin/env bash
 # root만 읽을 수 있는 것(운영 첨부, 백업)을 점검한다. 운영 데이터는 바꾸지 않는다.
 # 사용법: sudo bash scripts/security/root-checks.sh  → 이어서 scripts/security/run-all.sh 05 15 (sudo 없이)
+#
+# 악성코드 검사기는 사용자 폴더의 파일이 아니라 root가 Ubuntu 저장소(서명 확인)에서 직접 받은 패키지를 쓰고,
+# 운영 서비스 계정이 아닌 일회용 계정으로, 네트워크 없이, 첨부 폴더를 읽기만 하며 실행한다.
 set -Eeuo pipefail
 trap 'echo "❌ 실패: 줄 $LINENO — $BASH_COMMAND" >&2' ERR
 [ "$(id -u)" -eq 0 ] && [ -n "${SUDO_USER:-}" ] || { echo "sudo로 실행하세요: sudo bash $0" >&2; exit 1; }
-cd "$(dirname "$(readlink -f "$0")")/../.."
+repo=$(cd "$(dirname "$(readlink -f "$0")")/../.." && pwd)
 user_home=$(getent passwd "$SUDO_USER" | cut -d: -f6)
-tools=$user_home/.local/share/itoc-security/clamav
-[ -x "$tools/usr/bin/clamscan" ] && [ -d "$tools/db" ] ||
-  { echo "ClamAV와 서명이 없습니다. 먼저 실행하세요: scripts/security/run-all.sh 05" >&2; exit 1; }
+signatures=$user_home/.local/share/itoc-security/clamav/db
+[ -d "$signatures" ] || { echo "바이러스 서명이 없습니다. 먼저 실행하세요: scripts/security/run-all.sh 05" >&2; exit 1; }
+as_user() { runuser -u "$SUDO_USER" -- "$@"; }
 
-# 믿을 수 없는 파일을 root로 해석하지 않도록, 도구를 임시 폴더에 복사해 itoc 계정으로 검사한다.
 work=$(mktemp -d /var/tmp/itoc-scan.XXXXXX)
 trap 'rm -rf "$work"' EXIT
 chmod 755 "$work"
-cp -r "$tools/usr" "$tools/etc" "$tools/db" "$work/"
+(
+  cd "$work"
+  packages=(clamav clamav-base clamav-freshclam $(LC_ALL=C apt-cache depends clamav | sed -n 's/^ *Depends: \(libclamav[0-9]*\)$/\1/p'))
+  apt-get download -qq "${packages[@]}"
+  for deb in ./*.deb; do dpkg-deb -x "$deb" out; done
+)
+# 서명 파일은 clamscan이 서명(CVD)을 확인하고 읽는다. 링크는 따라가지 않고 복사한다.
+cp -rP "$signatures" "$work/db"
+chown -R root:root "$work"
 chmod -R a+rX "$work"
+
 scan=0
-out=$(cd / && runuser -u itoc -- env LD_LIBRARY_PATH="$work/usr/lib/x86_64-linux-gnu" CVD_CERTS_DIR="$work/etc/clamav/certs" \
-  "$work/usr/bin/clamscan" --database="$work/db" --recursive --infected --max-filesize=100M /var/lib/itoc/attachments) || scan=$?
+out=$(systemd-run --quiet --wait --pipe --collect \
+  -p DynamicUser=yes -p SupplementaryGroups=itoc \
+  -p PrivateNetwork=yes -p NoNewPrivileges=yes -p ProtectSystem=strict -p ProtectHome=yes -p ProtectProc=invisible \
+  -p ReadOnlyPaths=/var/lib/itoc/attachments -p CapabilityBoundingSet= \
+  -E LD_LIBRARY_PATH="$work/out/usr/lib/x86_64-linux-gnu" -E CVD_CERTS_DIR="$work/out/etc/clamav/certs" \
+  "$work/out/usr/bin/clamscan" --database="$work/db" --recursive --infected --max-filesize=100M /var/lib/itoc/attachments) || scan=$?
 [ "$scan" -le 1 ] || { echo "$out"; echo "ClamAV 실행 오류($scan)" >&2; exit 1; }
 field() { sed -n "s/^$1: *//p" <<<"$out"; }
+scanned=$(field 'Scanned files') infected=$(field 'Infected files')
+[[ $scanned =~ ^[0-9]+$ && $infected =~ ^[0-9]+$ ]] || { echo "$out"; echo "ClamAV 결과를 읽지 못했습니다." >&2; exit 1; }
 
 last=$(find /var/backups/itoc -maxdepth 1 -type d -name '2*' | sort | tail -1)
 [ -n "$last" ] || { echo "백업이 없습니다." >&2; exit 1; }
@@ -28,15 +45,19 @@ loose=$(find /var/backups/itoc /etc/itoc -type f \( -perm /077 -a ! -name '*.crt
 restored=0
 bash /opt/itoc/current/deploy/restore.sh "$last" itoc_restore_check || restored=$?
 
-mkdir -p .data/security
-cat >.data/security/root-checks.json <<JSON
+# 사용자 폴더에는 root가 아니라 사용자 권한으로 쓴다(링크로 다른 곳을 덮어쓰지 못하게).
+result=$(mktemp)
+cat >"$result" <<JSON
 {
   "at": "$(date -u +%FT%TZ)",
   "installed": "$(sed -n 's/^ITOC_COMMIT=//p' /opt/itoc/current/release.env)",
-  "attachments": { "scanned": $(field 'Scanned files'), "infected": $(field 'Infected files') },
+  "attachments": { "scanned": $scanned, "infected": $infected },
   "backup": { "ageHours": $((($(date +%s) - $(stat -c %Y "$last")) / 3600)), "looseFiles": $loose, "restoreExit": $restored }
 }
 JSON
-chown -R "$SUDO_USER:" .data/security/root-checks.json
-cat .data/security/root-checks.json
+chmod 644 "$result"
+as_user mkdir -p "$repo/.data/security"
+as_user tee "$repo/.data/security/root-checks.json" <"$result" >/dev/null
+rm -f "$result"
+cat "$repo/.data/security/root-checks.json"
 echo "✔ 이어서 실행하세요(sudo 없이): scripts/security/run-all.sh 05 15"
