@@ -219,7 +219,7 @@
   ],
   "version": "0.1.0-dev",
   "codeCommit": "6392710",
-  "generatedAt": "2026-12-17T05:10:55.327Z",
+  "generatedAt": "2026-12-17T05:33:03.386Z",
   "environment": {
     "ko": "개발 VM(2 vCPU, RAM 3.8GB, Ubuntu 22.04), 예시 데이터",
     "en": "Development VM (2 vCPU, 3.8 GB RAM, Ubuntu 22.04), sample data"
@@ -307,8 +307,8 @@
           "tool": "OWASP ZAP 2.17.1",
           "verdict": "PASS",
           "result": {
-            "ko": "직원·담당자·팀장·관리자 4개 역할로 요청 81,932건. High 2종, Medium 0종(판단 전 0종), Low 3종. 서버 처리 오류(5xx) 0건. 속도 제한(429)에 막힌 요청 0%",
-            "en": "81,932 requests as 4 roles (employee, agent, lead, admin). High 2, Medium 0 (0 unreviewed), Low 3 alert types. 0 unhandled server errors (5xx). 0% of requests were stopped by rate limits"
+            "ko": "직원·담당자·팀장·관리자 4개 역할로 요청 81,931건. High 2종, Medium 0종(판단 전 0종), Low 3종. 서버 처리 오류(5xx) 0건. 속도 제한(429)에 막힌 요청 0%",
+            "en": "81,931 requests as 4 roles (employee, agent, lead, admin). High 2, Medium 0 (0 unreviewed), Low 3 alert types. 0 unhandled server errors (5xx). 0% of requests were stopped by rate limits"
           },
           "codeCommit": "6392710",
           "date": "2026-12-17"

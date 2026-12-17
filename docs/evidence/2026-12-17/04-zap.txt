@@ -1,20 +1,20 @@
 04 역할별 능동 점검 (시험 서버)
 PASS · OWASP ZAP 2.17.1 · 코드 6392710 · 2026-12-17
 
-직원: 요청 6569, 응답 {"200":304,"201":1763,"400":2933,"401":394,"403":140,"404":1009,"405":26}, 세션 유지 true
+직원: 요청 6568, 응답 {"200":304,"201":1762,"400":2934,"401":394,"403":140,"404":1008,"405":26}, 세션 유지 true
 agent01: 요청 25099, 응답 {"200":1271,"201":1412,"204":13,"301":46,"400":11032,"401":373,"403":9177,"404":769,"405":13,"409":993}, 세션 유지 true
 lead: 요청 25128, 응답 {"200":1493,"201":1412,"204":13,"301":46,"400":12085,"401":373,"403":7931,"404":769,"405":13,"409":993}, 세션 유지 true
 admin: 요청 25136, 응답 {"200":1519,"201":1561,"204":13,"301":46,"400":16756,"401":373,"404":769,"405":13,"409":4086}, 세션 유지 true
 
 
 High 6 Path Traversal — 1곳, 예: POST /api/intake/tickets [employeeNo]
-    판단: 신뢰도 Low이고 근거 응답이 없는 경보다. 공격 값(tickets)을 직원 번호 칸에 넣었을 뿐이다. 코드를 확인했다: 접수 모듈의 직원 번호는 파라미터로 묶인 SQL 비교(eq)에만 쓰이고 파일 경로에 닿지 않는다(접수 모듈에 파일 접근 코드 없음). 없는 직원 번호는 항상 같은 EMPLOYEE_NOT_FOUND 응답이라 ZAP이 '값이 달라도 응답이 같다'고 오인한 것이다.
+    판단: 신뢰도 Low이고 근거 응답이 없는 경보다. 재현해서 확인했다: 새 접수에 직원 번호 'tickets'를 넣으면 없는 사번과 똑같이 404(EMPLOYEE_NOT_FOUND)이고, 이미 접수된 같은 접수 화면(formToken)을 다시 보내면 직원 번호와 상관없이 처음 접수된 요청번호와 확인코드를 그대로 돌려준다(중복 접수 방지 설계, 자동 테스트가 확인). ZAP은 이 '값이 달라도 응답이 같음'을 경로 조작으로 오인했다. 직원 번호는 파라미터로 묶인 SQL 비교에만 쓰이고 접수 모듈에는 파일 접근 코드가 없다. 남는 것: 접수 화면 토큰을 가진 사람은 그 요청의 확인코드를 다시 받을 수 있는데, 토큰은 접수한 브라우저에만 있다
 High 10062 PII Disclosure — 1곳, 예: GET /api/assets
-    판단: ZAP이 자산 시리얼 번호(예시 데이터의 SN으로 시작하는 숫자)를 카드 번호로 오인한 것이다. 이 시스템은 카드 번호나 주민번호를 저장하지 않는다. 시리얼 번호는 생성 규칙(SN + 숫자)을 확인했다.
-Low 10035 Strict-Transport-Security Header Not Set — 156곳, 예: GET /theme-init.js, GET /login, GET /static/index-DoGQMPZB.css
+    판단: ZAP이 13자리 숫자 하나를 카드 번호(Maestro 형식)로 오인했다. 장비 목록(GET /api/assets) 응답에 있었고, 예시 데이터의 시리얼 번호가 SN + 9자리 + 4자리 일련번호(총 숫자 13자리)로 만들어지는 형식과 같다. 이 시스템은 카드 번호를 저장하지 않는다. 해당 장비를 다시 찾아 대조하지는 못했다(점검 뒤 시험 DB가 초기화됨)
+Low 10035 Strict-Transport-Security Header Not Set — 156곳, 예: GET /login, GET /theme-init.js, GET /static/index-DoGQMPZB.css
 Low 2 Private IP Disclosure — 8곳, 예: GET /static/index-DTjBCrIE.js, GET /api/tickets/:id, GET /api/subnets
-Low 40014 Cross Site Scripting Weakness (Persistent in JSON Response) — 3곳, 예: GET /api/tickets [title], GET /api/tickets/:id [activity], GET /api/audit-logs [assetTag]
-Informational 10015 Re-examine Cache-control Directives — 52곳, 예: GET /login [cache-control], GET /static/PretendardVariable-CJuje-Rk.woff2 [cache-control], GET /api/notifications [cache-control]
+Low 40014 Cross Site Scripting Weakness (Persistent in JSON Response) — 3곳, 예: GET /api/tickets/:id [activity], GET /api/tickets [title], GET /api/audit-logs [assetTag]
+Informational 10015 Re-examine Cache-control Directives — 52곳, 예: GET /login [cache-control], GET /static/PretendardVariable-CJuje-Rk.woff2 [cache-control], GET /api/health [cache-control]
 Informational 10109 Modern Web Application — 19곳, 예: GET /login, GET /change-password, GET /users
 Informational 10111 Authentication Request Identified — 1곳, 예: POST /api/auth/login [loginId]
 Informational 10112 Session Management Response Identified — 4곳, 예: POST /api/auth/login [itoc_session], POST /api/intake/tickets [itoc_requests_tmp], POST /api/intake/access [itoc_requests_tmp]

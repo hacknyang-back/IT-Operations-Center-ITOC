@@ -11,8 +11,8 @@ Security & Trust 화면(`/trust`, `/security`)과 보안 점검 실행기(`scrip
 | 단위·API 테스트 | Vitest, 실제 PostgreSQL `itoc_test` | PASS | 221개 통과, 건너뜀 없음 |
 | E2E | Playwright, Chromium, 운영 nginx 설정 | PASS | 20개 통과 (`/trust`·`/security` 2개 추가) |
 | UI 감사 | 보안 점검 06의 일부로 실행 | PASS | 라우트 23개, 조합 57개, 876회 방문, 외부 접속·CSP 위반 포함 문제 0건 |
-| 보안 점검 15개 분야 | `scripts/security/run-all.sh` | 분야 15개 중 PASS 11 · RETEST NEEDED 2 · NOT TESTED 2. 세부 검사 22개 중 PASS 18 · RETEST NEEDED 2 · NOT TESTED 2 | 코드 `6392710`에서 한 번에 실행. 판정이 PASS가 아닌 4개는 아래 표 |
-| 동적 점검(ZAP 2.17.1) | 직원·담당자·팀장·관리자 4개 역할, 시험 서버 | PASS | 요청 81,932건, 서버 오류(5xx) 0건. High 2종은 판단을 적었다(거짓 경보 2건) |
+| 보안 점검 15개 분야 | `scripts/security/run-all.sh` (04만 아래 설명대로 따로 다시 실행) | 분야 15개 중 PASS 11 · RETEST NEEDED 2 · NOT TESTED 2. 세부 검사 22개 중 PASS 18 · RETEST NEEDED 2 · NOT TESTED 2 | 코드 `6392710`에서 실행. 전체를 한 번 돌렸을 때 04는 FAIL(High 경보 1종에 판단이 없었음)이었고, 경보 2종의 판단을 `docs/security/register.json`에 적은 뒤 04만 다시 실행해 PASS가 됐다(문서만 바뀌어 코드 커밋은 그대로). 판정이 PASS가 아닌 4개는 아래 표 |
+| 동적 점검(ZAP 2.17.1) | 직원·담당자·팀장·관리자 4개 역할, 시험 서버 | PASS | 요청 81,932건, 서버 오류(5xx) 0건. High 2종은 재현·코드 확인 뒤 거짓 경보로 판단하고 이유를 적었다. 경보 하나(PII)는 해당 장비를 다시 찾아 대조하지 못했다 |
 | 서버 오류(5xx) 발견과 수정 | 위 점검의 첫 실행 | PASS (수정 후 재점검) | 문자열에 NUL 문자가 있으면 500이 나던 12개 경로를 400으로 바꿈(`2c6466e`). 수정 전 실패하는 테스트를 먼저 만들었다 |
 | 배포 예행 (커밋 `0f237a2`, 코드 `6392710`) | `scripts/release/rehearse.sh` (임시 폴더·임시 PostgreSQL, sudo 없음, API 포트 3900) | PASS | 새 설치, 업그레이드, 자동 복귀, 롤백, 백업·복원 비교(표 29개 14,217행)까지 통과. root 전용 명령은 흉내만 냄. 운영 서버에는 손대지 않음 |
 | 악성코드(ClamAV 1.5.5) | 설치 묶음 9,447개 | PASS | 감염 0개 (서명 3,628,208개) |
