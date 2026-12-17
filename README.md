@@ -6,7 +6,7 @@
 
 직원 200명 회사의 IT팀이 쓰는 사내 IT 요청·업무·자산·IP 통합 운영 시스템. 직원은 로그인 없이 요청을 접수하고, IT팀만 로그인해 관리한다.
 
-> **개발 중 (`0.1.0-dev`)** — 요청 접수·처리, 자산·IP 대장, 대시보드·보고서까지 동작한다. 운영 배포와 보안 화면은 아직 없다. 현재 상태는 [PROJECT_STATUS.md](PROJECT_STATUS.md).
+> **개발 중 (`0.1.0-dev`)** — 요청 접수·처리, 자산·IP 대장, 대시보드·보고서, 계정 관리까지 동작한다. 운영 설치는 예행만 마쳤고 보안 화면은 아직 없다. 현재 상태는 [PROJECT_STATUS.md](PROJECT_STATUS.md).
 
 ## 주요 기능
 
@@ -18,7 +18,9 @@
 | PC·장비 대장 | 동작 |
 | IP·VLAN·서브넷 대장 (대장에 등록된 데이터 기준이며 실제 네트워크를 탐지하지 않음) | 동작 |
 | 대시보드, Excel·CSV·PDF 보고서 | 동작 |
-| 사용자 관리·감사 로그 화면, Security & Trust, 운영 배포 | 예정 (Phase 6) |
+| 계정 관리, 감사 로그 조회 | 동작 |
+| 운영 설치·업그레이드·백업 스크립트 | 예행 통과, 실제 서버 설치 전 |
+| Security & Trust | 예정 (Phase 6) |
 
 | 직원 접수 | 대시보드 |
 |---|---|
@@ -30,22 +32,23 @@
 
 ## 검증 기록 요약
 
-2026-12-16 · 커밋 `1968ecb` · 개발 VM(2 vCPU / RAM 3.8GB, Ubuntu 22.04)
+2026-12-17 · 커밋 `8a7d27b` · 개발 VM(2 vCPU / RAM 3.8GB, Ubuntu 22.04)
 
 | 항목 | 판정 | 결과 |
 |---|---|---|
-| 단위·API 테스트 (Vitest) | PASS | 201개 통과 |
-| E2E (Playwright) | PASS | 15개 통과 (로그인, 시연 시나리오 ①~⑧) |
-| UI 감사 | PASS | 화면·역할 조합 47개를 720회 방문, 문제 0건 |
-| Semgrep, Gitleaks, pnpm audit, OSV-Scanner | PASS | 0건 |
+| 단위·API 테스트 (Vitest) | PASS | 215개 통과 |
+| E2E (Playwright) | PASS | 18개 통과 (로그인, 시연 시나리오 ①~⑧, 계정·감사 로그). 운영 nginx 설정(HTTPS·CSP) 위에서 실행 |
+| UI 감사 | PASS | 화면·역할 조합 53개를 828회 방문, 문제 0건 |
+| 배포 예행 (설치·업그레이드·롤백·백업·복원) | PASS | 임시 환경에서 실행. 실제 서버 설치는 NOT TESTED |
+| Semgrep, Gitleaks, pnpm audit, OSV-Scanner | RETEST NEEDED | `1968ecb`에서 0건, 이후 코드가 바뀜 |
 | OWASP ZAP, ClamAV | BLOCKED | 설치에 `sudo` 필요 |
-| 서비스 격리, TLS, 백업·복원, 재부팅 후 기동, 부하 시험 | NOT TESTED | 해당 Phase에서 실행 |
+| 서비스 격리, 재부팅 후 기동, 부하 시험 | NOT TESTED | 해당 Phase에서 실행 |
 
 전체 기록과 검증하지 않은 것: [VERIFICATION.md](VERIFICATION.md)
 
 ## Security & Trust
 
-코드·의존성·비밀정보 점검은 0건이고, 동적 점검(ZAP)과 악성코드 검사(ClamAV)는 아직 하지 못했다. 취약점 신고와 지금까지 고친 문제는 [SECURITY.md](SECURITY.md).
+코드·의존성·비밀정보 점검은 `1968ecb`에서 0건이었고(이후 코드가 바뀌어 재검사 예정), 동적 점검(ZAP)과 악성코드 검사(ClamAV)는 아직 하지 못했다. 취약점 신고와 지금까지 고친 문제는 [SECURITY.md](SECURITY.md).
 
 ## 빠른 시작 (개발)
 
@@ -87,3 +90,4 @@ PROJECT_STATUS.md를 읽고 다음 작업부터 이어서 진행해. 새 Phase�
 | [docs/MASTER_PROMPT.md](docs/MASTER_PROMPT.md) · [docs/DESIGN.md](docs/DESIGN.md) | 요구사항 · 설계 |
 | [docs/QUALITY_GATES.md](docs/QUALITY_GATES.md) · [docs/BRAND.md](docs/BRAND.md) | 품질 기준 · 브랜드 |
 | [docs/DECISIONS.md](docs/DECISIONS.md) | 설계 결정과 이유 |
+| [docs/OPERATIONS.md](docs/OPERATIONS.md) | 운영 설치·업그레이드·백업·복원·장애 대응 |

@@ -29,10 +29,13 @@
 | 중간 | 확인코드를 재발급한 뒤에도 옛 접수 양식을 다시 보내면 요청이 열림 | `1f46ec1` | PASS (`1968ecb`) |
 | 높음 | 하위 의존성 `unzipper` 0.10.14 (GHSA-2756-j7rr-9464), `uuid` 8.3.2 (GHSA-w5hq-g745-h8pq). 엑셀 파일을 읽지 않으므로 실제로 닿는 경로는 확인되지 않음 | `aa9bfc3` | PASS (`1968ecb`) |
 | 중간 | 하위 의존성 `glob` 7.2.3 (GHSA-c6wh-w8c3-cv3g), `esbuild` 0.18.20 (GHSA-67mh-4wv8-2f99, 개발 도구) | `aa9bfc3` | PASS (`1968ecb`) |
+| 중간 | 배포 스크립트가 DB 소유자 비밀번호를 API와 같은 계정의 프로세스에 넘겨, API가 뚫리면 읽힐 수 있음(설치 전 발견) | `8a7d27b` | PASS (예행) |
+| 중간 | 운영 최초 설치에서 관리자와 다른 계정의 초기 비밀번호가 같음(설치 전 발견) | `8a7d27b` | PASS (`seed.test.ts`) |
 
 ## 알려진 한계
 
 - 계정 잠금은 아이디 기준이라, 남의 아이디로 일부러 5회 틀려 10분간 잠글 수 있다. 감사 로그(`ACCOUNT_LOCK`)로 추적한다.
-- 개발 서버는 HTTP다. HTTPS는 Phase 6에서 구성한다.
+- 개발 서버(`pnpm dev`)는 HTTP다. 운영은 사내 CA 인증서로 HTTPS만 쓴다.
+- 백업은 같은 서버에만 저장된다. 다른 장비로 복사하는 것은 운영자가 해야 한다([docs/OPERATIONS.md](docs/OPERATIONS.md)).
 - 직원 접수는 로그인이 없어 남의 사번으로도 접수할 수 있다. 그래서 사번으로 보이는 이름은 가리고, 계정·권한 업무는 담당자가 본인 확인을 기록해야 처리된다.
 - Semgrep·Gitleaks·의존성 검사는 했고([VERIFICATION.md](VERIFICATION.md)), OWASP ZAP과 ClamAV는 설치에 `sudo`가 필요해 아직 하지 못했다(BLOCKED). Phase 6에서 나머지와 함께 `docs/SECURITY_AND_TRUST.md`에 남긴다.

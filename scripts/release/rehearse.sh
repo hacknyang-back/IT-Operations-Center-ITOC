@@ -137,6 +137,19 @@ refused bash "$restore" "$W/tampered" itoc_restore_check # 해시 불일치
 refused bash "$restore" "$W/tampered" itoc_restore_check # 행 수 불일치
 bash "$restore" latest itoc_restore_check
 
+say "docs/OPERATIONS.md의 '백업으로 되돌리기'"
+last=$(ls -d "$ITOC_PREFIX"/var/backups/itoc/2* | tail -1)
+sql -d itoc -c "update tickets set title = '백업 뒤에 바뀐 제목' where id = 1"
+kill "$(cat "$W/api.pid")" && rm "$W/api.pid" && sleep 1
+bash "$restore" "$last" itoc_restore_main
+sql -c 'ALTER DATABASE itoc RENAME TO itoc_before_restore' -c 'ALTER DATABASE itoc_restore_main RENAME TO itoc'
+rm -r "$ITOC_PREFIX/var/lib/itoc/attachments/ab"
+tar -C "$ITOC_PREFIX/var/lib/itoc" --zstd -xpf "$last/attachments.tar.zst"
+[ -f "$ITOC_PREFIX/var/lib/itoc/attachments/ab/ab-rehearse" ]
+systemctl restart itoc-api && sleep 3 && curl -fsS http://127.0.0.1:3000/api/health && echo
+[ "$(sql -d itoc -c "select count(*) from tickets where title = '백업 뒤에 바뀐 제목'")" = 0 ]
+refused psql "postgresql://itoc_app:dev-app@localhost:$PGPORT/itoc" -c 'select 1'
+
 say "--empty로 설치하면 관리자만 있다"
 kill "$(cat "$W/api.pid")" && rm "$W/api.pid" && sleep 1
 sql -c 'DROP DATABASE itoc'

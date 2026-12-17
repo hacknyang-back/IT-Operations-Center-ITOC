@@ -1,0 +1,95 @@
+# 운영 안내
+
+Ubuntu 22.04 VM 한 대에 설치한다. 설계는 [DESIGN.md](DESIGN.md) 10절, 검증 결과는 [VERIFICATION.md](../VERIFICATION.md). 명령은 모두 저장소 폴더(`~/itoc`)에서 실행한다.
+
+## 처음 설치
+
+```bash
+# 1. 개발 DB 이름을 itoc → itoc_dev로 바꾼다. 먼저 pnpm dev를 끈다. 데이터는 그대로다.
+sudo bash deploy/split-dev-db.sh
+
+# 2. 설치 묶음을 만든다(sudo 없이, 커밋하지 않은 변경이 없어야 한다).
+scripts/release/build.sh
+scripts/release/rehearse.sh          # 선택: 임시 폴더에서 설치 전 과정을 예행한다. 2분 안팎
+
+# 3. 운영을 설치한다. 첫 백업, 복원 시험, 점검까지 한 번에 실행한다.
+sudo bash deploy/install.sh dist/itoc-<버전>.tar.gz            # 예시 데이터로 시작
+sudo bash deploy/install.sh dist/itoc-<버전>.tar.gz --empty    # 관리자 계정만 있는 빈 상태로 시작
+```
+
+중간에 실패하면 원인을 고치고 같은 명령을 다시 실행한다. 최초 비밀번호는 `sudo grep _PASSWORD /etc/itoc/admin.env`로 본다(`admin`은 `ADMIN_PASSWORD`, 예시 데이터의 다른 계정은 `SEED_PASSWORD`). 모두 첫 로그인에서 바꿔야 한다.
+
+### Windows PC에 사내 인증서 설치
+1. PowerShell에서 `scp guru@<VM-IP>:/opt/itoc/itoc-ca.crt .`
+2. 받은 파일을 더블클릭 → 인증서 설치 → 로컬 컴퓨터 → "신뢰할 수 있는 루트 인증 기관". 설치하기 전에 자세히 탭의 지문을 서버의 값과 비교한다: `openssl x509 -in /opt/itoc/itoc-ca.crt -noout -fingerprint -sha1`
+3. 브라우저를 다시 켜고 `https://<VM-IP>`로 접속한다. `itoc.local`로 접속하려면 `C:\Windows\System32\drivers\etc\hosts`에 `<VM-IP> itoc.local`을 추가한다.
+
+이 CA는 사설 IP 대역과 `.local` 이름에만 쓸 수 있게 제한되어 있다. VM의 IP가 바뀌면 `sudo bash deploy/make-cert.sh`만 다시 실행한다. PC에 다시 설치할 필요는 없다.
+
+## 파일 위치
+
+| 경로 | 내용 |
+|---|---|
+| `/opt/itoc/current`, `previous` | 실행 중인 릴리스와 바로 전 릴리스 (`releases/<커밋>`) |
+| `/etc/itoc` | 비밀 값과 인증서. root만 읽는다 |
+| `/var/lib/itoc/attachments` | 첨부 파일 |
+| `/var/backups/itoc/<시각>` | 백업. 14일 보관 |
+
+## 일상 운영
+
+```bash
+sudo itoc doctor                        # 전체 점검
+sudo systemctl status itoc-api          # 상태. start / stop / restart
+journalctl -u itoc-api -f               # API 로그
+sudo tail -f /var/log/nginx/itoc_error.log
+systemctl list-timers itoc-backup.timer # 다음 백업 시각(매일 02:00)
+sudo systemctl start itoc-backup        # 지금 백업
+```
+
+**백업은 같은 서버에만 있다.** VM이 통째로 사라지는 경우에 대비해 `/var/backups/itoc`를 다른 장비로 주기적으로 복사해야 한다.
+
+## 업그레이드와 롤백
+
+```bash
+git pull && scripts/release/build.sh
+sudo bash deploy/upgrade.sh dist/itoc-<버전>.tar.gz   # 백업 → 마이그레이션 → 전환. 실패하면 자동으로 되돌린다
+sudo bash /opt/itoc/current/deploy/rollback.sh        # 바로 전 릴리스로
+```
+
+롤백은 DB를 되돌리지 않는다. 마이그레이션 때문에 이전 릴리스가 동작하지 않으면 아래 절차로 업그레이드 직전 백업을 쓴다.
+이전 릴리스 폴더는 자동으로 지우지 않는다(하나에 약 500MB). 디스크가 부족하면 `current`·`previous`가 가리키지 않는 것을 지운다.
+
+## 백업으로 되돌리기
+
+복원 시험(운영에 영향 없음): `sudo bash /opt/itoc/current/deploy/restore.sh latest itoc_restore_check`
+
+실제 복구. 백업 이후에 입력한 내용은 사라진다. 지금 DB는 지우지 않고 이름만 바꿔 남겨 둔다.
+
+```bash
+sudo systemctl stop itoc-api
+sudo bash /opt/itoc/current/deploy/restore.sh /var/backups/itoc/<시각> itoc_restore_main
+sudo -u postgres psql -c 'ALTER DATABASE itoc RENAME TO itoc_before_restore' -c 'ALTER DATABASE itoc_restore_main RENAME TO itoc'
+sudo tar -C /var/lib/itoc --zstd -xpf /var/backups/itoc/<시각>/attachments.tar.zst
+sudo systemctl start itoc-api && sudo itoc doctor
+```
+
+## 장애 대응
+
+| 증상 | 확인 |
+|---|---|
+| 화면이 열리지 않음 | `sudo itoc doctor` → nginx·API·DB 순서로 실패한 항목을 본다 |
+| "서버에 연결할 수 없습니다" | `journalctl -u itoc-api -n 50`, `systemctl status postgresql` |
+| 인증서 경고 | `doctor`의 인증서 항목. IP가 바뀌었거나 만료됐으면 `make-cert.sh` |
+| PDF만 실패 | `sudo systemctl start itoc-pdf-check; journalctl -u itoc-pdf-check -n 30` |
+| 관리자 전원이 비밀번호를 잊음 | 복구 기능이 없다. 다른 관리자가 한 명이라도 있으면 계정 관리에서 초기화한다. 관리자는 두 명 이상 두는 것을 권한다 |
+
+## 개발과 운영의 분리
+
+| | 개발 | 운영 |
+|---|---|---|
+| DB | `itoc_dev` (테스트는 `itoc_test`) | `itoc` |
+| API 포트 | 3001 | 3000 (서버 안에서만) |
+| 접속 | `http://<VM-IP>:5173` | `https://<VM-IP>` |
+| 설정 | `~/itoc/.env` | `/etc/itoc` |
+
+`pnpm db:reset`은 `itoc`를 항상 거부하고, 개발 계정은 운영 DB에 접속할 수 없다.

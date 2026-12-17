@@ -1,8 +1,8 @@
-# 프로젝트 상태 — 2026-12-16 · 버전 0.1.0-dev
+# 프로젝트 상태 — 2026-12-17 · 버전 0.1.0-dev
 
 ## 현재 Phase: 6 (보안·운영) — 진행 중
 
-Phase 1.5~5의 기능 개발과 일괄 검증을 마쳤다(커밋 `1968ecb`, [VERIFICATION.md](VERIFICATION.md)). Phase 6은 계획을 승인받아 진행 중이다. 작업별 상태·결정·다음 작업은 [docs/PROGRESS.md](docs/PROGRESS.md).
+계정 관리·감사 로그 화면과 운영 배포 스크립트를 만들고 sudo 없이 예행했다(커밋 `8a7d27b`, [VERIFICATION.md](VERIFICATION.md)). 실제 설치는 사용자 실행을 기다린다. 작업별 상태·결정·다음 작업은 [docs/PROGRESS.md](docs/PROGRESS.md).
 
 ## 완료 / 진행 중 / 남은 일
 - [x] 0. 뼈대 — 2026-12-16
@@ -30,15 +30,17 @@ Phase 1.5~5의 기능 개발과 일괄 검증을 마쳤다(커밋 `1968ecb`, [VE
 | ⑥ | 요청 → 장비 → IP 관계 확인 | PASS (E2E, `1968ecb`) |
 | ⑦ | 팀장 담당자별·기간별 확인, Excel/PDF | PASS (E2E, `1968ecb`) |
 | ⑧ | 로그인하지 않은 직원의 관리 URL·API 접근 거부 | PASS (E2E, `1968ecb`) |
-| ⑨ | 재부팅 후 자동 기동, 백업 실제 복원 | NOT TESTED |
+| ⑨ | 재부팅 후 자동 기동, 백업 실제 복원 | NOT TESTED (복원은 예행에서만 확인) |
 | ⑩ | 동시 10명 부하 시험 실측 | NOT TESTED |
 
 ## 다음 세션 첫 작업
-[docs/PROGRESS.md](docs/PROGRESS.md)의 "내일 첫 작업"부터 이어서 한다(사용자 관리·감사 로그 화면). 새 화면은 `apps/web/src/routes/_app.tsx`의 `NAV`, i18n 파일 두 개(ko·en), `scripts/ui-audit.ts`의 `ROUTES`에 함께 등록한다.
+[docs/PROGRESS.md](docs/PROGRESS.md)의 "다음 작업"부터 이어서 한다. 새 화면은 `apps/web/src/routes/_app.tsx`의 `NAV`, i18n 파일 두 개(ko·en), `scripts/ui-audit.ts`의 `ROUTES`에 함께 등록한다.
 
 ### 개발 메모
 - API 앱은 `buildApp(databaseUrl)`(`apps/api/src/app.ts`)로 만들고 테스트는 `app.inject`를 쓴다. 테스트 DB는 실행마다 초기화되며 앱은 `itoc_app` 권한으로 접속한다.
 - 테스트 파일은 순차로 돌며 `itoc_test`를 공유한다. IT팀 계정은 `createUser`, 직원은 `createEmployee`, 로그인은 `sessionHeaders`(`apps/api/test/helpers.ts`)로 만든다. `seed.test.ts`가 DB를 초기화하므로 다른 파일의 데이터가 남아 있다고 가정하지 말 것.
+- E2E와 UI 감사는 웹을 빌드해 `deploy/nginx/itoc.conf`로 띄운다(`scripts/preview-nginx.sh`). 인라인 스크립트·eval·외부 주소는 CSP에 막혀 감사가 실패한다.
+- `deploy/`를 고치면 커밋 → `scripts/release/build.sh` → `scripts/release/rehearse.sh`로 확인한다. 예행에서 doctor의 실패 3건(HTTPS, CSP, 첨부 폴더 소유자)은 root가 없어 정상이다.
 - E2E도 `itoc_test`를 쓰므로 `pnpm test`와 동시에 실행하지 말 것. `pnpm dev`와는 함께 실행할 수 있다.
 - 새 라우트는 `config.access`를 선언한다. 권한을 추가하면 `packages/shared/permissions.ts`와 `authz.matrix.test.ts`의 기대값을 함께 고친다.
 - 감사 로그는 변경과 같은 트랜잭션에서 `writeAudit(tx, req, …)`로 남긴다.
@@ -54,11 +56,11 @@ Phase 1.5~5의 기능 개발과 일괄 검증을 마쳤다(커밋 `1968ecb`, [VE
 ## 사람이 해야 할 일 (sudo 등)
 - Windows 브라우저에서 `http://<VM-IP>:5173` 접속 확인 (`pnpm dev` 실행 중)
 - 저장소는 공개로 유지하기로 결정(2026-12-16). Settings › Security에서 비공개 취약점 신고(Private vulnerability reporting)를 켜는 것을 권장
-- Phase 6에서 실행할 `sudo` 스크립트: ZAP·ClamAV, nginx·systemd·ufw, PDF 보고서용 Chromium과 그 시스템 라이브러리
+- 개발 DB 분리와 운영 설치: [docs/OPERATIONS.md](docs/OPERATIONS.md)의 "처음 설치"
+- 백업을 다른 장비로 복사하는 방법 정하기(지금은 같은 VM에만 저장)
 
 ## 알려진 문제
-- 사용자·권한 관리 화면과 감사 로그 화면의 Phase가 MASTER_PROMPT에 명시되지 않아 Phase 6(기능 6 마무리)에서 만든다. 운영용 최초 관리자 생성 스크립트도 Phase 6.
 - 유형 자동 선택은 낱말로 고르는 제안이라 틀릴 수 있다. 예: "노트북이 회사 와이파이에 연결되지 않아요"는 네트워크가 아니라 PC·노트북으로 고른다. 직원과 담당자가 바꿀 수 있다.
 - 계정 잠금은 아이디 기준이라, 남의 아이디로 일부러 5회 틀려 10분간 잠글 수 있다. 감사 로그(`ACCOUNT_LOCK`)로 추적한다.
-- 개발 DB 이름이 아직 `itoc`다. `itoc_dev`로 분리하기로 결정했고(2026-12-16) Phase 6의 스크립트로 바꾼다. 그 전에는 운영을 설치하지 않는다.
+- 개발 DB 이름이 아직 `itoc`다. `deploy/split-dev-db.sh`를 실행할 때까지 `pnpm db:reset`은 거부된다.
 - `pnpm install` 때 `@tanstack/*  skills` 승인 안내가 나온다. 에이전트용 부가 기능이라 승인하지 않았고 동작에 영향 없다.

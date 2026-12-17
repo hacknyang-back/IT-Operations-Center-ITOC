@@ -20,17 +20,20 @@ Ubuntu 22.04 VM 한 대(`guru`, `~/itoc`)가 개발 서버이자 운영 서버. 
 
 ## 명령어
 ```bash
-pnpm dev                 # api(3000) + web(5173) 동시 실행, host 0.0.0.0
+pnpm dev                 # api(3001) + web(5173) 동시 실행, host 0.0.0.0
 pnpm lint && pnpm typecheck   # oxlint + prettier 검사, tsc (자동 정리: pnpm format)
 pnpm test                # 단위 + API 통합 (itoc_test DB)
-pnpm test:e2e            # Playwright 시연 시나리오 (itoc_test 초기화·시드, 포트 3100/5174)
+pnpm test:e2e            # Playwright 시연 시나리오 (itoc_test 초기화·시드, 빌드 결과를 운영 nginx 설정으로 https://localhost:5174)
 pnpm db:generate         # schema.ts 변경분으로 마이그레이션 생성 (커스텀 SQL은 --custom --name=이름)
 pnpm db:migrate          # DATABASE_OWNER_URL로 마이그레이션
 pnpm db:seed             # SEED=42 고정 샘플 데이터. 비밀번호는 .env의 SEED_PASSWORD
-pnpm db:reset            # 개발 DB 초기화+마이그레이션+시드 (개발 DB만)
+pnpm db:reset            # 개발 DB 초기화+마이그레이션+시드 (itoc_dev·itoc_test만, itoc는 항상 거부)
 pnpm build               # 타입 검사 + 웹 빌드 (API는 빌드 없이 Node가 TS를 직접 실행)
 ./scripts/check-env.sh   # 환경 점검
 pnpm ui:audit            # 모든 라우트 × 역할 × 폭 3 × 테마 2 × 언어 2 화면 감사(20분 안팎). 일부만: pnpm ui:audit -g /reports
+scripts/release/build.sh    # 설치 묶음 dist/itoc-<버전>.tar.gz (커밋한 상태에서만)
+scripts/release/rehearse.sh # sudo 없이 설치·업그레이드·롤백·복원 예행. deploy/를 고치면 반드시 실행
+# 운영 설치·점검은 docs/OPERATIONS.md (sudo 필요 → 사용자에게 요청)
 # 아직 없음: ./scripts/security/run-all.sh (Phase 6)
 ```
 `pnpm test`, `pnpm test:e2e`, `pnpm ui:audit`는 같은 `itoc_test`를 쓰므로 동시에 실행하지 않는다. 새 라우트는 `scripts/ui-audit.ts`의 `ROUTES`에 등록한다(빠지면 감사 실패). 명령이 바뀌면 이 목록을 갱신한다.
@@ -68,7 +71,7 @@ pnpm ui:audit            # 모든 라우트 × 역할 × 폭 3 × 테마 2 × �
 - `sudo`가 필요한 일 → 직접 실행하지 말고 `deploy/` 스크립트로 만들어 실행을 요청
 - 기술 스택·핵심 스키마 변경, 유료·외부 서비스, 저장소 밖 삭제, `/etc` 변경, force push, 운영 DB 데이터 삭제
 - 태그 push·GitHub Release 공개
-- (결정됨, 2026-12-16) DB는 `itoc_dev`(개발)/`itoc`(운영)/`itoc_test`로 분리하고 운영은 예시 데이터로 시작. 분리 전까지 개발 DB는 `itoc` — `docs/PROGRESS.md`
+- (결정됨, 2026-12-16) DB는 `itoc_dev`(개발)/`itoc`(운영)/`itoc_test`로 분리하고 운영은 예시 데이터로 시작. 분리·설치 방법은 `docs/OPERATIONS.md`
 
 ## 정직성
 - 판정은 `PASS / FAIL / ACCEPTED RISK / NOT TESTED / BLOCKED / RETEST NEEDED`만. 실행 안 한 검사는 통과로 세지 않는다.

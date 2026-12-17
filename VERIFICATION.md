@@ -2,6 +2,31 @@
 
 최신이 위. 판정 용어는 [docs/QUALITY_GATES.md](docs/QUALITY_GATES.md) 1절을 따른다. 실행하지 않은 검사는 통과로 세지 않는다. 이 기록은 인증이 아니다.
 
+## 2026-12-17 · 커밋 8a7d27b · 개발 VM 2 vCPU / RAM 3.8GB
+계정 관리·감사 로그 화면과 운영 배포 스크립트. 환경: Ubuntu 22.04.5, Node 26.15.0, PostgreSQL 18.7, nginx 1.18. E2E와 UI 감사는 이번부터 빌드 결과를 **운영 nginx 설정(HTTPS·CSP)** 뒤에서 실행한다. 화면과 수치는 예시 데이터 기준이다.
+
+| 항목 | 도구/방법 | 판정 | 결과 |
+|---|---|---|---|
+| 린트·포맷·타입·웹 빌드 | oxlint, Prettier, tsc, Vite | PASS | 오류 0 |
+| 단위·API 테스트 | Vitest, 실제 PostgreSQL `itoc_test` | PASS | 215개 통과, 건너뜀 없음 |
+| "미완료 건수" 테스트가 실제로 검사하는지 | 조건을 일부러 빼고 실행 | PASS | 실패로 잡아냄(기대 1, 결과 2) |
+| E2E | Playwright, Chromium | PASS | 18개 통과 (계정·감사 로그 3개 추가) |
+| UI 감사 | `pnpm ui:audit` | PASS | 라우트 21개, 조합 53개를 828회 방문, 문제 0건(20.3분). CSP 위반 포함 |
+| 배포 예행 | `scripts/release/rehearse.sh` (임시 폴더·임시 PostgreSQL, sudo 없음) | PASS | 개발 DB 분리, 새 설치, 업그레이드, 켜지지 않는 릴리스의 자동 복귀, 손상된 묶음 거부, 롤백, 백업·복원 비교(표 29개 14,169행), 빈 DB 설치 |
+| 개발 계정의 운영 DB 접속 | 예행에서 직접 접속 | PASS | `itoc_owner`·`itoc_app` 모두 거부 |
+| systemd 단위 파일 | `systemd-analyze verify` | PASS | 오류 0. 실제 서비스로 실행한 것은 아님 |
+
+### 검증하지 않은 것
+| 항목 | 판정 | 이유·예정 |
+|---|---|---|
+| 실제 서버에 설치, 자동 시작, systemd 보안 제한 안의 PDF, 80·443 포트, ufw | NOT TESTED | `sudo`가 필요함. 설치 뒤 `sudo itoc doctor` |
+| 시나리오 ⑨ 재부팅 후 자동 기동·실제 백업 복원 | NOT TESTED | 위와 같음 |
+| 실제 개발 DB(`itoc` → `itoc_dev`) 분리 | NOT TESTED | 예행은 빈 DB로 함. 사용자 실행 대기 |
+| Windows 브라우저 접속과 CA 인증서 설치 | NOT TESTED | 사용자 확인 필요 |
+| Semgrep·Gitleaks·의존성 검사 | RETEST NEEDED | `1968ecb` 이후 코드가 바뀜 |
+| OWASP ZAP, ClamAV | BLOCKED | 설치에 `sudo` 필요 |
+| 부하 시험, 기능 전수 실측 | NOT TESTED | Phase 7 |
+
 ## 2026-12-16 · 커밋 1968ecb · 개발 VM 2 vCPU / RAM 3.8GB
 Phase 1.5~5 일괄 검증. 환경: Ubuntu 22.04.5, Node 26.15.0, PostgreSQL 18. 모두 이 커밋에서 실행했고, 이후 커밋은 문서만 바꾼다. 화면과 수치는 예시 데이터 기준이다.
 
