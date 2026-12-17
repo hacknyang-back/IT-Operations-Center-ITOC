@@ -21,6 +21,8 @@ import {
   type LucideIcon,
   Menu,
   Network,
+  ScrollText,
+  UserCog,
   Users,
   X,
 } from 'lucide-react';
@@ -53,7 +55,9 @@ const NAV: {
     | 'nav.register'
     | 'nav.assets'
     | 'nav.network'
-    | 'nav.employees';
+    | 'nav.employees'
+    | 'nav.users'
+    | 'nav.audit';
   icon: LucideIcon;
   permission: Permission;
 }[] = [
@@ -84,6 +88,8 @@ const NAV: {
   { link: { to: '/assets' }, label: 'nav.assets', icon: Laptop, permission: 'asset.read' },
   { link: { to: '/network' }, label: 'nav.network', icon: Network, permission: 'network.read' },
   { link: { to: '/employees' }, label: 'nav.employees', icon: Users, permission: 'employee.read' },
+  { link: { to: '/users' }, label: 'nav.users', icon: UserCog, permission: 'user.manage' },
+  { link: { to: '/audit' }, label: 'nav.audit', icon: ScrollText, permission: 'audit.read' },
 ];
 
 function AppLayout() {

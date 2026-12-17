@@ -59,7 +59,20 @@
     "vlanNo": "VLAN number",
     "description": "Description",
     "gateway": "Gateway",
-    "dnsServers": "DNS servers"
+    "dnsServers": "DNS servers",
+    "loginId": "Login ID",
+    "accountActive": "Active",
+    "reason": "Reason",
+    "method": "Method",
+    "rows": "Rows imported",
+    "rowCount": "Rows",
+    "format": "Format",
+    "building": "Building",
+    "floor": "Floor",
+    "room": "Room",
+    "address": "IP address",
+    "from": "From",
+    "to": "To"
   },
   "form": {
     "basic": "Basics",

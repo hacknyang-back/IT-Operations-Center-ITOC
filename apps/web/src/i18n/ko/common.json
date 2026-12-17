@@ -16,7 +16,9 @@
     "employees": "직원 대장",
     "network": "IP 대장",
     "dashboard": "대시보드",
-    "reports": "보고서"
+    "reports": "보고서",
+    "users": "계정 관리",
+    "audit": "감사 로그"
   },
   "theme": {
     "toDark": "다크 모드로 전환",

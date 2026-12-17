@@ -59,7 +59,20 @@
     "vlanNo": "VLAN 번호",
     "description": "설명",
     "gateway": "게이트웨이",
-    "dnsServers": "DNS 서버"
+    "dnsServers": "DNS 서버",
+    "loginId": "아이디",
+    "accountActive": "사용 여부",
+    "reason": "사유",
+    "method": "방법",
+    "rows": "가져온 건수",
+    "rowCount": "건수",
+    "format": "형식",
+    "building": "건물",
+    "floor": "층",
+    "room": "실",
+    "address": "IP 주소",
+    "from": "시작일",
+    "to": "종료일"
   },
   "form": {
     "basic": "기본 정보",

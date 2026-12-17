@@ -13,10 +13,12 @@ import { Route as AppRouteImport } from './routes/_app'
 import { Route as PortalRouteImport } from './routes/_portal'
 import { Route as ChangePasswordRouteImport } from './routes/change-password'
 import { Route as LoginRouteImport } from './routes/login'
+import { Route as AppAuditRouteImport } from './routes/_app/audit'
 import { Route as AppDashboardRouteImport } from './routes/_app/dashboard'
 import { Route as AppEmployeesRouteImport } from './routes/_app/employees'
 import { Route as AppNotificationsRouteImport } from './routes/_app/notifications'
 import { Route as AppReportsRouteImport } from './routes/_app/reports'
+import { Route as AppUsersRouteImport } from './routes/_app/users'
 import { Route as PortalIndexRouteImport } from './routes/_portal/index'
 import { Route as PortalLookupRouteImport } from './routes/_portal/lookup'
 import { Route as AppAssetsIndexRouteImport } from './routes/_app/assets.index'
@@ -49,6 +51,11 @@ const LoginRoute = LoginRouteImport.update({
   path: '/login',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AppAuditRoute = AppAuditRouteImport.update({
+  id: '/audit',
+  path: '/audit',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppDashboardRoute = AppDashboardRouteImport.update({
   id: '/dashboard',
   path: '/dashboard',
@@ -67,6 +74,11 @@ const AppNotificationsRoute = AppNotificationsRouteImport.update({
 const AppReportsRoute = AppReportsRouteImport.update({
   id: '/reports',
   path: '/reports',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppUsersRoute = AppUsersRouteImport.update({
+  id: '/users',
+  path: '/users',
   getParentRoute: () => AppRoute,
 } as any)
 const PortalIndexRoute = PortalIndexRouteImport.update({
@@ -139,10 +151,12 @@ export interface FileRoutesByFullPath {
   '/': typeof PortalIndexRoute
   '/change-password': typeof ChangePasswordRoute
   '/login': typeof LoginRoute
+  '/audit': typeof AppAuditRoute
   '/dashboard': typeof AppDashboardRoute
   '/employees': typeof AppEmployeesRoute
   '/notifications': typeof AppNotificationsRoute
   '/reports': typeof AppReportsRoute
+  '/users': typeof AppUsersRoute
   '/lookup': typeof PortalLookupRoute
   '/assets/$id': typeof AppAssetsIdRoute
   '/assets/new': typeof AppAssetsNewRoute
@@ -160,10 +174,12 @@ export interface FileRoutesByTo {
   '/': typeof PortalIndexRoute
   '/change-password': typeof ChangePasswordRoute
   '/login': typeof LoginRoute
+  '/audit': typeof AppAuditRoute
   '/dashboard': typeof AppDashboardRoute
   '/employees': typeof AppEmployeesRoute
   '/notifications': typeof AppNotificationsRoute
   '/reports': typeof AppReportsRoute
+  '/users': typeof AppUsersRoute
   '/lookup': typeof PortalLookupRoute
   '/assets/$id': typeof AppAssetsIdRoute
   '/assets/new': typeof AppAssetsNewRoute
@@ -183,10 +199,12 @@ export interface FileRoutesById {
   '/_portal': typeof PortalRouteWithChildren
   '/change-password': typeof ChangePasswordRoute
   '/login': typeof LoginRoute
+  '/_app/audit': typeof AppAuditRoute
   '/_app/dashboard': typeof AppDashboardRoute
   '/_app/employees': typeof AppEmployeesRoute
   '/_app/notifications': typeof AppNotificationsRoute
   '/_app/reports': typeof AppReportsRoute
+  '/_app/users': typeof AppUsersRoute
   '/_portal/lookup': typeof PortalLookupRoute
   '/_portal/': typeof PortalIndexRoute
   '/_app/assets/$id': typeof AppAssetsIdRoute
@@ -207,10 +225,12 @@ export interface FileRouteTypes {
     | '/'
     | '/change-password'
     | '/login'
+    | '/audit'
     | '/dashboard'
     | '/employees'
     | '/notifications'
     | '/reports'
+    | '/users'
     | '/lookup'
     | '/assets/$id'
     | '/assets/new'
@@ -228,10 +248,12 @@ export interface FileRouteTypes {
     | '/'
     | '/change-password'
     | '/login'
+    | '/audit'
     | '/dashboard'
     | '/employees'
     | '/notifications'
     | '/reports'
+    | '/users'
     | '/lookup'
     | '/assets/$id'
     | '/assets/new'
@@ -250,10 +272,12 @@ export interface FileRouteTypes {
     | '/_portal'
     | '/change-password'
     | '/login'
+    | '/_app/audit'
     | '/_app/dashboard'
     | '/_app/employees'
     | '/_app/notifications'
     | '/_app/reports'
+    | '/_app/users'
     | '/_portal/lookup'
     | '/_portal/'
     | '/_app/assets/$id'
@@ -306,6 +330,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LoginRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/_app/audit': {
+      id: '/_app/audit'
+      path: '/audit'
+      fullPath: '/audit'
+      preLoaderRoute: typeof AppAuditRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/dashboard': {
       id: '/_app/dashboard'
       path: '/dashboard'
@@ -332,6 +363,13 @@ declare module '@tanstack/react-router' {
       path: '/reports'
       fullPath: '/reports'
       preLoaderRoute: typeof AppReportsRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/users': {
+      id: '/_app/users'
+      path: '/users'
+      fullPath: '/users'
+      preLoaderRoute: typeof AppUsersRouteImport
       parentRoute: typeof AppRoute
     }
     '/_portal/': {
@@ -429,10 +467,12 @@ declare module '@tanstack/react-router' {
 }
 
 interface AppRouteChildren {
+  AppAuditRoute: typeof AppAuditRoute
   AppDashboardRoute: typeof AppDashboardRoute
   AppEmployeesRoute: typeof AppEmployeesRoute
   AppNotificationsRoute: typeof AppNotificationsRoute
   AppReportsRoute: typeof AppReportsRoute
+  AppUsersRoute: typeof AppUsersRoute
   AppAssetsIdRoute: typeof AppAssetsIdRoute
   AppAssetsNewRoute: typeof AppAssetsNewRoute
   AppNetworkIdRoute: typeof AppNetworkIdRoute
@@ -446,10 +486,12 @@ interface AppRouteChildren {
 }
 
 const AppRouteChildren: AppRouteChildren = {
+  AppAuditRoute: AppAuditRoute,
   AppDashboardRoute: AppDashboardRoute,
   AppEmployeesRoute: AppEmployeesRoute,
   AppNotificationsRoute: AppNotificationsRoute,
   AppReportsRoute: AppReportsRoute,
+  AppUsersRoute: AppUsersRoute,
   AppAssetsIdRoute: AppAssetsIdRoute,
   AppAssetsNewRoute: AppAssetsNewRoute,
   AppNetworkIdRoute: AppNetworkIdRoute,

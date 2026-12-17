@@ -2,7 +2,7 @@
 
 구현된 기능만 등록한다. 실측은 실제 앱을 브라우저로 직접 조작해 확인한 것으로, 자동 테스트와 따로 센다. 지금까지의 실측은 시험 DB(`itoc_test`)의 예시 데이터로 했고, 적힌 커밋 시점의 결과다. Phase 7에서 최종 커밋으로 전수 실측한다.
 
-요약(2026-12-16): 기능 36개 중 25개 실측 PASS, 11개 NOT TESTED. 자동 테스트는 36개 모두 있다.
+요약(2026-12-17): 기능 38개 중 25개 실측 PASS, 13개 NOT TESTED. 자동 테스트는 38개 모두 있다.
 
 | ID | 기능 | 역할 | 화면 경로 | API | 자동 테스트 | 실측 판정 | 날짜·커밋 | 비고 |
 |---|---|---|---|---|---|---|---|---|
@@ -40,7 +40,9 @@
 | F-DSH-01 | 대시보드 (숫자 → 근거 목록, 계산 조건 표시) | IT팀 | /dashboard | GET /api/dashboard | reports.test.ts, e2e/scenarios.spec.ts | PASS | 2026-12-16 · 596a26b |  |
 | F-RPT-01 | 보고서 미리보기와 합계 검증 | IT팀 | /reports | GET /api/reports | reports.test.ts, e2e/scenarios.spec.ts | PASS | 2026-12-16 · 596a26b | 담당자는 본인 실적만 |
 | F-RPT-02 | Excel·CSV·PDF 내려받기와 출력 이력 | IT팀 | /reports | GET /api/reports/export | reports.test.ts, e2e/scenarios.spec.ts | PASS | 2026-12-16 · 596a26b | 실측은 PDF 내용까지, Excel·CSV는 내려받기까지 |
-| F-AUD-01 | 로그인·대장 변경·보고서 출력 감사 기록 | 시스템 | 없음 (조회 화면은 Phase 6) | 없음 | auth.test.ts, constraints.test.ts, reports.test.ts | PASS | 2026-12-16 · 63be5bd | 실측은 로그인 기록만 |
+| F-USR-01 | IT팀 계정 등록·수정·사용 중지, 임시 비밀번호 초기화 | 관리자 | /users | /api/users, …/reset-password | users.test.ts, e2e/admin.spec.ts | NOT TESTED |  |  |
+| F-AUD-02 | 감사 로그 조회 (기간·행위·행위자·대상, 변경 전후) | 팀장·관리자 | /audit | GET /api/audit-logs | users.test.ts, e2e/admin.spec.ts | NOT TESTED |  |  |
+| F-AUD-01 | 로그인·대장 변경·보고서 출력 감사 기록 | 시스템 | /audit | 없음 | auth.test.ts, constraints.test.ts, reports.test.ts | PASS | 2026-12-16 · 63be5bd | 실측은 로그인 기록만 |
 | F-SYS-01 | 서버 장애 안내와 다시 시도 | 전체 | 모든 화면 | GET /api/auth/me | e2e/auth.spec.ts | NOT TESTED |  |  |
 
 ## 결함

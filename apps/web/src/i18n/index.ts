@@ -1,12 +1,14 @@
 import { LABELS } from '@itoc/shared';
 import i18n from 'i18next';
 import { initReactI18next } from 'react-i18next';
+import enAdmin from './en/admin.json';
 import enCommon from './en/common.json';
 import enAuth from './en/auth.json';
 import enLedger from './en/ledger.json';
 import enPortal from './en/portal.json';
 import enReports from './en/reports.json';
 import enTickets from './en/tickets.json';
+import koAdmin from './ko/admin.json';
 import koCommon from './ko/common.json';
 import koAuth from './ko/auth.json';
 import koLedger from './ko/ledger.json';
@@ -15,6 +17,7 @@ import koReports from './ko/reports.json';
 import koTickets from './ko/tickets.json';
 
 const ko = {
+  admin: koAdmin,
   common: koCommon,
   auth: koAuth,
   enums: LABELS.ko,
@@ -25,6 +28,7 @@ const ko = {
 };
 // 한국어 파일의 키가 기준이다. 영어에 빠진 키가 있으면 타입 오류가 난다.
 const en: typeof ko = {
+  admin: enAdmin,
   common: enCommon,
   auth: enAuth,
   enums: LABELS.en,

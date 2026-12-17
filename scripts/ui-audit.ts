@@ -53,6 +53,9 @@ const ROUTES: Record<string, { roles: readonly Role[]; urls: (s: Samples) => str
     urls: (s) => [`/network/${s.subnet}`, `/network/${s.subnet}?address=${s.address}`],
   },
   '/network/ips': { roles: STAFF, urls: () => ['/network/ips'] },
+  // 담당자에게는 둘 다, 팀장에게는 계정 관리가 '페이지를 찾을 수 없습니다'여야 한다.
+  '/users': { roles: STAFF, urls: () => ['/users'] },
+  '/audit': { roles: STAFF, urls: () => ['/audit', '/audit?action=USER_UPDATE&to=2020-01-01'] },
   '/network/duplicates': { roles: STAFF, urls: () => ['/network/duplicates'] },
 };
 

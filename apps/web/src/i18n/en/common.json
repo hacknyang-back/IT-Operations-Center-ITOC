@@ -16,7 +16,9 @@
     "employees": "Employees",
     "network": "IP ledger",
     "dashboard": "Dashboard",
-    "reports": "Reports"
+    "reports": "Reports",
+    "users": "Accounts",
+    "audit": "Audit log"
   },
   "theme": {
     "toDark": "Switch to dark mode",
