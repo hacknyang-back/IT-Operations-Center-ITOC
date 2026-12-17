@@ -329,16 +329,13 @@ function gradeZap(
   alerts: z.infer<typeof zapResult>['alerts'],
   serverErrors: z.infer<typeof zapResult>['serverErrors'],
 ): Result {
-  const kinds = new Map<
-    string,
-    { risk: string; name: string; urls: Set<string>; evidence: string }
-  >();
+  // 경보의 evidence(응답에서 찾은 값)에는 세션 쿠키 같은 것이 들어 있을 수 있어 공개 요약에 쓰지 않는다. 전체는 .data/security/zap.json에만 있다.
+  const kinds = new Map<string, { risk: string; name: string; urls: Set<string> }>();
   for (const a of alerts) {
     const kind = kinds.get(a.pluginId) ?? {
       risk: a.risk,
       name: a.alert,
       urls: new Set(),
-      evidence: a.evidence.slice(0, 80),
     };
     kind.urls.add(
       `${a.method} ${new URL(a.url).pathname.replaceAll(/\/\d+/g, '/:id')}${a.param ? ` [${a.param}]` : ''}`,
@@ -389,7 +386,7 @@ function gradeZap(
       ...['High', 'Medium', 'Low', 'Informational'].flatMap((risk) =>
         of(risk).map(
           ([id, k]) =>
-            `${risk} ${id} ${k.name} — ${k.urls.size}곳, 예: ${[...k.urls].slice(0, 3).join(', ')}${k.evidence ? `\n    근거: ${k.evidence}` : ''}${judged(id) ? `\n    판단: ${judged(id)?.reason}` : ''}`,
+            `${risk} ${id} ${k.name} — ${k.urls.size}곳, 예: ${[...k.urls].slice(0, 3).join(', ')}${judged(id) ? `\n    판단: ${judged(id)?.reason}` : ''}`,
         ),
       ),
     ].join('\n'),
