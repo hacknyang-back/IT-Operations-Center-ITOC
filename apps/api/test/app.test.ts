@@ -26,7 +26,9 @@ describe('공통 처리', () => {
   it('헬스체크가 실제 DB 시각을 돌려준다', async () => {
     const res = await app.inject('/api/health');
     expect(res.statusCode).toBe(200);
-    const { dbTime } = healthResponse.parse(res.json());
+    const { dbTime, commit, codeCommit } = healthResponse.parse(res.json());
+    expect(codeCommit).toMatch(/^[0-9a-f]{7}$/); // Security & Trust가 점검한 코드와 비교한다.
+    expect(commit).toMatch(/^[0-9a-f]{7}$/);
     expect(Math.abs(Date.now() - Date.parse(dbTime))).toBeLessThan(60_000);
   });
 
