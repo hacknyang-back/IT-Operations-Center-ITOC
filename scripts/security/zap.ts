@@ -35,18 +35,32 @@ async function statusCounts(scanId: string) {
     messagesIds: string[];
   };
   const counts: Record<string, number> = {};
+  /** 서버가 처리하지 못한 오류(5xx). 어떤 요청이 원인인지 찾을 수 있게 표본을 남긴다. */
+  const errors = new Map<string, { count: number; request: string }>();
   for (let i = 0; i < messagesIds.length; i += 100) {
     const { messagesById } = (await zap('core/view/messagesById', {
       ids: messagesIds.slice(i, i + 100).join(','),
-    })) as { messagesById: { responseHeader: string }[] };
-    for (const { responseHeader } of messagesById) {
-      const status = /^HTTP\/\S+ (\d{3})/.exec(responseHeader)?.[1] ?? '000';
+    })) as {
+      messagesById: { requestHeader: string; requestBody: string; responseHeader: string }[];
+    };
+    for (const message of messagesById) {
+      const status = /^HTTP\/\S+ (\d{3})/.exec(message.responseHeader)?.[1] ?? '000';
       counts[status] = (counts[status] ?? 0) + 1;
+      if (status < '500') continue;
+      const [method, url] = message.requestHeader.split(' ');
+      const where = `${status} ${method} ${new URL(url ?? '', TARGET).pathname.replaceAll(/\d+/g, ':n')}`;
+      const seen = errors.get(where);
+      if (seen) seen.count += 1;
+      else
+        errors.set(where, {
+          count: 1,
+          request: `${message.requestHeader}\n${message.requestBody}`.slice(0, 1_500),
+        });
     }
   }
   // 하나도 없으면 집계가 안 되는 것이다. 0건으로 보고 통과시키지 않는다.
   if (messagesIds.length === 0) throw new Error('ZAP이 보낸 요청을 찾지 못했습니다.');
-  return counts;
+  return { counts, errors: [...errors].map(([where, e]) => ({ where, ...e })) };
 }
 
 async function setHeader(name: string, value: string) {
@@ -124,12 +138,11 @@ test('역할별 능동 점검', async ({ browser }) => {
     }
 
   // 로그아웃·비밀번호 변경은 점검하는 세션 자체를 끊으므로 뺀다.
-  for (const regex of [
+  const ALWAYS_EXCLUDED = [
     '.*/api/auth/logout.*',
     '.*/api/auth/change-password.*',
     '^(?!https://localhost:5174/).*',
-  ])
-    await zap('ascan/action/excludeFromScan', { regex });
+  ];
   await zap('ascan/action/disableScanners', { ids: '40026' }); // DOM XSS: 별도 브라우저가 필요하다.
 
   const roles: {
@@ -138,18 +151,32 @@ test('역할별 능동 점검', async ({ browser }) => {
     status: Record<string, number>;
     alive: boolean;
   }[] = [];
+  const serverErrors: { role: string; where: string; count: number; request: string }[] = [];
+  // 직원은 담당자 API를 쓸 수 없는 것이 정상이므로 접수·로그인·상태 API만, 담당자는 접수 API를 뺀 나머지를 공격한다.
+  const scope = (role: string) =>
+    role === '직원'
+      ? { urls: ['/api/intake', '/api/auth', '/api/health'], exclude: [] }
+      : { urls: ['/api'], exclude: ['.*/api/intake/.*'] };
   for (const role of ROLES) {
     const session = sessions.get(role);
     if (!session) throw new Error(role);
     await setHeader('Cookie', session.cookie);
     await setHeader('X-CSRF-Token', session.csrf || 'none');
     await setHeader('X-Itoc-Client', 'web'); // 직원 접수 API가 요구한다.
-    const { scan } = await zap('ascan/action/scan', { url: `${TARGET}/api`, recurse: 'true' });
-    for (let progress = 0; progress < 100;) {
-      await new Promise((r) => setTimeout(r, 5_000));
-      progress = Number((await zap('ascan/view/status', { scanId: String(scan) })).status);
+    await zap('ascan/action/clearExcludedFromScan');
+    for (const regex of [...ALWAYS_EXCLUDED, ...scope(role).exclude])
+      await zap('ascan/action/excludeFromScan', { regex });
+    const status: Record<string, number> = {};
+    for (const path of scope(role).urls) {
+      const { scan } = await zap('ascan/action/scan', { url: `${TARGET}${path}`, recurse: 'true' });
+      for (let progress = 0; progress < 100;) {
+        await new Promise((r) => setTimeout(r, 5_000));
+        progress = Number((await zap('ascan/view/status', { scanId: String(scan) })).status);
+      }
+      const done = await statusCounts(String(scan));
+      for (const [code, n] of Object.entries(done.counts)) status[code] = (status[code] ?? 0) + n;
+      for (const e of done.errors) serverErrors.push({ role, ...e });
     }
-    const status = await statusCounts(String(scan));
     const alive = (
       await session.context.request.get(role === '직원' ? '/api/intake/tickets' : '/api/auth/me')
     ).ok();
@@ -166,7 +193,7 @@ test('역할별 능동 점검', async ({ browser }) => {
   writeFileSync(
     OUT,
     JSON.stringify(
-      { version, codeCommit: process.env.ITOC_ZAP_COMMIT, timing, roles, alerts },
+      { version, codeCommit: process.env.ITOC_ZAP_COMMIT, timing, roles, serverErrors, alerts },
       null,
       1,
     ),

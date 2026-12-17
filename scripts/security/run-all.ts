@@ -214,6 +214,9 @@ function clam(target: string) {
 // ── ZAP ──
 
 const zapResult = z.object({
+  serverErrors: z.array(
+    z.object({ role: z.string(), where: z.string(), count: z.number(), request: z.string() }),
+  ),
   codeCommit: z.string(),
   /** 로그인 실패 응답 시간(ms) */
   timing: z.object({ known: z.array(z.number()), unknown: z.array(z.number()) }),
@@ -318,16 +321,25 @@ async function zapScan(): Promise<Result> {
     rmSync(configFile, { force: true });
   }
   const { version, roles, alerts } = zapResult.parse(readJson(out));
-  return gradeZap(version, roles, alerts);
+  return gradeZap(version, roles, alerts, serverErrors);
 }
 function gradeZap(
   version: string,
   roles: z.infer<typeof zapResult>['roles'],
   alerts: z.infer<typeof zapResult>['alerts'],
+  serverErrors: z.infer<typeof zapResult>['serverErrors'],
 ): Result {
-  const kinds = new Map<string, { risk: string; name: string; urls: Set<string> }>();
+  const kinds = new Map<
+    string,
+    { risk: string; name: string; urls: Set<string>; evidence: string }
+  >();
   for (const a of alerts) {
-    const kind = kinds.get(a.pluginId) ?? { risk: a.risk, name: a.alert, urls: new Set() };
+    const kind = kinds.get(a.pluginId) ?? {
+      risk: a.risk,
+      name: a.alert,
+      urls: new Set(),
+      evidence: a.evidence.slice(0, 80),
+    };
     kind.urls.add(
       `${a.method} ${new URL(a.url).pathname.replaceAll(/\/\d+/g, '/:id')}${a.param ? ` [${a.param}]` : ''}`,
     );
@@ -337,29 +349,30 @@ function gradeZap(
   const judged = (id: string) => register.judgements.find((j) => j.rule === id);
   const serious = [...of('High'), ...of('Medium')];
   const open = serious.filter(([id]) => !judged(id));
-  // 세션이 끊겼거나 대부분 막혔으면 그 역할은 점검한 것이 아니다.
+  // 세션이 끊겼거나(401) 대부분 속도 제한에 막혔으면 그 역할은 점검한 것이 아니다.
+  const share = (r: (typeof roles)[number], ...codes: string[]) =>
+    codes.reduce((n, c) => n + (r.status[c] ?? 0), 0) / Math.max(r.requests, 1);
   const shallow = roles.filter(
-    (r) =>
-      !r.alive ||
-      ((r.status['401'] ?? 0) + (r.status['429'] ?? 0)) / Math.max(r.requests, 1) > 0.3 ||
-      r.requests < 500,
+    (r) => !r.alive || r.requests < 500 || share(r, '401') > 0.3 || share(r, '401', '429') > 0.5,
   );
+  const errorCount = serverErrors.reduce((n, e) => n + e.count, 0);
   const verdict: Verdict =
-    shallow.length > 0
-      ? 'NOT_TESTED'
-      : open.length > 0
-        ? 'FAIL'
+    errorCount > 0 || open.length > 0
+      ? 'FAIL'
+      : shallow.length > 0
+        ? 'NOT_TESTED'
         : serious.some(([id]) => judged(id)?.verdict === 'ACCEPTED_RISK')
           ? 'ACCEPTED_RISK'
           : 'PASS';
   const total = roles.reduce((n, r) => n + r.requests, 0);
+  const limited = roles.reduce((n, r) => n + (r.status['429'] ?? 0), 0);
   const n = { high: of('High').length, medium: of('Medium').length, low: of('Low').length };
   return {
     tool: `OWASP ZAP ${version}`,
     verdict,
     result: {
-      ko: `직원·담당자·팀장·관리자 ${roles.length}개 역할로 요청 ${total.toLocaleString('en')}건. High ${n.high}종, Medium ${n.medium}종(판단 전 ${open.length}종), Low ${n.low}종`,
-      en: `${total.toLocaleString('en')} requests as ${roles.length} roles (employee, agent, lead, admin). High ${n.high}, Medium ${n.medium} (${open.length} unreviewed), Low ${n.low} alert types`,
+      ko: `직원·담당자·팀장·관리자 ${roles.length}개 역할로 요청 ${total.toLocaleString('en')}건. High ${n.high}종, Medium ${n.medium}종(판단 전 ${open.length}종), Low ${n.low}종. 서버 처리 오류(5xx) ${errorCount}건. 속도 제한(429)에 막힌 요청 ${Math.round((limited / total) * 100)}%`,
+      en: `${total.toLocaleString('en')} requests as ${roles.length} roles (employee, agent, lead, admin). High ${n.high}, Medium ${n.medium} (${open.length} unreviewed), Low ${n.low} alert types. ${errorCount} unhandled server errors (5xx). ${Math.round((limited / total) * 100)}% of requests were stopped by rate limits`,
     },
     evidence: [
       ...roles.map(
@@ -367,10 +380,16 @@ function gradeZap(
           `${r.role}: 요청 ${r.requests}, 응답 ${JSON.stringify(r.status)}, 세션 유지 ${r.alive}`,
       ),
       '',
+      ...serverErrors.map((e) => {
+        // 쿠키 같은 헤더는 남기지 않고 요청 줄과 본문만 남긴다.
+        const [head = '', ...rest] = e.request.split('\r\n\r\n');
+        return `서버 오류 ${e.where} ×${e.count} (${e.role})\n    ${head.split('\r\n')[0]}\n    본문: ${rest.join('').slice(0, 300)}`;
+      }),
+      '',
       ...['High', 'Medium', 'Low', 'Informational'].flatMap((risk) =>
         of(risk).map(
           ([id, k]) =>
-            `${risk} ${id} ${k.name} — ${k.urls.size}곳, 예: ${[...k.urls].slice(0, 3).join(', ')}${judged(id) ? `\n    판단: ${judged(id)?.reason}` : ''}`,
+            `${risk} ${id} ${k.name} — ${k.urls.size}곳, 예: ${[...k.urls].slice(0, 3).join(', ')}${k.evidence ? `\n    근거: ${k.evidence}` : ''}${judged(id) ? `\n    판단: ${judged(id)?.reason}` : ''}`,
         ),
       ),
     ].join('\n'),
