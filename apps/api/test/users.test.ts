@@ -2,7 +2,7 @@ import type { auditListResponse, TemporaryPassword, UserListItem } from '@itoc/s
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { z } from 'zod';
-import { auditLogs, sessions, tickets, users } from '../src/db/schema.ts';
+import { auditLogs, categories, sessions, users } from '../src/db/schema.ts';
 import { buildTestApp, connectApp, createEmployee, createUser, sessionHeaders } from './helpers.ts';
 
 const app = buildTestApp();
@@ -130,14 +130,39 @@ describe('사용자 관리', () => {
   });
 
   it('미완료 건수가 같은 조건의 목록 건수와 같다', async () => {
-    const [row] = await db
-      .select({ id: tickets.assigneeId })
-      .from(tickets)
-      .where(eq(tickets.status, 'IN_PROGRESS'))
-      .limit(1);
-    if (!row?.id) return; // 다른 테스트가 만든 요청이 없으면 비교할 것이 없다.
-    const list = await send('GET', `/api/tickets?status=OPEN&assignee=${row.id}`);
-    expect((await find(row.id)).openCount).toBe(list.json<{ total: number }>().total);
+    const target = await createUser(db);
+    const theirs = await sessionHeaders(db, target.id);
+    const [category] = await db.select().from(categories).where(eq(categories.code, 'INSPECTION'));
+    // 자체 업무는 담당자를 정해 등록하면 바로 배정된다.
+    const create = async () => {
+      const res = await send('POST', '/api/tickets/internal', {
+        title: '서버실 점검',
+        description: '온도와 전원을 확인한다.',
+        categoryId: category?.id,
+        priority: 'P3',
+        assigneeId: target.id,
+      });
+      expect(res.statusCode, res.body).toBe(201);
+      return res.json<{ id: number }>().id;
+    };
+    const move = async (id: number, body: object) => {
+      const { version } = (await send('GET', `/api/tickets/${id}`)).json<{ version: number }>();
+      const url = `/api/tickets/${id}/transitions`;
+      const res = await send('POST', url, { ...body, version }, theirs);
+      expect(res.statusCode, res.body).toBe(204);
+    };
+    const counts = async () => {
+      const list = await send('GET', `/api/tickets?status=OPEN&assignee=${target.id}`);
+      return [(await find(target.id)).openCount, list.json<{ total: number }>().total];
+    };
+
+    expect(await counts()).toEqual([0, 0]);
+    await create();
+    const done = await create();
+    await move(done, { to: 'IN_PROGRESS' });
+    expect(await counts()).toEqual([2, 2]);
+    await move(done, { to: 'RESOLVED', resolution: '이상 없음' }); // 끝난 업무는 세지 않는다.
+    expect(await counts()).toEqual([1, 1]);
   });
 
   it('팀장과 담당자는 계정을 볼 수도 바꿀 수도 없다', async () => {
