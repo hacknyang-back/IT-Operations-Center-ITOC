@@ -4,18 +4,66 @@ Ubuntu 22.04 VM 한 대에 설치한다. 설계는 [DESIGN.md](DESIGN.md) 10절,
 
 ## 처음 설치
 
+### 지원 환경
+- Ubuntu 22.04 LTS, x86-64 서버 한 대. CPU 2개, 메모리 4GB, 디스크 40GB 이상 권장
+- 설치 준비와 묶음 제작에는 인터넷이 필요하다. 설치한 뒤에는 필요 없다
+- 다른 배포판과 ARM 서버는 확인하지 않았다
+
+### 1. 준비
+새 서버라면 아래를 한 번 실행한다. Node.js 26, pnpm, PostgreSQL 18, nginx, 한글 글꼴, 개발용 DB(`itoc_dev`·`itoc_test`)를 준비한다.
+
 ```bash
-# 1. 개발 DB 이름을 itoc → itoc_dev로 바꾼다. 먼저 pnpm dev를 끈다. 데이터는 그대로다.
-sudo bash deploy/split-dev-db.sh
-
-# 2. 설치 묶음을 만든다(sudo 없이, 커밋하지 않은 변경이 없어야 한다).
-scripts/release/build.sh
-scripts/release/rehearse.sh          # 선택: 임시 폴더에서 설치 전 과정을 예행한다. 2분 안팎
-
-# 3. 운영을 설치한다. 첫 백업, 복원 시험, 점검까지 한 번에 실행한다.
-sudo bash deploy/install.sh dist/itoc-<버전>.tar.gz            # 예시 데이터로 시작
-sudo bash deploy/install.sh dist/itoc-<버전>.tar.gz --empty    # 관리자 계정만 있는 빈 상태로 시작
+sudo apt update && sudo apt install -y git
+git clone --branch v1.0.0 https://github.com/hacknyang-back/itoc.git ~/itoc && cd ~/itoc
+sudo bash scripts/setup-dev.sh
 ```
+
+이 스크립트는 방화벽(ufw)을 켜고 22·80·443과 개발용 5173을 허용한다. 개발을 하지 않는 서버면 `sudo ufw delete allow 5173/tcp`로 닫는다. SSH를 22가 아닌 포트로 쓰면 실행하기 전에 그 포트를 먼저 허용한다. 마지막 환경 점검에서 `SEED_PASSWORD`나 `Claude CLI` 관련 실패는 개발할 때만 필요하므로 설치에는 영향이 없다.
+
+PostgreSQL에서 직접 할 일은 없다. 운영 DB `itoc`와 계정은 설치 스크립트가 만든다. 예전에 개발 DB 이름을 `itoc`로 쓰던 서버만 먼저 `sudo bash deploy/split-dev-db.sh`를 실행한다.
+
+### 2. 설치 묶음 만들기
+sudo 없이 실행한다. 저장소에 커밋하지 않은 변경이 있으면 거부한다.
+
+```bash
+pnpm install
+pnpm exec playwright install chromium   # PDF 보고서용. 묶음에 들어간다
+scripts/release/build.sh                # dist/itoc-1.0.0.tar.gz와 dist/SHA256SUMS
+scripts/release/rehearse.sh             # 선택: 임시 폴더에서 설치 전 과정을 예행한다. 2분 안팎
+```
+
+Release에 올린 소스 묶음에는 Git 정보가 없어 `build.sh`를 실행할 수 없다. 설치할 때는 위처럼 `git clone`을 쓴다.
+
+### 3. 운영 설치
+첫 백업, 복원 시험, 점검까지 한 번에 실행한다. 둘 중 하나만 고른다.
+
+```bash
+sudo bash deploy/install.sh dist/itoc-1.0.0.tar.gz            # 예시 데이터로 시작
+sudo bash deploy/install.sh dist/itoc-1.0.0.tar.gz --empty    # 관리자 계정만 있는 빈 상태로 시작
+```
+
+> **`pnpm db:reset`은 설치 명령이 아니다.** 개발 DB를 지우고 예시 데이터를 다시 넣는 개발 전용 명령이며, 운영 DB `itoc`에는 실행되지 않는다.
+
+### 4. 첫 접속
+1. `sudo grep ADMIN_PASSWORD /etc/itoc/admin.env`로 관리자(`admin`)의 최초 비밀번호를 본다.
+2. `https://<VM-IP>/login`에서 로그인하고 비밀번호를 바꾼다.
+3. 직원에게는 `https://<VM-IP>`를 안내한다. 로그인이 필요 없다.
+4. 인증서 경고를 없애려면 아래 [사내 인증서](#windows-pc에-사내-인증서-설치)를 PC에 설치한다.
+
+### 자주 나는 설치 오류
+
+| 메시지·증상 | 해결 |
+|---|---|
+| `커밋하지 않은 변경이 있습니다` | `git status`로 확인하고 커밋하거나 되돌린다 |
+| `PDF용 Chromium이 없습니다` | `pnpm exec playwright install chromium` |
+| `... 이(가) 없습니다. scripts/setup-dev.sh를 먼저 실행하세요` | 1단계를 실행한다 |
+| `Node.js 26 이상이 필요합니다` | `node -v`를 확인하고 Node.js 26을 설치한다 |
+| `DB itoc가 아직 개발용입니다` | `sudo bash deploy/split-dev-db.sh` |
+| `이미 설치되어 있습니다` | `deploy/upgrade.sh`를 쓴다 |
+| `SHA256SUMS가 묶음과 같은 폴더에 없습니다` | `dist` 폴더의 두 파일을 함께 둔다 |
+| 브라우저가 열리지 않음 | `sudo itoc doctor`, 이어서 아래 [장애 대응](#장애-대응) |
+
+### 설치가 바꾸는 것
 
 설치가 서버에 바꾸는 것: `itoc` 계정, `/opt/itoc`·`/etc/itoc`·`/var/lib/itoc`·`/var/backups/itoc`, PostgreSQL의 운영 계정 3개와 DB `itoc`, systemd 서비스(`/etc/systemd/system/itoc-*`), nginx 사이트(기본 사이트는 끈다), `/usr/local/bin/itoc`, ufw 규칙(80·443 허용, 3000 허용 삭제. 방화벽을 켜거나 끄지는 않는다).
 
@@ -63,7 +111,7 @@ sudo bash scripts/security/root-checks.sh # 운영 첨부 파일 악성코드 �
 ## 업그레이드와 롤백
 
 ```bash
-git pull && scripts/release/build.sh
+git fetch --tags && git checkout v<새 버전> && pnpm install && scripts/release/build.sh
 sudo bash deploy/upgrade.sh dist/itoc-<버전>.tar.gz   # 백업 → 마이그레이션 → 전환. 실패하면 자동으로 되돌린다
 sudo bash /opt/itoc/current/deploy/rollback.sh        # 바로 전 릴리스로
 ```

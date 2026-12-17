@@ -151,7 +151,7 @@ TZ=Asia/Seoul
 ```bash
 ./scripts/check-env.sh
 ```
-- [ ] 모든 항목 ✅ → VMware 스냅샷 `01-dev-ready` → `claude` 실행 (README의 "Claude CLI로 이어서 개발하기" 참고)
+- [ ] 모든 항목 ✅ → VMware 스냅샷 `01-dev-ready` → `claude` 실행 (README의 "코드를 고치며 실행하기" 참고)
 
 ---
 
