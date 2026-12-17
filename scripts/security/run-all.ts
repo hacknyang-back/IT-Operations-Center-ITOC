@@ -269,6 +269,10 @@ async function zapScan(): Promise<Result> {
   const out = join(DATA, 'zap.json');
   rmSync(out, { force: true });
   // -silent: ZAP이 업데이트 확인 등으로 외부에 접속하지 않는다.
+  // API 키를 명령줄에 쓰면 ps로 다른 사용자에게 보인다. 나만 읽을 수 있는 파일로 넘기고 끝나면 지운다.
+  mkdirSync(home, { recursive: true, mode: 0o700 });
+  const configFile = join(DATA, 'zap-config.properties');
+  writeFileSync(configFile, `api.key=${key}\n`, { mode: 0o600 });
   const zap: ChildProcess = spawn(
     join(dir, 'zap.sh'),
     [
@@ -281,8 +285,8 @@ async function zapScan(): Promise<Result> {
       '127.0.0.1',
       '-port',
       '8090',
-      '-config',
-      `api.key=${key}`,
+      '-configfile',
+      configFile,
     ],
     {
       env: {
@@ -311,6 +315,7 @@ async function zapScan(): Promise<Result> {
     if (run.code !== 0) throw new Error(`playwright ${run.code}\n${run.all.slice(-1_500)}`);
   } finally {
     if (zap.pid) process.kill(-zap.pid);
+    rmSync(configFile, { force: true });
   }
   const { version, roles, alerts } = zapResult.parse(readJson(out));
   return gradeZap(version, roles, alerts);

@@ -28,7 +28,7 @@ fetch zap 422ef5424c291a6ed7154894e83df3f4e6fbad511465c0ceaf0fc47b0eb24a58 \
 if [ ! -d "$T/clamav" ]; then
   tmp=$(mktemp -d "$T/.new.XXXXXX")
   packages=(clamav clamav-freshclam clamav-base)
-  packages+=($(apt-cache depends clamav | sed -n 's/^ *의존: \(libclamav[0-9].*\)/\1/p;s/^ *Depends: \(libclamav[0-9].*\)/\1/p' | sort -u))
+  packages+=($(LC_ALL=C apt-cache depends clamav | sed -n 's/^ *Depends: \(libclamav[0-9]*\)$/\1/p' | sort -u))
   (cd "$tmp" && apt-get download "${packages[@]}")
   for deb in "$tmp"/*.deb; do dpkg-deb -x "$deb" "$tmp/out"; done
   mv "$tmp/out" "$T/clamav"
