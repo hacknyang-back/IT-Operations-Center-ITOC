@@ -113,6 +113,7 @@ export const users = pgTable(
       .references(() => employees.id),
     passwordHash: text().notNull(),
     mustChangePassword: boolean().notNull().default(true),
+    temporaryPasswordExpiresAt: tstz(), // 관리자가 준 임시 비밀번호의 기한. 본인이 바꾸면 비운다.
     isActive: boolean().notNull().default(true),
     failedLoginCount: integer().notNull().default(0),
     lockedUntil: tstz(),

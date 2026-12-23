@@ -2,7 +2,10 @@ import type { FastifyPluginAsyncZod } from '@fastify/type-provider-zod';
 import { errorResponse, healthResponse } from '@itoc/shared';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { z } from 'zod';
-import { buildTestApp } from './helpers.ts';
+import { buildApp } from '../src/app.ts';
+import { users } from '../src/db/schema.ts';
+import { logger } from '../src/lib/logger.ts';
+import { buildTestApp, testOptions } from './helpers.ts';
 
 describe('공통 처리', () => {
   const app = buildTestApp();
@@ -63,6 +66,43 @@ describe('공통 처리', () => {
     expect(res.statusCode).toBe(500);
     expect(res.body).not.toContain('비밀');
     expect(errorResponse.parse(res.json()).error.code).toBe('INTERNAL_ERROR');
+  });
+});
+
+it('서버 로그에는 원인을 찾을 값만 남고 저장하려던 내용은 남지 않는다', async () => {
+  const lines: string[] = [];
+  const stream = { write: (line: string) => void lines.push(line) };
+  const app = buildApp(testOptions, { logger: { ...logger, stream } });
+  const fail = (url: string, work: () => Promise<unknown>) =>
+    app.register(async (scope) => {
+      scope.get(url, { config: { access: 'public' } }, work);
+    });
+  // 열거형에 없는 값과 NOT NULL 위반: PostgreSQL 문구와 detail에 값이 들어간다.
+  const values = { loginId: '민감한-아이디', name: '민감한-이름', passwordHash: '민감한-해시' };
+  fail('/enum', () => app.db.insert(users).values({ ...values, role: '민감한-역할' as 'ADMIN' }));
+  fail('/null', () => app.db.insert(users).values({ ...values, role: null as never }));
+  fail('/plain', async () => {
+    throw new Error('일반 오류', { cause: new Error('원인') });
+  });
+  for (const url of ['/enum', '/null', '/plain'])
+    expect((await app.inject(url)).statusCode).toBe(500);
+  await app.close();
+
+  const logs = lines.map((l) => JSON.parse(l) as { level: number; msg: string; err?: object });
+  const errors = logs.filter((l) => l.level === 50);
+  expect(errors).toHaveLength(3);
+  expect(lines.join('')).not.toContain('민감한');
+  expect(errors[0]?.err).toMatchObject({
+    query: expect.stringContaining('insert into "users"'),
+    cause: { code: '22P02' },
+  });
+  expect(errors[1]?.err).toMatchObject({
+    cause: { code: '23502', table: 'users', column: 'role' },
+  });
+  expect(errors[2]?.err).toMatchObject({
+    message: '일반 오류',
+    cause: { message: '원인' },
+    stack: expect.stringContaining('app.test.ts'),
   });
 });
 

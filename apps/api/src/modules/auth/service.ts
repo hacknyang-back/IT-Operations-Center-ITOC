@@ -9,7 +9,7 @@ import { and, eq, isNull, lte, ne, or, sql } from 'drizzle-orm';
 import type { FastifyRequest } from 'fastify';
 import type { Db } from '../../db/client.ts';
 import { sessions, users } from '../../db/schema.ts';
-import { writeAudit } from '../../lib/audit.ts';
+import { userAgent, writeAudit } from '../../lib/audit.ts';
 import { AppError } from '../../lib/errors.ts';
 import { hashPassword, verifyPassword } from '../../lib/password.ts';
 import { createSession, requireSession } from '../../plugins/auth.ts';
@@ -21,6 +21,9 @@ const dummyHash = await hashPassword('존재하지 않는 계정');
 const invalidCredentials = () => new AppError('INVALID_CREDENTIALS');
 const isLocked = (user: { lockedUntil: Date | null }) =>
   user.lockedUntil !== null && user.lockedUntil > new Date();
+
+/** 비밀번호를 확인하는 사이에 다른 시도가 계정을 잠갔는지 저장할 때 다시 본다. */
+const notLocked = or(isNull(users.lockedUntil), lte(users.lockedUntil, sql`now()`));
 
 async function recordFailure(
   db: Db,
@@ -64,6 +67,15 @@ export async function login(db: Db, req: FastifyRequest, { loginId, password }: 
     await recordFailure(db, req, user.id, 'LOGIN_FAIL');
     throw invalidCredentials();
   }
+  if (user.temporaryPasswordExpiresAt && user.temporaryPasswordExpiresAt <= new Date()) {
+    await writeAudit(db, req, {
+      action: 'LOGIN_FAIL',
+      entityType: 'user',
+      entityId: user.id,
+      after: { reason: 'TEMPORARY_PASSWORD_EXPIRED' },
+    });
+    throw new AppError('TEMPORARY_PASSWORD_EXPIRED');
+  }
 
   const session = await db.transaction(async (tx) => {
     // 비밀번호를 확인하는 사이에 잠금·비활성화·비밀번호 변경이 있었다면 세션을 만들지 않는다.
@@ -75,7 +87,7 @@ export async function login(db: Db, req: FastifyRequest, { loginId, password }: 
           eq(users.id, user.id),
           eq(users.isActive, true),
           eq(users.passwordHash, user.passwordHash),
-          or(isNull(users.lockedUntil), lte(users.lockedUntil, sql`now()`)),
+          notLocked,
         ),
       )
       .returning({ id: users.id });
@@ -86,7 +98,7 @@ export async function login(db: Db, req: FastifyRequest, { loginId, password }: 
       entityId: user.id,
       actor: user,
     });
-    return createSession(tx, user.id, { ip: req.ip, userAgent: req.headers['user-agent'] });
+    return createSession(tx, user.id, { ip: req.ip, userAgent: userAgent(req) });
   });
   return { ...session, user };
 }
@@ -101,6 +113,7 @@ export async function logout(db: Db, req: FastifyRequest) {
 
 export async function changePassword(db: Db, req: FastifyRequest, body: ChangePasswordRequest) {
   const { id: sessionId, user } = requireSession(req);
+  if (body.newPassword === body.currentPassword) throw new AppError('PASSWORD_UNCHANGED');
   const [row] = await db
     .select({ passwordHash: users.passwordHash, lockedUntil: users.lockedUntil })
     .from(users)
@@ -111,9 +124,6 @@ export async function changePassword(db: Db, req: FastifyRequest, body: ChangePa
     await recordFailure(db, req, user.id, 'PASSWORD_CHANGE_FAIL');
     throw mismatch;
   }
-  if (body.newPassword === body.currentPassword) {
-    throw new AppError('PASSWORD_UNCHANGED');
-  }
   const passwordHash = await hashPassword(body.newPassword);
   await db.transaction(async (tx) => {
     const changed = await tx
@@ -121,12 +131,13 @@ export async function changePassword(db: Db, req: FastifyRequest, body: ChangePa
       .set({
         passwordHash,
         mustChangePassword: false,
+        temporaryPasswordExpiresAt: null,
         failedLoginCount: 0,
         version: sql`${users.version} + 1`,
       })
-      .where(and(eq(users.id, user.id), eq(users.passwordHash, row.passwordHash)))
+      .where(and(eq(users.id, user.id), eq(users.passwordHash, row.passwordHash), notLocked))
       .returning({ id: users.id });
-    if (changed.length === 0) throw mismatch; // 그 사이 다른 곳에서 비밀번호가 바뀌었다.
+    if (changed.length === 0) throw mismatch; // 그 사이 다른 곳에서 비밀번호가 바뀌었거나 계정이 잠겼다.
     await tx.delete(sessions).where(and(eq(sessions.userId, user.id), ne(sessions.id, sessionId)));
     await writeAudit(tx, req, { action: 'PASSWORD_CHANGE', entityType: 'user', entityId: user.id });
   });

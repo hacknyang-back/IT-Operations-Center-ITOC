@@ -1,4 +1,8 @@
-import type { createUserRequest, updateUserRequest } from '@itoc/shared';
+import {
+  type createUserRequest,
+  TEMPORARY_PASSWORD_HOURS,
+  type updateUserRequest,
+} from '@itoc/shared';
 import { and, asc, count, desc, eq } from 'drizzle-orm';
 import type { FastifyRequest } from 'fastify';
 import type { z } from 'zod';
@@ -35,6 +39,16 @@ const selectUsers = (db: Pick<Db, 'select'>) =>
     .leftJoin(tickets, and(eq(tickets.assigneeId, users.id), isOpenTicket()))
     .groupBy(users.id, employees.id)
     .$dynamic();
+
+async function newTemporaryPassword() {
+  const temporaryPassword = newAccessCode();
+  const credentials = {
+    passwordHash: await hashPassword(temporaryPassword),
+    mustChangePassword: true,
+    temporaryPasswordExpiresAt: new Date(Date.now() + TEMPORARY_PASSWORD_HOURS * 3_600_000),
+  };
+  return { temporaryPassword, credentials };
+}
 
 /** IT팀 계정은 몇 명뿐이라 나누어 보내지 않는다. */
 export const listUsers = (db: Db) =>
@@ -76,13 +90,12 @@ export async function createUser(
   req: FastifyRequest,
   body: z.output<typeof createUserRequest>,
 ) {
-  const temporaryPassword = newAccessCode();
-  const passwordHash = await hashPassword(temporaryPassword);
+  const { temporaryPassword, credentials } = await newTemporaryPassword();
   return db.transaction(async (tx) => {
     await lockAdmins(tx, req);
     const [row] = await tx
       .insert(users)
-      .values({ ...body, passwordHash })
+      .values({ ...body, ...credentials })
       .returning({ id: users.id });
     if (!row) throw new Error('계정을 저장하지 못했습니다.');
     await writeAudit(tx, req, {
@@ -127,8 +140,7 @@ export function updateUser(
 
 /** 새 임시 비밀번호를 준다. 잠금을 풀고, 열려 있던 로그인은 모두 끊는다. */
 export async function resetPassword(db: Db, req: FastifyRequest, userId: number, version: number) {
-  const temporaryPassword = newAccessCode();
-  const passwordHash = await hashPassword(temporaryPassword);
+  const { temporaryPassword, credentials } = await newTemporaryPassword();
   return db.transaction(async (tx) => {
     const me = await lockAdmins(tx, req);
     const { loginId } = await lockUser(tx, userId, version);
@@ -136,8 +148,7 @@ export async function resetPassword(db: Db, req: FastifyRequest, userId: number,
     await tx
       .update(users)
       .set({
-        passwordHash,
-        mustChangePassword: true,
+        ...credentials,
         failedLoginCount: 0,
         lockedUntil: null,
         version: version + 1,

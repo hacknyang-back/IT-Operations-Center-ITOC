@@ -69,7 +69,7 @@ describe('로그인', () => {
     expect(sessionResponse.parse(res.json()).user).toMatchObject({ id: user.id, role: 'AGENT' });
     expect(res.body).not.toContain('argon2');
     const [cookie] = res.cookies;
-    expect(cookie).toMatchObject({ httpOnly: true, secure: true, sameSite: 'Lax', path: '/' });
+    expect(cookie).toMatchObject({ httpOnly: true, secure: true, sameSite: 'Strict', path: '/' });
     const [row] = await app.db.select().from(sessions).where(eq(sessions.userId, user.id));
     expect(row?.id).not.toBe(cookie?.value);
     expect(await auditActions()).toEqual(['LOGIN']);
@@ -127,6 +127,50 @@ describe('로그인', () => {
     });
     expect((await pending)?.statusCode).toBe(401);
     expect(await app.db.select().from(sessions).where(eq(sessions.userId, user.id))).toEqual([]);
+  });
+
+  it('긴 브라우저 이름은 줄여서 저장한다', async () => {
+    const headers = { 'user-agent': 'A'.repeat(5000) };
+    const res = await app.inject({
+      method: 'POST',
+      url: '/api/auth/login',
+      payload: { loginId: user.loginId, password: PASSWORD },
+      remoteAddress: `10.9.0.${ip}`,
+      headers,
+    });
+    expect(res.statusCode).toBe(200);
+    const [session] = await app.db.select().from(sessions).where(eq(sessions.userId, user.id));
+    const [log] = await app.db
+      .select()
+      .from(auditLogs)
+      .where(and(eq(auditLogs.action, 'LOGIN'), eq(auditLogs.entityId, String(user.id))));
+    expect([session?.userAgent?.length, log?.userAgent?.length]).toEqual([300, 300]);
+  });
+
+  it('임시 비밀번호는 정한 시각까지만 쓸 수 있고, 바꾼 비밀번호에는 기한이 없다', async () => {
+    const until = (ms: number) =>
+      app.db
+        .update(users)
+        .set({ temporaryPasswordExpiresAt: new Date(Date.now() + ms), mustChangePassword: true })
+        .where(eq(users.id, user.id));
+    await until(-1000);
+    const expired = await login(user.loginId, PASSWORD);
+    expect(expired.statusCode).toBe(401);
+    expect(expired.json().error.code).toBe('TEMPORARY_PASSWORD_EXPIRED');
+    expect((await login(user.loginId, '틀림')).json().error.code).toBe('INVALID_CREDENTIALS');
+    expect(await app.db.select().from(sessions).where(eq(sessions.userId, user.id))).toEqual([]);
+
+    await until(60_000);
+    expect((await login(user.loginId, PASSWORD)).statusCode).toBe(200);
+    const res = await app.inject({
+      method: 'POST',
+      url: '/api/auth/change-password',
+      headers: await sessionHeaders(app.db, user.id),
+      payload: { currentPassword: PASSWORD, newPassword: '새로운-비밀번호-2' },
+      remoteAddress: `10.9.0.${ip}`,
+    });
+    expect(res.statusCode).toBe(204);
+    expect(await reload()).toMatchObject({ temporaryPasswordExpiresAt: null });
   });
 
   it('속도 제한 해제는 시험 서버에서만 켤 수 있다', async () => {
@@ -245,6 +289,27 @@ describe('비밀번호 변경', () => {
     expect((await change(headers, PASSWORD, '새로운-비밀번호-2')).statusCode).toBe(400);
     expect((await reload())?.passwordHash).toBe(passwordHash);
     expect(await auditActions()).toContain('ACCOUNT_LOCK');
+  });
+
+  it('같은 비밀번호로는 현재 비밀번호를 확인하지 않고 거부한다', async () => {
+    const headers = await sessionHeaders(app.db, user.id);
+    const res = await change(headers, '틀렸지만-새것과-같음', '틀렸지만-새것과-같음');
+    expect(res.json().error.code).toBe('PASSWORD_UNCHANGED');
+    expect((await reload())?.failedLoginCount).toBe(0);
+  });
+
+  it('현재 비밀번호를 확인하는 사이에 잠기면 바꾸지 않는다', async () => {
+    const headers = await sessionHeaders(app.db, user.id);
+    let pending: ReturnType<typeof change> | undefined;
+    await app.db.transaction(async (tx) => {
+      const lockedUntil = new Date(Date.now() + 600_000);
+      await tx.update(users).set({ lockedUntil }).where(eq(users.id, user.id));
+      pending = change(headers, PASSWORD, '새로운-비밀번호-2');
+      void pending.then(() => undefined);
+      await tx.execute(sql`select pg_sleep(0.5)`);
+    });
+    expect((await pending)?.statusCode).toBe(400);
+    expect((await reload())?.passwordHash).toBe(passwordHash);
   });
 
   it.each([

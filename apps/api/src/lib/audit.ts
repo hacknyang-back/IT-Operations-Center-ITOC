@@ -3,6 +3,9 @@ import type { FastifyRequest } from 'fastify';
 import type { Db } from '../db/client.ts';
 import { auditLogs } from '../db/schema.ts';
 
+/** 보내는 쪽이 정하는 값이라 길이를 제한한다. */
+export const userAgent = (req: FastifyRequest) => req.headers['user-agent']?.slice(0, 300);
+
 interface AuditEntry {
   action: AuditAction;
   entityType?: AuditEntity;
@@ -22,7 +25,7 @@ export async function writeAudit(db: Pick<Db, 'insert'>, req: FastifyRequest, en
     actorId: actor?.id,
     actorRole: actor?.role,
     ipAddress: req.ip,
-    userAgent: req.headers['user-agent'],
+    userAgent: userAgent(req),
     requestId: req.id,
   });
 }

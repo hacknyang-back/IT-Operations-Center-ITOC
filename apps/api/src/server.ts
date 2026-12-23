@@ -1,5 +1,6 @@
 import { buildApp } from './app.ts';
 import { config } from './config.ts';
+import { logger } from './lib/logger.ts';
 import { deleteExpiredRequesterSessions } from './modules/intake/access.ts';
 import { autoCloseTickets } from './modules/tickets/service.ts';
 
@@ -11,7 +12,7 @@ const app = buildApp(
     cookieSecure: config.COOKIE_SECURE,
     rateLimitOff: config.RATE_LIMIT_OFF,
   },
-  { logger: true },
+  { logger },
 );
 
 for (const signal of ['SIGINT', 'SIGTERM'] as const) {
@@ -34,7 +35,7 @@ app.addHook('onClose', async () => clearInterval(timer));
 try {
   await app.listen({ host: config.APP_HOST, port: config.PORT });
 } catch (err) {
-  app.log.error(err);
+  app.log.error(err, '기동 실패');
   await app.close();
   process.exitCode = 1;
 }

@@ -85,14 +85,14 @@ export function buildApp(
     const blocked = constraint && CONSTRAINT_ERRORS[constraint];
     if (blocked) return send(blocked);
     if (isBusy(err)) {
-      req.log.warn(err);
+      req.log.warn(err, '잠시 처리하지 못함');
       return send('BUSY');
     }
     const status = err.statusCode ?? 500;
     if (status === 429) return send('TOO_MANY_REQUESTS');
     if (status === 413) return send('FILE_TOO_LARGE');
     if (status >= 400 && status < 500) return send('BAD_REQUEST');
-    req.log.error(err);
+    req.log.error(err, '처리하지 못한 오류');
     return send('INTERNAL_ERROR');
   });
 

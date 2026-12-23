@@ -1,4 +1,9 @@
-import { temporaryPasswordResponse, USER_ROLES, type UserListItem } from '@itoc/shared';
+import {
+  TEMPORARY_PASSWORD_HOURS,
+  temporaryPasswordResponse,
+  USER_ROLES,
+  type UserListItem,
+} from '@itoc/shared';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { useState } from 'react';
@@ -180,7 +185,9 @@ function Issued({ loginId, password }: { loginId: string; password: string }) {
           ],
         ]}
       />
-      <p className="hn-guard warn text-sm">{t('users.temporaryHint')}</p>
+      <p className="hn-guard warn text-sm">
+        {t('users.temporaryHint', { hours: TEMPORARY_PASSWORD_HOURS })}
+      </p>
     </div>
   );
 }

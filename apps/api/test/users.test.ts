@@ -160,6 +160,13 @@ describe('사용자 관리', () => {
     expect((await send('GET', '/api/auth/me', undefined, theirs)).statusCode).toBe(401);
     expect((await login(target.loginId, temporaryPassword)).statusCode).toBe(200);
     expect(await find(target.id)).toMatchObject({ mustChangePassword: true, lockedUntil: null });
+    const [{ expiresAt } = { expiresAt: null }] = await db
+      .select({ expiresAt: users.temporaryPasswordExpiresAt })
+      .from(users)
+      .where(eq(users.id, target.id));
+    const hours = ((expiresAt?.getTime() ?? 0) - Date.now()) / 3_600_000;
+    expect(hours).toBeGreaterThan(23.9);
+    expect(hours).toBeLessThanOrEqual(24);
 
     // 임시 비밀번호와 해시는 감사 로그 어디에도 없다.
     const [row] = await db.select().from(users).where(eq(users.id, target.id));
