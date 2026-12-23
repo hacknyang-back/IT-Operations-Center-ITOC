@@ -2,7 +2,7 @@
 
 구현된 기능만 등록한다. 실측은 실제 앱을 브라우저로 직접 조작해 확인한 것으로, 자동 테스트와 따로 센다. 지금까지의 실측은 시험 DB(`itoc_test`)의 예시 데이터로 했고, 적힌 커밋 시점의 결과다. Phase 7에서 최종 커밋으로 전수 실측한다.
 
-요약(2026-12-17): 기능 46개 중 27개 실측 PASS, 19개 NOT TESTED. 자동 테스트는 화면·API 기능 39개에 모두 있고, 운영 기능 4개는 예행 스크립트로 확인한다.
+요약(2026-12-23): 기능 47개 중 27개 실측 PASS, 20개 NOT TESTED. 자동 테스트는 화면·API 기능 40개에 모두 있고, 운영 기능 4개는 예행 스크립트로 확인한다.
 
 | ID | 기능 | 역할 | 화면 경로 | API | 자동 테스트 | 실측 판정 | 날짜·커밋 | 비고 |
 |---|---|---|---|---|---|---|---|---|
@@ -44,6 +44,7 @@
 | F-USR-01 | IT팀 계정 등록·수정·사용 중지, 임시 비밀번호 초기화 | 관리자 | /users | /api/users, …/reset-password | users.test.ts, e2e/admin.spec.ts | NOT TESTED |  |  |
 | F-AUD-02 | 감사 로그 조회 (기간·행위·행위자·대상, 변경 전후) | 팀장·관리자 | /audit | GET /api/audit-logs | users.test.ts, e2e/admin.spec.ts | NOT TESTED |  |  |
 | F-AUD-01 | 로그인·대장 변경·보고서 출력 감사 기록 | 시스템 | /audit | 없음 | auth.test.ts, constraints.test.ts, reports.test.ts | PASS | 2026-12-16 · 63be5bd | 실측은 로그인 기록만 |
+| F-SYS-02 | 다른 사람이 먼저 바꾼 내용 알림(장비·서브넷·VLAN·IP·직원·부서·계정·요청) | IT팀 | 각 수정 창 | 수정 API의 `version` | concurrency.test.ts, e2e/together.spec.ts | NOT TESTED |  | 자동 시험은 브라우저 두 개로 실행. 두 사람·두 PC는 TO_VERIFY |
 | F-SYS-01 | 서버 장애 안내와 다시 시도 | 전체 | 모든 화면 | GET /api/auth/me | e2e/auth.spec.ts | NOT TESTED |  |  |
 | F-SEC-01 | Security & Trust 요약 (판정 집계, 빌드 불일치 경고) | 전체 | /trust | GET /security-trust.json | trust.spec.ts, scripts/security/trust.test.ts | NOT TESTED |  | 자동 테스트(E2E)와 화면 감사는 통과. 브라우저로 직접 조작한 실측은 아직 안 함 |
 | F-SEC-02 | Security & Trust 상세 (분야별 근거, 수정 이력, 남은 위험) | 팀장·관리자 | /security | GET /security-trust.json | e2e/trust.spec.ts | NOT TESTED |  | 자동 테스트(E2E)와 화면 감사는 통과. 브라우저로 직접 조작한 실측은 아직 안 함 |
@@ -61,3 +62,8 @@
 | D-2 | 낮음 | PDF 보고서에서 표가 쪽을 넘으면 합계 행이 쪽마다 반복되어 그 쪽의 합처럼 보임 | 실측 | `596a26b` |
 | D-3 | 높음 | 운영 nginx에서 장비 상세 `/assets/:id`를 새로고침하면 404. 빌드 파일 폴더와 주소가 겹침 | E2E ④ (운영 설정으로 실행) | `cb296b8` |
 | D-4 | 낮음 | Zod가 eval을 시험해 CSP 위반이 콘솔에 남음 | UI 감사 (운영 설정으로 실행) | `cb296b8` |
+| D-5 | 중간 | 같은 이름의 접수를 동시에 보내면 중복 확인과 횟수 제한을 모두 통과함 | 동시 작업 시험 | `a56abf8` |
+| D-6 | 중간 | 겹치는 IP·서브넷을 동시에 등록하면 DB 교착으로 500 오류 | 동시 작업 시험 | `a56abf8` |
+| D-7 | 높음 | 수정 창을 연 사이 다른 사람이 저장한 내용을, 오류를 보고 한 번 더 누르면 모르고 덮어씀 | 두 사람 E2E | `71c9dd3` |
+| D-8 | 중간 | 확인코드를 동시에 재발급하면 이미 못 쓰는 코드를 안내하게 됨 | 동시 작업 시험 | `a56abf8` |
+| D-9 | 중간 | 네트워크 장비를 수정하면 사용 중지된 관리 담당자가 지워짐 | 독립 검토 | `9e38234` |

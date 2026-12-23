@@ -186,3 +186,87 @@ test('다른 탭에서 다시 로그인해도 열어 둔 탭에서 한 번 더 �
   await submit.click();
   await expect(first.getByLabel('제목')).toHaveValue('');
 });
+
+test('권한이 다른 사람으로 다시 로그인하면, 열어 둔 탭은 저장하지 않고 새로 연다', async ({
+  browser,
+}) => {
+  const first = await newPerson(browser);
+  await first.goto('/login');
+  await fillLogin(first, 'admin');
+  await expect(first.getByRole('heading', { level: 1, name: '대시보드' })).toBeVisible();
+  await first.goto('/assets');
+  await first.locator('tbody a').first().click();
+  await first.getByRole('button', { name: '정보 수정' }).click();
+  await first.getByLabel('비고').fill('관리자가 적던 비고');
+
+  const second = await first.context().newPage();
+  await second.goto('/tickets');
+  await second.getByRole('button', { name: '로그아웃' }).click();
+  await expect(second).toHaveURL(/\/login/);
+  await fillLogin(second, 'agent01');
+  await expect(second.getByRole('heading', { level: 1, name: '대시보드' })).toBeVisible();
+
+  await first.getByRole('button', { name: '저장', exact: true }).click();
+  await expect(first.getByRole('button', { name: '정보 수정' })).toHaveCount(0);
+  await expect(first.getByLabel('비고')).toHaveCount(0);
+  await expect(first.getByText('담당자 A').first()).toBeVisible();
+  await expect(first.getByText('관리자가 적던 비고')).toHaveCount(0);
+});
+
+test('다른 탭에서 다시 로그인한 뒤에도 첨부를 한 번 더 고르면 올라간다', async ({ browser }) => {
+  const first = await newPerson(browser);
+  await first.goto('/login');
+  await fillLogin(first, 'agent01');
+  await expect(first.getByRole('heading', { level: 1, name: '대시보드' })).toBeVisible();
+  await first.goto('/tickets?status=IN_PROGRESS');
+  await first.locator('tbody a').first().click();
+  const attachments = panel(first, '첨부 파일');
+  await expect(attachments).toBeVisible();
+
+  const second = await first.context().newPage();
+  await second.goto('/tickets');
+  await second.getByRole('button', { name: '로그아웃' }).click();
+  await expect(second).toHaveURL(/\/login/);
+  await fillLogin(second, 'agent01');
+  await expect(second.getByRole('heading', { level: 1, name: '대시보드' })).toBeVisible();
+
+  const file = { name: 'again.txt', mimeType: 'text/plain', buffer: Buffer.from('다시 올림') };
+  await attachments.locator('input[type=file]').setInputFiles(file);
+  await expect(attachments.getByRole('alert')).toBeVisible();
+  await attachments.locator('input[type=file]').setInputFiles(file);
+  await expect(attachments.getByRole('link', { name: 'again.txt' })).toBeVisible();
+  await expect(attachments.getByRole('alert')).toHaveCount(0);
+});
+
+test('사용 중지된 관리 담당자는, 네트워크 장비의 다른 항목을 고쳐도 지워지지 않는다', async ({
+  browser,
+}) => {
+  const page = await signIn(browser, 'admin');
+  const api = page.context().request;
+  const { csrfToken } = await (await api.get('/api/auth/me')).json();
+  const headers = { 'x-csrf-token': csrfToken };
+  const { items } = await (await api.get('/api/assets?type=SWITCH')).json();
+  const device = async () => (await api.get(`/api/assets/${items[0].id}`)).json();
+  const { managerId } = (await device()).network;
+  const setActive = async (isActive: boolean) => {
+    const users = await (await api.get('/api/users')).json();
+    const { name, role, employeeId, version } = users.find((u: { id: number }) => u.id === managerId);
+    const data = { name, role, employeeId, isActive, version };
+    const res = await api.patch(`/api/users/${managerId}`, { headers, data });
+    expect(res.ok(), await res.text()).toBe(true);
+  };
+  await setActive(false);
+  try {
+    await page.goto(`/assets/${items[0].id}`);
+    await page.getByRole('button', { name: '정보 수정' }).click();
+    await page.getByLabel('비고').fill('관리 담당자는 그대로');
+    const save = page.getByRole('button', { name: '저장', exact: true });
+    await save.click();
+    await expect(save).toHaveCount(0);
+    const saved = await device();
+    expect(saved.notes).toBe('관리 담당자는 그대로');
+    expect(saved.network.managerId).toBe(managerId);
+  } finally {
+    await setActive(true);
+  }
+});

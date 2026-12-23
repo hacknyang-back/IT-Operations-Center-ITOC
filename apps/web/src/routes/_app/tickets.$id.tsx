@@ -33,7 +33,7 @@ import { Facts, NAME, Panel } from '@/components/panel';
 import { type Option, SearchSelect } from '@/components/search-select';
 import { StaleNotice } from '@/components/stale-notice';
 import { Due, PriorityBadge, StatusBadge, Time, type Transition } from '@/components/ticket-bits';
-import { apiSend } from '@/lib/api';
+import { apiSend, isSessionError } from '@/lib/api';
 import { uploadFiles } from '@/lib/files';
 import {
   formatBytes,
@@ -869,7 +869,13 @@ function WorkLogs({ ticket }: { ticket: TicketDetail }) {
 function Attachments({ ticket }: { ticket: TicketDetail }) {
   const { t } = useTranslation('tickets');
   const upload = useMutation({
-    mutationFn: (files: File[]) => uploadFiles(`/api/tickets/${ticket.id}/attachments`, files),
+    mutationFn: async (files: File[]) => {
+      const failed = await uploadFiles(`/api/tickets/${ticket.id}/attachments`, files);
+      // 다른 탭에서 다시 로그인했으면 실패로 끝내 세션을 새로 맞춘다. 다시 고르면 올라간다.
+      const session = failed.find((f) => isSessionError(f.error));
+      if (session) throw session.error;
+      return failed;
+    },
   });
   return (
     <Panel title={t('attachments.title')} icon={Paperclip}>
@@ -896,6 +902,7 @@ function Attachments({ ticket }: { ticket: TicketDetail }) {
           />
         )}
         {upload.data && <FailedFiles files={upload.data} />}
+        <FormError error={upload.error} />
       </div>
     </Panel>
   );

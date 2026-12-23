@@ -12,6 +12,14 @@ export class ApiError extends Error {
   }
 }
 
+/**
+ * 이 탭이 아는 로그인과 서버의 로그인이 달라졌을 수 있는 오류. 다른 탭에서 권한이 다른 사람으로
+ * 로그인하면 서버가 토큰보다 권한을 먼저 보고 거부하므로 FORBIDDEN도 넣는다.
+ */
+export const isSessionError = (err: unknown): err is ApiError =>
+  err instanceof ApiError &&
+  ['UNAUTHENTICATED', 'CSRF_INVALID', 'FORBIDDEN', 'PASSWORD_CHANGE_REQUIRED'].includes(err.code);
+
 /** 현재 언어로 된 오류 문구. 예상하지 못한 오류의 내부 메시지는 보여 주지 않는다. */
 export function errorText(err: unknown): string {
   if (!(err instanceof ApiError)) return i18n.t('unknownError');

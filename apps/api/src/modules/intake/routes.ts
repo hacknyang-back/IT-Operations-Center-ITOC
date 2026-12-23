@@ -170,8 +170,10 @@ export const intakeRoutes: FastifyPluginAsyncZod<AuthOptions & { attachmentDir: 
     '/tickets/:ticketNo/transitions',
     { config: limited(60), schema: { params, body: requesterTransition, response: noContent } },
     async (req, reply) => {
-      const ticketId = await myTicketId(db, req, req.params.ticketNo);
-      await transition(db, 'REQUESTER', ticketId, req.body);
+      const { ticketNo: no } = req.params;
+      await transition(db, 'REQUESTER', await myTicketId(db, req, no), req.body, (tx) =>
+        myTicketId(tx, req, no),
+      );
       return reply.code(204).send(null);
     },
   );

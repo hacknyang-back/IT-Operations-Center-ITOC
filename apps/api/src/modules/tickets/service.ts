@@ -400,9 +400,11 @@ export function transition(
   actor: Actor,
   ticketId: number,
   { to, reason, resolution, version }: z.output<typeof transitionRequest>,
+  recheck?: Recheck,
 ) {
   return db.transaction(async (tx) => {
     const ticket = await lockVersion(tx, actor, ticketId, version);
+    await recheck?.(tx);
     const role = actor === 'REQUESTER' ? 'REQUESTER' : 'STAFF';
     const allowed = findTransition(ticket.kind, ticket.status, to, role);
     if (!allowed) throw new AppError('TRANSITION_NOT_ALLOWED');

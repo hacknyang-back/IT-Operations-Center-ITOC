@@ -6,7 +6,7 @@
   <p><em>A self-hosted IT operations center for a 200-person company: login-free help requests for employees,<br>
   and one workspace for tickets, assets, IP addresses and reports for the IT team.</em></p>
   <p>
-    <a href="https://github.com/hacknyang-back/IT-Operations-Center-ITOC/releases/tag/v1.0.0"><img src="https://img.shields.io/badge/version-1.0.0-5B5FEF" alt="버전 1.0.0"></a>
+    <a href="https://github.com/hacknyang-back/IT-Operations-Center-ITOC/releases/tag/v1.1.0"><img src="https://img.shields.io/badge/version-1.1.0-5B5FEF" alt="버전 1.1.0"></a>
     <img src="https://img.shields.io/badge/Ubuntu-22.04_LTS-E95420?logo=ubuntu&logoColor=white" alt="Ubuntu 22.04 LTS">
     <img src="https://img.shields.io/badge/Node.js-26-5FA04E?logo=nodedotjs&logoColor=white" alt="Node.js 26">
     <img src="https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black" alt="React 19">
@@ -29,6 +29,7 @@
 | **장비 대장** | PC·노트북·프린터·서버·네트워크 장비의 지급, 회수, 이력을 남기고 CSV로 한꺼번에 등록합니다. |
 | **IP·VLAN·서브넷 대장** | 주소 맵과 빈 IP 추천을 제공합니다. 중복 IP와 서브넷 겹침은 데이터베이스가 막습니다. 대장에 등록된 데이터 기준이며 실제 네트워크를 탐지하지 않습니다. |
 | **대시보드와 보고서** | 모든 숫자에서 근거 목록을 열 수 있고, 같은 계산으로 Excel·CSV·PDF를 만듭니다. |
+| **함께 쓰기** | 같은 장비·IP·요청을 여러 명이 고치면 먼저 저장된 내용을 알려 주고, 모르고 덮어쓰지 않게 합니다. |
 | **권한과 감사 로그** | IT 담당자·팀장·관리자의 권한을 서버에서 검사합니다. 감사 로그는 수정하거나 지울 수 없습니다. |
 | **화면 4모드와 한국어/English** | Ember와 클래식 레이아웃을 라이트·다크로 바꿔 씁니다. |
 | **운영 도구** | 설치, 실패하면 되돌아가는 업그레이드, 매일 백업, 복원 시험, 점검 명령 `itoc doctor`를 제공합니다. |
@@ -71,7 +72,7 @@ flowchart LR
   </tr>
 </table>
 
-모두 v1.0.0을 예시 데이터로 실행해 찍은 실제 화면입니다. IP는 예시용 사설 대역입니다.
+예시 데이터로 실행해 찍은 실제 화면입니다(v1.0.0에서 촬영, v1.1.0에서도 배치는 같습니다). IP는 예시용 사설 대역입니다.
 
 ## 시스템 구조
 
@@ -94,7 +95,7 @@ Ubuntu 서버 한 대에서 모두 동작하며, 실행 중에 외부 CDN·웹�
 | 서버 | Node.js 26, Fastify 5, Zod, Drizzle ORM |
 | 데이터 | PostgreSQL 18 (EXCLUDE 제약, 트리거) |
 | 운영 | systemd, nginx, ufw, 사내 CA 인증서 |
-| 검사 | Vitest, Playwright, axe, oxlint, Semgrep, Gitleaks, OWASP ZAP, ClamAV |
+| 검사 | Vitest, Playwright, axe, k6, oxlint, Semgrep, Gitleaks, OWASP ZAP, ClamAV |
 
 ```text
 apps/api          서버: 요청·자산·네트워크·보고서 모듈과 테스트
@@ -103,6 +104,7 @@ packages/shared   서버와 화면이 함께 쓰는 권한표·상태 변경표�
 db/migrations     데이터베이스 구조 변경 이력
 deploy            설치·업그레이드·백업·복원 스크립트, nginx·systemd 설정
 e2e, scripts      브라우저 시험, 묶음 제작, 보안 점검
+perf              동시 사용자 부하 시험
 docs              설계·운영·학습 문서
 ```
 
@@ -176,7 +178,7 @@ Claude CLI로 이어서 개발하기: `cd ~/itoc && claude`를 실행하고 "PRO
 
 ## 다운로드와 라이선스
 
-- **받기**: [v1.0.0 Release](https://github.com/hacknyang-back/IT-Operations-Center-ITOC/releases/tag/v1.0.0) — 소스 묶음과 SHA-256 체크섬. 설치는 위의 `git clone` 방법을 씁니다.
+- **받기**: [v1.1.0 Release](https://github.com/hacknyang-back/IT-Operations-Center-ITOC/releases/tag/v1.1.0) — 소스 묶음과 SHA-256 체크섬. 설치는 위의 `git clone` 방법을 씁니다.
 - **라이선스**: [Apache License 2.0](LICENSE). 포함된 공통 디자인과 글꼴의 라이선스는 [NOTICE](NOTICE)에 있습니다.
 - **저작권**: Copyright 2026 HackNyang
 
@@ -185,5 +187,6 @@ Claude CLI로 이어서 개발하기: `cd ~/itoc && claude`를 실행하고 "PRO
 | [운영 안내](docs/OPERATIONS.md) | 설치, 업그레이드, 백업·복원, 장애 대응 |
 | [학생 프로젝트 안내서](docs/STUDENT_PROJECT_GUIDE.md) | 학습 순서, 포트폴리오, 면접 |
 | [설계](docs/DESIGN.md) · [결정 기록](docs/DECISIONS.md) | 데이터 구조, 권한, 지표와 그렇게 정한 이유 |
+| [직접 확인할 것](docs/TO_VERIFY.md) | 자동 시험으로 확인하지 못한 것과 알려진 한계 |
 | [기능 목록](docs/FEATURE_INVENTORY.md) | 기능별 화면·API·테스트 |
 | [변경 기록](CHANGELOG.md) · [프로젝트 상태](PROJECT_STATUS.md) · [개발 기록](DEV_LOG.md) | 릴리스 내용과 개발 과정 |

@@ -3,7 +3,7 @@ import { MutationCache, QueryCache, QueryClient, QueryClientProvider } from '@ta
 import { createRouter, RouterProvider } from '@tanstack/react-router';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
-import { ApiError } from './lib/api';
+import { isSessionError } from './lib/api';
 import { sessionQuery } from './lib/session';
 import { routeTree } from './routeTree.gen';
 import './lib/preferences';
@@ -11,22 +11,23 @@ import './styles.css';
 
 /** 사용 중에 세션이 끝나거나 바뀌면 다시 맞춘다. 끝났으면 라우트 가드가 로그인 화면으로 보낸다. */
 function handleSessionError(err: Error) {
-  if (err instanceof ApiError && err.code === 'UNAUTHENTICATED') {
+  if (!isSessionError(err)) return;
+  if (err.code === 'UNAUTHENTICATED') {
     queryClient.setQueryData(sessionQuery.queryKey, null);
     void router.invalidate();
+    return;
   }
   // 다른 탭에서 다시 로그인하면 이 탭의 토큰은 옛것이다. 새로 받아 두면 다시 눌렀을 때 저장된다.
-  if (err instanceof ApiError && err.code === 'CSRF_INVALID') {
-    const before = queryClient.getQueryData(sessionQuery.queryKey)?.user.id;
-    void queryClient
-      .fetchQuery({ ...sessionQuery, staleTime: 0 })
-      .then((session) => {
-        // 다른 사람으로 로그인했으면 앞사람이 보던 내용과 입력을 그 사람 이름으로 저장하지 않게 처음부터 연다.
-        if (session && session.user.id !== before) window.location.reload();
-        else void router.invalidate();
-      })
-      .catch(() => undefined);
-  }
+  const before = queryClient.getQueryData(sessionQuery.queryKey)?.user.id;
+  void queryClient
+    .fetchQuery({ ...sessionQuery, staleTime: 0 })
+    .then((session) => {
+      // 다른 사람으로 로그인했으면 앞사람이 보던 내용과 입력을 그 사람 이름으로 저장하지 않게 처음부터 연다.
+      if (session && session.user.id !== before) window.location.reload();
+      // 같은 사람에게 권한이 없는 것은 다시 불러와도 같으므로 오류만 보여 준다.
+      else if (err.code !== 'FORBIDDEN') void router.invalidate();
+    })
+    .catch(() => undefined);
 }
 
 const queryClient = new QueryClient({

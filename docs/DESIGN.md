@@ -593,7 +593,9 @@ employees(직원) ─requester─▶ tickets ◀─ticket_assets─▶ assets �
 ## 9. API 규칙
 
 - REST, 접두사 `/api`, JSON. 목록은 `?page&pageSize&sort&filter`, 응답 `{ items, total }`.
-- 수정 요청은 `version`을 함께 보내고 불일치 시 **409 CONFLICT** (다른 사용자가 먼저 수정).
+- 수정 요청은 `version`을 함께 보내고 불일치 시 **409 CONFLICT** (다른 사용자가 먼저 수정). 화면은 창을 열 때 본 `version`을 붙들고, 그 사이 바뀌면 저장하기 전에 알린다. 자동으로 합치지 않는다.
+- 교착(40P01)·직렬화 실패(40001)는 `db.transaction`이 다시 실행한다. 잠금을 5초 넘게 기다리거나 DB 연결이 모자라면 **503 BUSY**.
+- 조회한 뒤 저장하는 규칙(같은 이름의 접수 제한, 부서 이름)은 `pg_advisory_xact_lock`으로 같은 이름끼리 줄을 세운다. 권한과 확인코드는 행 잠금을 얻은 뒤 다시 확인한다.
 - 오류 형식: `{ error: { code, message, details? } }`. 서버의 message는 한국어이고, 화면은 같은 표(`packages/shared/errors.ts`)에서 코드로 현재 언어 문구를 고른다.
 - `GET /api/health` 응답에 `version`, `commit`, `dataMode` 포함(Security & Trust 빌드 불일치 경고, 예시 데이터 배지용).
 - 로그인 없이 열리는 API는 `POST /api/auth/login`, `GET /api/health`와 직원 접수 `/api/intake/*`(`config.access: 'requester'`)뿐이다. Security & Trust는 API가 아니라 정적 파일 `/security-trust.json`이다(아래 Security & Trust 항목). 접수 API 중 요청 내용을 주는 것은 확인코드로 연 세션이 있어야 하며, 없으면 404다. `authz.matrix.test.ts`가 이 목록을 고정한다. 로그아웃과 `GET /api/auth/me`(세션 조회)는 로그인이 필요하며 세션이 없으면 401이다.
@@ -633,7 +635,7 @@ employees(직원) ─requester─▶ tickets ◀─ticket_assets─▶ assets �
 | 부하 | k6 | 10 VU 10분, 30 VU 5분. 목표 p95 < 500ms, 오류율 < 1%. CPU·RAM·디스크는 `pidstat`·`vmstat`로 실측 |
 | 운영 | 쉘 스크립트 | 재부팅 후 자동 기동, 백업→복원→행 수 비교 |
 
-결과는 `VERIFICATION.md`, `docs/PERF.md`에 **실측값과 원본 로그 경로**를 함께 남긴다. 예시 데이터로 얻은 숫자와 실측 숫자를 명확히 구분한다.
+결과는 `VERIFICATION.md`에 **실측값과 원본 로그 경로**를 함께 남긴다. 예시 데이터로 얻은 숫자와 실측 숫자를 명확히 구분한다.
 
 ---
 
@@ -648,6 +650,7 @@ employees(직원) ─requester─▶ tickets ◀─ticket_assets─▶ assets �
 ---
 
 ## 변경 기록
+- v1.8 (2026-12-23): 여러 명이 동시에 쓸 때의 규칙(다시 실행, 503 BUSY, 줄 세우기, 저장 전 알림) 추가. DB 구조는 바뀌지 않음
 - v1.7 (2026-12-17): HackNyang Shared Foundation 1.0.0 적용, 화면 4모드(사용자 지시). 레이아웃 선택은 브라우저에만 저장해 DB·API는 바뀌지 않음
 - v1.6 (2026-12-17): 직원 접수를 위치·부서·이름·내선·문제 내용 5개 항목으로 확정(사용자 지시). 사번은 선택. 마이그레이션 0006은 빈 칸(NULL 허용) 하나만 추가
 - v1.5 (2026-12-16): **직원 간편 접수 + IT팀 전용 관리**로 확정(사용자 지시) — `employees`/`users` 분리, 직원 로그인 폐지, 4.1절 확인코드·세션·중복 방지·본인 확인, 표 라이브러리 제외. 마이그레이션 0004·0005는 기존 데이터를 보존하며 옮긴다

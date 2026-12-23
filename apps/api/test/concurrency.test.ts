@@ -325,12 +325,18 @@ describe('요청 처리', () => {
         }),
         app.inject({
           method: 'POST',
+          url: `${url}/transitions`,
+          headers,
+          payload: { to: 'CANCELED', reason: '늦은 취소', version: ticket?.version },
+        }),
+        app.inject({
+          method: 'POST',
           url: '/api/intake/access',
           headers: { 'x-itoc-client': 'web' },
           payload: { ticketNo, accessCode, remember: false },
         }),
       ]);
-      // 넷 모두 잠금을 기다리게 된 뒤에 재발급을 끝낸다.
+      // 다섯 모두 잠금을 기다리게 된 뒤에 재발급을 끝낸다.
       await expect
         .poll(async () => {
           const { rows } = await owner.execute<{ n: number }>(
@@ -338,10 +344,11 @@ describe('요청 처리', () => {
           );
           return rows[0]?.n;
         })
-        .toBe(4);
+        .toBe(5);
     });
     const all = await waiting;
     expect(all.map((r) => (r.statusCode < 400 ? r.statusCode : r.json().error.code))).toEqual([
+      'NOT_FOUND',
       'NOT_FOUND',
       'NOT_FOUND',
       'NOT_FOUND',
