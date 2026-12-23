@@ -4,6 +4,36 @@
 
 ## [Unreleased]
 
+## [1.1.1] - 2026-12-23
+
+보안 점검 도구로 코드 전체를 다시 살펴보고 찾은 약점 20건(중간 2, 낮음 18)을 고쳤다. 쓰는 방법은 거의 그대로다. DB에는 빈 칸(NULL 허용) 하나가 추가된다.
+
+**올릴 때 주의**
+- 열어 둔 화면은 직원 접수 화면까지 모두 새로고침해야 한다. 새로고침하지 않은 화면에서는 접수가 오류(400)로 거부된다.
+- 이미 나눠 준 임시 비밀번호에는 기한이 없다. 아직 한 번도 로그인하지 않은 계정은 계정 관리에서 임시 비밀번호를 다시 만든다.
+
+### Added
+- 관리자가 준 임시 비밀번호의 기한 24시간. 지나면 관리자가 다시 만들어 준다
+- 첨부의 한도: 디스크 여유가 3GB보다 적으면 받지 않고, 직원이 올리는 첨부는 24시간에 접속 주소 하나당 400MB, 모두 합쳐 1GB까지 받는다
+- 한 요청의 답글 한도: 모두 500개, 그중 직원이 쓴 것 100개
+- nginx의 접속 주소별 한도: 1초에 요청 50건(잠깐 몰리는 500건까지 허용), 동시 접속 100개, 동시 첨부 20개
+- `itoc doctor`가 마지막 백업의 실패를 알린다
+
+### Changed
+- 직원 브라우저가 기억하는 요청은 요청마다 따로 연결된다. "기억하기"의 기한도 요청마다 센다. 지금 기억하고 있는 요청은 그대로 열린다
+- 민감 요청을 대신 등록한 담당자는 담당자가 정해질 때까지만 그 요청을 본다. 그 뒤에는 배정된 담당자와 팀장·관리자만 본다
+- 담당자·역할·사용 여부가 바뀌어 요청을 더 볼 수 없게 된 사람이 받아 둔 확인코드는 무효가 된다. 요청 화면이 알려 주며, 새 담당자가 본인을 확인하고 다시 발급한다
+- 요청을 다시 열거나 직원을 퇴사 처리하면 본인 확인을 다시 받는다
+- 로그아웃하거나 다른 사람이 로그인하면 열려 있던 모든 탭이 앞사람의 내용을 치운다
+- 운영을 처음 설치할 때 예시 계정마다 최초 비밀번호가 다르다(`/etc/itoc/admin.env`의 `LEAD_PASSWORD`, `AGENT01_PASSWORD` 등). `SEED_PASSWORD`는 개발에서만 쓴다
+- 백업은 끝난 뒤에도 디스크에 2GB가 남을 때만 만든다. 백업하는 사이 첨부가 올라와도 실패하지 않는다
+- 백업을 되돌리면 로그인과 직원 브라우저의 기억을 모두 끊고, 지금 꺼져 있는 계정과 지금의 확인코드를 그대로 유지한다. 역할이나 비밀번호가 백업 때의 것으로 돌아간 계정은 이름을 알려 준다
+- 서버 로그에는 DB 오류의 종류와 위치만 남기고 저장하려던 값은 남기지 않는다. nginx 로그는 긴 주소를 잘라 적는다
+- API: `POST /intake/tickets`는 `retryKey`를 함께 받는다
+
+### Security
+- [SECURITY.md](SECURITY.md)의 수정 이력 참고
+
 ## [1.1.0] - 2026-12-23
 
 여러 명이 동시에 쓸 때 생기는 문제를 시험으로 재현하고 고쳤다. DB 구조 변경은 없다.
@@ -86,6 +116,7 @@
 ### Security
 - [SECURITY.md](SECURITY.md)의 수정 이력 참고
 
-[Unreleased]: https://github.com/hacknyang-back/IT-Operations-Center-ITOC/compare/v1.1.0...HEAD
+[Unreleased]: https://github.com/hacknyang-back/IT-Operations-Center-ITOC/compare/v1.1.1...HEAD
+[1.1.1]: https://github.com/hacknyang-back/IT-Operations-Center-ITOC/compare/v1.1.0...v1.1.1
 [1.1.0]: https://github.com/hacknyang-back/IT-Operations-Center-ITOC/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/hacknyang-back/IT-Operations-Center-ITOC/releases/tag/v1.0.0

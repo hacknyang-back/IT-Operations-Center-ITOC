@@ -6,7 +6,7 @@
   <p><em>A self-hosted IT operations center for a 200-person company: login-free help requests for employees,<br>
   and one workspace for tickets, assets, IP addresses and reports for the IT team.</em></p>
   <p>
-    <a href="https://github.com/hacknyang-back/IT-Operations-Center-ITOC/releases/tag/v1.1.0"><img src="https://img.shields.io/badge/version-1.1.0-5B5FEF" alt="버전 1.1.0"></a>
+    <a href="https://github.com/hacknyang-back/IT-Operations-Center-ITOC/releases/tag/v1.1.1"><img src="https://img.shields.io/badge/version-1.1.1-5B5FEF" alt="버전 1.1.1"></a>
     <img src="https://img.shields.io/badge/Ubuntu-22.04_LTS-E95420?logo=ubuntu&logoColor=white" alt="Ubuntu 22.04 LTS">
     <img src="https://img.shields.io/badge/Node.js-26-5FA04E?logo=nodedotjs&logoColor=white" alt="Node.js 26">
     <img src="https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black" alt="React 19">
@@ -72,7 +72,7 @@ flowchart LR
   </tr>
 </table>
 
-예시 데이터로 실행해 찍은 실제 화면입니다(v1.0.0에서 촬영, v1.1.0에서도 배치는 같습니다). IP는 예시용 사설 대역입니다.
+예시 데이터로 실행해 찍은 실제 화면입니다(v1.0.0에서 촬영, v1.1.1에서도 배치는 같습니다). IP는 예시용 사설 대역입니다.
 
 ## 시스템 구조
 
@@ -114,13 +114,13 @@ docs              설계·운영·학습 문서
 
 ```bash
 sudo apt update && sudo apt install -y git
-git clone --branch v1.1.0 https://github.com/hacknyang-back/IT-Operations-Center-ITOC.git ~/itoc
+git clone --branch v1.1.1 https://github.com/hacknyang-back/IT-Operations-Center-ITOC.git ~/itoc
 cd ~/itoc
 sudo bash scripts/setup-dev.sh                 # Node.js, PostgreSQL, nginx 등 준비. 방화벽(ufw)을 켠다
 pnpm install
 pnpm exec playwright install chromium          # PDF 보고서용
-scripts/release/build.sh                       # dist/itoc-1.1.0.tar.gz 생성
-sudo bash deploy/install.sh dist/itoc-1.1.0.tar.gz   # 예시 데이터로 시작. 빈 상태는 끝에 --empty
+scripts/release/build.sh                       # dist/itoc-1.1.1.tar.gz 생성
+sudo bash deploy/install.sh dist/itoc-1.1.1.tar.gz   # 예시 데이터로 시작. 빈 상태는 끝에 --empty
 ```
 
 설치가 끝나면 `https://<서버 IP>`로 접속합니다. 처음 로그인할 아이디는 `admin`이고, 비밀번호는 설치할 때 무작위로 만들어집니다.
@@ -165,11 +165,11 @@ Claude CLI로 이어서 개발하기: `cd ~/itoc && claude`를 실행하고 "PRO
 
 | 검사 | 판정 | 확인한 코드 |
 |---|---|---|
-| 타입 검사, 단위·API 테스트 253개, 브라우저 시험 31개(두 사람이 동시에 쓰는 시험 포함) | PASS | v1.1.0 (2026-12-23) |
-| 설치·업그레이드·롤백·백업·복원 예행(임시 환경) | PASS | v1.1.0 (2026-12-23) |
-| 전체 화면 감사(접근성·폭·언어, 876회 방문) | PASS | v1.1.0 (2026-12-23) |
+| 타입 검사, 단위·API 테스트 278개, 브라우저 시험 36개(두 사람이 동시에 쓰는 시험 포함) | PASS | v1.1.1 (2026-12-23) |
+| 설치·업그레이드·롤백·백업·복원 예행(임시 환경) | PASS | v1.1.1 (2026-12-23) |
+| 전체 화면 감사(접근성·폭·언어, 876회 방문) | PASS | v1.1.1 (2026-12-23) |
 | 동시 사용자 부하 시험: 10명 10분, 30명 5분 | PASS | v1.1.0 (2026-12-23) |
-| 보안 점검 15개 분야 중 9개(패키지, 비밀정보, ZAP, 권한, 입력, 세션 등) | PASS | v1.1.0 (2026-12-23) |
+| 보안 점검 15개 분야 중 9개(패키지, 비밀정보, ZAP, 권한, 입력, 세션 등) | PASS | v1.1.1 (2026-12-23) |
 | 나머지 6개 분야(정적 분석, 악성코드, 운영 서버의 포트·격리·설치 파일·HTTPS·백업) | BLOCKED | 시험 환경에서 실행할 수 없음. 마지막 PASS는 `6392710` (2026-12-17) |
 
 앱의 보안 검증 화면(`/trust`)에도 같은 결과가 그대로 나옵니다. 사람이 직접 확인할 것은 [docs/TO_VERIFY.md](docs/TO_VERIFY.md)에 모았습니다.
@@ -178,7 +178,7 @@ Claude CLI로 이어서 개발하기: `cd ~/itoc && claude`를 실행하고 "PRO
 
 ## 다운로드와 라이선스
 
-- **받기**: [v1.1.0 Release](https://github.com/hacknyang-back/IT-Operations-Center-ITOC/releases/tag/v1.1.0) — 소스 묶음과 SHA-256 체크섬. 설치는 위의 `git clone` 방법을 씁니다.
+- **받기**: [v1.1.1 Release](https://github.com/hacknyang-back/IT-Operations-Center-ITOC/releases/tag/v1.1.1) — 소스 묶음과 SHA-256 체크섬. 설치는 위의 `git clone` 방법을 씁니다.
 - **라이선스**: [Apache License 2.0](LICENSE). 포함된 공통 디자인과 글꼴의 라이선스는 [NOTICE](NOTICE)에 있습니다.
 - **저작권**: Copyright 2026 HackNyang
 

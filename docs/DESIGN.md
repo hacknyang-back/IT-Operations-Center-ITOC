@@ -95,7 +95,7 @@ API 모듈(도메인): `auth`, `intake`(로그인 없는 직원 접수), `ticket
 |---|---|---|---|---|
 | 요청 접수 | ✅ | ✅ (전화·구두 대리 등록) | ✅ | ✅ |
 | 내 요청 조회·답글·완료확인·재오픈 | ✅ (확인코드로 연 요청만) | — | — | — |
-| 다른 요청 조회 | ❌(404) | ✅ (민감 요청은 배정자·팀장·관리자만) | ✅ | ✅ |
+| 다른 요청 조회 | ❌(404) | ✅ (민감 요청은 배정자·팀장·관리자만. 대신 등록한 담당자는 배정되기 전까지) | ✅ | ✅ |
 | 배정·상태변경·작업시간 기록 | ❌ | ✅ | ✅ | ✅ |
 | 내부 메모(비공개 댓글) 열람 | ❌ | ✅ | ✅ | ✅ |
 | 자체 업무 등록 | ❌ | ✅ | ✅ | ✅ |
@@ -123,12 +123,12 @@ API 모듈(도메인): `auth`, `intake`(로그인 없는 직원 접수), `ticket
 |---|---|
 | 접수 항목 | 위치·부서·이름·문제 내용(필수)과 내선(선택). 직원 대장에 없어도 접수된다. 부서는 대장의 이름과 같으면(띄어쓰기·대소문자 무시) 연결하고, 없으면 적은 그대로 `requester_department_name`에 남긴다. 사번·유형·장비·첨부는 '추가 정보(선택)' |
 | 직원 대장 연결 | 적은 사번의 직원, 사번이 없으면 접속 IP로 찾은 PC의 사용자. **적은 이름이 대장과 같을 때만** 연결하고, 다르면 알리지 않고 적은 이름으로 접수한다(이름 맞히기 방지). 사번 조회 응답에는 이름을 가려서(`김*원`) 부서·장비만 준다 |
-| 확인코드 | 요청마다 12자(60비트). DB에는 SHA-256만 저장하고 접수 직후 한 번만 보여 준다. 잃어버리면 담당자가 재발급하며, 이전 코드와 열려 있던 브라우저는 모두 끊긴다 |
-| 이 브라우저에서 다시 보기 | 서버 세션 + HttpOnly·SameSite=Strict 쿠키. "기억하기"를 켜면 90일, 끄면 브라우저를 닫거나 2시간까지. 한 건씩 또는 모두 지울 수 있다. 요청 내용이나 코드는 브라우저 저장소에 남기지 않는다 |
+| 확인코드 | 요청마다 12자(60비트). DB에는 SHA-256만 저장하고 접수 직후 한 번만 보여 준다. 잃어버리면 담당자가 재발급하며, 이전 코드와 열려 있던 브라우저는 모두 끊긴다. 코드를 전한 IT팀 사람이 그 요청을 더 볼 수 없게 되면 코드를 무효로 한다 |
+| 이 브라우저에서 다시 보기 | 요청마다 서버 세션 하나 + HttpOnly·SameSite=Strict 쿠키(최근 50건). "기억하기"를 켜면 90일, 끄면 브라우저를 닫거나 2시간까지. 한 건씩 또는 모두 지울 수 있다. 요청 내용이나 코드는 브라우저 저장소에 남기지 않는다 |
 | 다른 PC | 요청번호 + 확인코드. 번호만으로는 존재 여부도 알 수 없다(404 / 같은 오류 문구) |
-| 중복·대량 접수 | 서버가 서명한 일회성 양식 토큰(2초 미만 제출 거부, 24시간 만료, 재전송은 같은 요청으로 처리), 같은 사람의 30분 내 같은 내용은 확인 후에만 접수, **같은 IP + 같은 요청자** 10분 5건. IP 전체 제한은 여러 직원이 한 IP를 쓰는 환경을 고려해 느슨하게 둔다 |
+| 중복·대량 접수 | 서버가 서명한 일회성 양식 토큰(2초 미만 제출 거부, 24시간 만료, 재전송은 접수한 화면이 만든 `retryKey`가 같을 때만 같은 요청으로 처리), 같은 사람의 30분 내 같은 내용은 확인 후에만 접수, **같은 IP + 같은 요청자** 10분 5건. IP 전체 제한은 여러 직원이 한 IP를 쓰는 환경을 고려해 느슨하게 둔다 |
 | 위조 요청(CSRF) | 변경 요청은 `x-itoc-client` 헤더 필수(다른 사이트의 양식으로는 보낼 수 없음) + SameSite=Strict |
-| 민감 업무 | 분류가 계정·권한(`requires_identity_check`)이면 담당자가 본인 확인 방법(대장 번호로 회신 / 대면 / 부서장 확인)을 기록해야 처리·해결로 넘어간다 |
+| 민감 업무 | 분류가 계정·권한(`requires_identity_check`)이면 담당자가 본인 확인 방법(대장 번호로 회신 / 대면 / 부서장 확인)을 기록해야 처리·해결로 넘어간다. 요청자가 바뀌거나, 요청을 다시 열거나, 직원을 퇴사 처리하면 다시 확인한다 |
 
 ---
 
@@ -209,6 +209,7 @@ CREATE TABLE users (                   -- IT팀 로그인 계정만
   role          user_role NOT NULL,
   password_hash text NOT NULL,                     -- argon2id
   must_change_password boolean NOT NULL DEFAULT true,
+  temporary_password_expires_at timestamptz,        -- 관리자가 준 임시 비밀번호의 기한(24시간). 본인이 바꾸면 NULL
   is_active     boolean NOT NULL DEFAULT true,
   failed_login_count int NOT NULL DEFAULT 0,
   locked_until  timestamptz,
@@ -602,7 +603,9 @@ employees(직원) ─requester─▶ tickets ◀─ticket_assets─▶ assets �
 - **Security & Trust**: 점검 결과는 `apps/web/public/security-trust.json` 한 파일이고(`packages/shared/trust.ts`의 Zod 스키마), 이 파일에서 `/security`(팀장·관리자, 근거 전체), `/trust`(로그인 전, 분야별 판정 요약), `docs/SECURITY_AND_TRUST.md`를 만든다. 파일은 로그인 없이 받을 수 있고 저장소도 공개이므로 IP·호스트 이름·경로·비밀 값을 넣지 않는다. `/security`를 `audit.read` 권한으로 둔 것은 메뉴를 누구에게 보일지의 문제이고 비밀을 지키는 장치가 아니다. `/api/health`의 `codeCommit`(문서·점검 결과를 뺀 코드의 마지막 커밋, `scripts/code-commit.sh`)이 파일의 `codeCommit`과 다르면 화면 위에 빌드 불일치 경고를 보인다.
 - 상태 변경은 전용 엔드포인트: `POST /api/tickets/:id/transitions { to, reason, version }`.
 - 첨부 다운로드는 `GET /api/attachments/:id` → 권한 확인 후 API가 직접 스트리밍한다(개발·운영 동일).
-- 보안: 세션 쿠키 `HttpOnly; Secure; SameSite=Lax`(`Secure`는 개발용 HTTP 접속에서만 환경변수로 끄고 운영은 항상 켠다), 변경 요청은 CSRF 토큰 헤더, 로그인 5회 실패 시 10분 잠금(잠금·없는 ID·비활성은 같은 401 응답), 세션 12시간 절대 만료, `@fastify/rate-limit`, 보안 헤더(CSP 등)는 nginx, 업로드 MIME 허용목록 + 크기 제한.
+- 보안: 세션 쿠키 `HttpOnly; Secure; SameSite=Strict`(`Secure`는 개발용 HTTP 접속에서만 환경변수로 끄고 운영은 항상 켠다), 변경 요청은 CSRF 토큰 헤더, 로그인 5회 실패 시 10분 잠금(잠금·없는 ID·비활성은 같은 401 응답), 세션 12시간 절대 만료, `@fastify/rate-limit`, 보안 헤더(CSP 등)는 nginx, 업로드 MIME 허용목록 + 크기 제한.
+- 사용 한도: 첨부는 한 번에 4개씩 처리하고 30개까지 기다린다(넘으면 503). 디스크 여유가 3GB보다 적으면 507. 직원이 올리는 첨부는 24시간에 주소 하나당 400MB, 모두 1GB(429). 답글은 요청 하나에 500개, 직원은 100개(409). nginx는 주소 하나에 1초 50건(몰림 500건), 동시 접속 100개, 동시 첨부 20개(429), 본문은 첨부 25MB·그 밖 5MB(413)까지 받는다.
+- 서버 로그에는 DB 오류의 SQL 문장·SQLSTATE·제약 이름·호출 위치만 남기고 값은 남기지 않는다(`lib/logger.ts`).
 
 ---
 
@@ -611,13 +614,13 @@ employees(직원) ─requester─▶ tickets ◀─ticket_assets─▶ assets �
 | 항목 | 내용 |
 |---|---|
 | 배치 경로 | `/opt/itoc/releases/<git-sha>` + `/opt/itoc/current`·`previous` 심볼릭 링크. root 소유라 서비스 계정이 코드를 바꿀 수 없다 |
-| 설정 | `/etc/itoc/itoc.env`(API), `admin.env`(마이그레이션·최초 비밀번호), `backup.env`. 모두 root 600 |
+| 설정 | `/etc/itoc/itoc.env`(API), `admin.env`(마이그레이션·계정마다 다른 최초 비밀번호), `backup.env`. 모두 root 600 |
 | 데이터 | 첨부 `/var/lib/itoc/attachments`, 백업 `/var/backups/itoc` |
 | 서비스 | `itoc-api.service` (User=itoc, 127.0.0.1:3000, `Restart=on-failure`, `After=postgresql.service`). 보안 옵션은 `itoc-.service.d/sandbox.conf` 한 곳. 개발 API는 3001 |
 | 로그 | `journalctl -u itoc-api -f`, nginx `/var/log/nginx/itoc_*.log` |
 | HTTPS | `deploy/make-cert.sh`로 사내 CA(사설 IP 대역과 서버 이름으로 제한) + 서버 인증서 생성, CA를 Windows "신뢰할 수 있는 루트"에 설치하는 방법은 `docs/OPERATIONS.md` |
 | 백업 | `itoc-backup.timer` 매일 02:00: `pg_dump -Fc` + 첨부 tar.zst + 같은 스냅샷의 표별 행 수 + sha256 + 14일 보관 |
-| 복원 시험 | `restore.sh latest itoc_restore_check` → 행 수·첨부 비교. `itoc_restore_*`가 아닌 DB에는 쓰지 않는다 |
+| 복원 시험 | `restore.sh latest itoc_restore_check` → 행 수·첨부 비교. `itoc_restore_*`가 아닌 DB에는 쓰지 않는다. 실제 복구용이면 로그인을 모두 끊고, 지금 꺼진 계정과 지금의 확인코드를 옮긴다 |
 | 헬스체크 | `GET /api/health` (DB 연결·버전·커밋). 공개 API라 디스크 여유·백업 시각은 `itoc doctor`에서만 보여 준다 |
 | 업그레이드·롤백 | `deploy/upgrade.sh`(백업 → 마이그레이션 → 링크 전환 → 실패 시 자동 롤백), `deploy/rollback.sh` |
 | 점검 | `itoc doctor` (점검 항목은 `QUALITY_GATES.md` 7절) |
@@ -650,6 +653,7 @@ employees(직원) ─requester─▶ tickets ◀─ticket_assets─▶ assets �
 ---
 
 ## 변경 기록
+- v1.9 (2026-12-23): 보안 점검 결과 반영(v1.1.1). 요청마다 다른 직원 세션, 임시 비밀번호 기한, 첨부·답글·nginx 한도, 확인코드 무효화, 복원 규칙. 마이그레이션 0007은 빈 칸(NULL 허용) 하나만 추가
 - v1.8 (2026-12-23): 여러 명이 동시에 쓸 때의 규칙(다시 실행, 503 BUSY, 줄 세우기, 저장 전 알림) 추가. DB 구조는 바뀌지 않음
 - v1.7 (2026-12-17): HackNyang Shared Foundation 1.0.0 적용, 화면 4모드(사용자 지시). 레이아웃 선택은 브라우저에만 저장해 DB·API는 바뀌지 않음
 - v1.6 (2026-12-17): 직원 접수를 위치·부서·이름·내선·문제 내용 5개 항목으로 확정(사용자 지시). 사번은 선택. 마이그레이션 0006은 빈 칸(NULL 허용) 하나만 추가

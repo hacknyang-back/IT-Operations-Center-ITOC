@@ -1,4 +1,4 @@
 05 설치 묶음
-BLOCKED · - · 코드 fd813a0 · 2026-12-23
+FAIL · - · 코드 45da483 · 2026-12-23
 
-scripts/security/install-tools.sh 필요
+✖ 커밋하지 않은 변경이 있습니다. 묶음은 커밋과 정확히 같아야 합니다.

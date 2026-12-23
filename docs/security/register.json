@@ -116,6 +116,24 @@
       },
       "commit": "fd813a0",
       "retest": "PASS"
+    },
+    {
+      "severity": "MEDIUM",
+      "text": {
+        "ko": "v1.1.0까지의 코드를 공개된 보안 점검 도구로 다시 살펴보고 찾은 중간 약점 2건. 운영 서버를 올리기 전이라 세부 내용은 적지 않음",
+        "en": "Two medium findings from reviewing the code up to v1.1.0 again with a public audit tool. Details are withheld until production is upgraded"
+      },
+      "commit": "303ad52",
+      "retest": "PASS"
+    },
+    {
+      "severity": "LOW",
+      "text": {
+        "ko": "같은 점검에서 찾은 낮은 약점 18건. 운영 서버를 올리기 전이라 세부 내용은 적지 않음",
+        "en": "Eighteen low findings from the same review. Details are withheld until production is upgraded"
+      },
+      "commit": "69da8d8",
+      "retest": "PASS"
     }
   ],
   "risks": [
@@ -258,8 +276,8 @@
     },
     {
       "text": {
-        "ko": "v1.1.0을 설치한 운영 서버의 포트·프로세스 권한·HTTPS·백업·설치 파일",
-        "en": "Ports, process privileges, HTTPS, backups and installed files on a production server running v1.1.0"
+        "ko": "v1.1.1을 설치한 운영 서버의 포트·프로세스 권한·HTTPS·백업·설치 파일",
+        "en": "Ports, process privileges, HTTPS, backups and installed files on a production server running v1.1.1"
       },
       "plan": {
         "ko": "운영 서버를 올린 뒤 `scripts/security/run-all.sh 06 07 08 15`",
@@ -278,7 +296,7 @@
       "tool": "zap",
       "rule": "6",
       "verdict": "PASS",
-      "reason": "신뢰도 Low이고 근거 응답이 없는 경보다. 재현해서 확인했다: 새 접수에 직원 번호 'tickets'를 넣으면 없는 사번과 똑같이 404(EMPLOYEE_NOT_FOUND)이고, 이미 접수된 같은 접수 화면(formToken)을 다시 보내면 직원 번호와 상관없이 처음 접수된 요청번호와 확인코드를 그대로 돌려준다(중복 접수 방지 설계, 자동 테스트가 확인). ZAP은 이 '값이 달라도 응답이 같음'을 경로 조작으로 오인했다. 직원 번호는 파라미터로 묶인 SQL 비교에만 쓰이고 접수 모듈에는 파일 접근 코드가 없다. 남는 것: 접수 화면 토큰을 가진 사람은 그 요청의 확인코드를 다시 받을 수 있는데, 토큰은 접수한 브라우저에만 있다"
+      "reason": "신뢰도 Low이고 근거 응답이 없는 경보다. 새 접수에 직원 번호 'tickets'를 넣으면 없는 사번과 똑같이 404(EMPLOYEE_NOT_FOUND)이고, 이미 접수된 화면(formToken)을 다시 보내면 접수한 화면이 만든 값(retryKey)까지 같을 때만 처음 접수된 결과를 돌려주고 아니면 거절한다(자동 테스트가 확인). ZAP은 '직원 번호가 달라도 응답이 같음'을 경로 조작으로 오인한 것으로 보인다. 직원 번호는 파라미터로 묶인 SQL 비교에만 쓰이고 접수 모듈에는 파일 경로에 쓰는 코드가 없다"
     }
   ]
 }
