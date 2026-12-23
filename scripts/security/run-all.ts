@@ -256,7 +256,7 @@ async function zapScan(): Promise<Result> {
   rmSync(home, { recursive: true, force: true });
   // ZAP(Java)이 시험 서버의 사내 CA 인증서를 믿도록 CA를 넣은 신뢰 저장소를 만든다.
   const tls = join(ROOT, '.data/preview');
-  mkdirSync(tls, { recursive: true });
+  mkdirSync(join(tls, 'opt/itoc'), { recursive: true }); // 새로 받은 저장소에는 아직 없다.
   must('bash', '-c', `ITOC_PREFIX='${tls}' bash deploy/make-cert.sh >/dev/null`);
   const store = join(DATA, 'zap-truststore.jks');
   rmSync(store, { force: true });
