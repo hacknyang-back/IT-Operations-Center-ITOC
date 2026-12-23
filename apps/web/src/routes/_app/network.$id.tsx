@@ -13,6 +13,7 @@ import { FormError } from '@/components/form';
 import { IpTable } from '@/components/ip-table';
 import { LedgerNote } from '@/components/ledger-note';
 import { Facts, Panel } from '@/components/panel';
+import { StaleNotice, usePinned } from '@/components/stale-notice';
 import { SubnetForm } from '@/components/subnet-form';
 import { apiSend } from '@/lib/api';
 import { subnetQuery } from '@/lib/ledger';
@@ -48,9 +49,11 @@ function Detail({ subnet }: { subnet: SubnetDetail }) {
   const navigate = Route.useNavigate();
   const writable = can(user.role, 'network.write');
   const [dialog, setDialog] = useState<'edit' | 'delete' | null>(null);
+  /** 삭제 창을 열 때 본 서브넷 */
+  const { base, stale, refresh } = usePinned(subnet);
   const remove = useMutation({
     mutationFn: () =>
-      apiSend('POST', `/api/subnets/${subnet.id}/delete`, { version: subnet.version }),
+      apiSend('POST', `/api/subnets/${subnet.id}/delete`, { version: base.version }),
     onSuccess: () => navigate({ to: '/network' }),
   });
   const free = freeAddresses(
@@ -75,7 +78,14 @@ function Detail({ subnet }: { subnet: SubnetDetail }) {
             <button type="button" className="hn-btn" onClick={() => setDialog('edit')}>
               {t('network.editSubnet')}
             </button>
-            <button type="button" className="hn-btn danger" onClick={() => setDialog('delete')}>
+            <button
+              type="button"
+              className="hn-btn danger"
+              onClick={() => {
+                refresh();
+                setDialog('delete');
+              }}
+            >
               {t('network.deleteSubnet')}
             </button>
           </div>
@@ -164,6 +174,19 @@ function Detail({ subnet }: { subnet: SubnetDetail }) {
         <div className="grid gap-4">
           <p>{t('network.confirmDelete', { name: subnet.cidr })}</p>
           <FormError error={remove.error} />
+          {stale && !remove.isPending && (
+            <StaleNotice
+              action={t('stale.continue', { ns: 'common' })}
+              onRefresh={() => {
+                remove.reset();
+                refresh();
+              }}
+            >
+              <span translate="no">
+                {subnet.cidr} {subnet.name}
+              </span>
+            </StaleNotice>
+          )}
           <button
             type="button"
             className="hn-btn danger justify-self-start"

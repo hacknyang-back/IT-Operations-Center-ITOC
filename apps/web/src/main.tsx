@@ -9,18 +9,24 @@ import { routeTree } from './routeTree.gen';
 import './lib/preferences';
 import './styles.css';
 
-/** 사용 중에 세션이 끝나면, 라우트 가드가 로그인 화면으로 보내도록 한다. */
-function handleExpiredSession(err: Error) {
+/** 사용 중에 세션이 끝나거나 바뀌면 다시 맞춘다. 끝났으면 라우트 가드가 로그인 화면으로 보낸다. */
+function handleSessionError(err: Error) {
   if (err instanceof ApiError && err.code === 'UNAUTHENTICATED') {
     queryClient.setQueryData(sessionQuery.queryKey, null);
     void router.invalidate();
   }
+  // 다른 탭에서 다시 로그인하면 이 탭의 토큰은 옛것이다. 새로 받아 두면 다시 눌렀을 때 저장된다.
+  if (err instanceof ApiError && err.code === 'CSRF_INVALID')
+    void queryClient
+      .fetchQuery({ ...sessionQuery, staleTime: 0 })
+      .then(() => router.invalidate())
+      .catch(() => undefined);
 }
 
 const queryClient = new QueryClient({
-  queryCache: new QueryCache({ onError: handleExpiredSession }),
+  queryCache: new QueryCache({ onError: handleSessionError }),
   mutationCache: new MutationCache({
-    onError: handleExpiredSession,
+    onError: handleSessionError,
     // 저장에 성공했든 충돌로 실패했든 화면을 최신 상태로 맞춘다.
     onSettled: () =>
       queryClient.invalidateQueries({

@@ -7,6 +7,7 @@ import { Dialog } from '@/components/dialog';
 import { Field, FormError } from '@/components/form';
 import { Facts, NAME } from '@/components/panel';
 import { type Option, SearchSelect } from '@/components/search-select';
+import { isStale, StaleNotice, usePinned } from '@/components/stale-notice';
 import { Time } from '@/components/ticket-bits';
 import { usersQuery } from '@/lib/admin';
 import { apiSend } from '@/lib/api';
@@ -26,6 +27,8 @@ function Users() {
   const list = useQuery(usersQuery);
   const [open, setOpen] = useState<Open | null>(null);
   const close = () => setOpen(null);
+  const target = open?.mode === 'edit' || open?.mode === 'reset' ? open.target : null;
+  const latest = target && list.data?.find((u) => u.id === target.id);
   return (
     <>
       <div className="hn-page-head">
@@ -117,10 +120,20 @@ function Users() {
       </div>
       <Dialog open={open !== null} title={t(`users.${open?.mode ?? 'new'}`)} onClose={close}>
         {open?.mode === 'new' && <CreateForm />}
-        {open?.mode === 'edit' && (
-          <EditForm user={open.target} isMe={open.target.id === me.id} onDone={close} />
+        {open?.mode === 'edit' && latest && isStale(open.target, latest) && (
+          <div className="mb-4">
+            <StaleNotice onRefresh={() => setOpen({ mode: 'edit', target: latest })} />
+          </div>
         )}
-        {open?.mode === 'reset' && <ResetForm user={open.target} />}
+        {open?.mode === 'edit' && (
+          <EditForm
+            key={open.target.version}
+            user={open.target}
+            isMe={open.target.id === me.id}
+            onDone={close}
+          />
+        )}
+        {open?.mode === 'reset' && <ResetForm user={latest ?? open.target} />}
       </Dialog>
     </>
   );
@@ -335,8 +348,9 @@ function EditForm({
   );
 }
 
-function ResetForm({ user }: { user: UserListItem }) {
+function ResetForm({ user: latest }: { user: UserListItem }) {
   const { t } = useTranslation('admin');
+  const { base: user, stale, refresh } = usePinned(latest);
   const reset = useIssue(`/api/users/${user.id}/reset-password`);
   if (reset.data)
     return <Issued loginId={reset.data.loginId} password={reset.data.temporaryPassword} />;
@@ -346,6 +360,17 @@ function ResetForm({ user }: { user: UserListItem }) {
         <Trans t={t} i18nKey="users.resetLead" values={{ name: user.name }} components={NAME} />
       </p>
       <FormError error={reset.error} />
+      {stale && !reset.isPending && (
+        <StaleNotice
+          action={t('stale.continue', { ns: 'common' })}
+          onRefresh={() => {
+            reset.reset();
+            refresh();
+          }}
+        >
+          <State user={latest} />
+        </StaleNotice>
+      )}
       <button
         type="button"
         className="hn-btn primary"

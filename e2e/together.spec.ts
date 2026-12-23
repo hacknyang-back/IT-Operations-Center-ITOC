@@ -1,0 +1,151 @@
+// 두 사람이 같은 것을 함께 열어 둔 상황. 남이 바꾼 내용을 모르고 덮어쓰지 않아야 한다.
+import { type Browser, expect, type Page, test } from '@playwright/test';
+import { closeEveryone, fillLogin, newPerson, panel, signIn } from './helpers.ts';
+
+test.setTimeout(60_000);
+test.use({ actionTimeout: 10_000 });
+test.afterEach(closeEveryone);
+
+const CHANGED = '다른 사람이 이 내용을 바꿨습니다';
+const dialogOf = (page: Page) => page.getByRole('dialog').filter({ visible: true });
+
+/** 창을 옮겼다가 돌아온 것처럼 화면을 최신 내용으로 다시 받게 한다. */
+const refocus = (page: Page) =>
+  page.evaluate(() => window.dispatchEvent(new Event('visibilitychange')));
+
+async function two(browser: Browser) {
+  const a = await signIn(browser, 'admin');
+  const b = await signIn(browser, 'admin'); // 대장은 관리자만 고친다. 다른 PC에 앉은 관리자로 본다.
+  return [a, b] as const;
+}
+
+test('장비를 함께 고치면 늦게 저장한 사람에게 알리고, 다시 눌러도 덮어쓰지 않는다', async ({
+  browser,
+}) => {
+  const [a, b] = await two(browser);
+  await a.goto('/assets');
+  await a.locator('tbody a').first().click();
+  await a.getByRole('button', { name: '정보 수정' }).click();
+  await b.goto(a.url());
+  await b.getByRole('button', { name: '정보 수정' }).click();
+
+  await a.getByLabel('비고').fill('먼저 저장한 비고');
+  await a.getByRole('button', { name: '저장', exact: true }).click();
+  await expect(a.getByText('먼저 저장한 비고').first()).toBeVisible();
+
+  await b.getByLabel('비고').fill('늦게 저장한 비고');
+  const save = b.getByRole('button', { name: '저장', exact: true });
+  await save.click();
+  await expect(b.getByRole('alert')).toContainText('다른 사용자가 먼저 수정했습니다');
+  await expect(b.getByText(CHANGED)).toBeVisible();
+  // 입력한 내용은 남아 있고, 확인하지 않고 다시 눌러도 거부한다.
+  await expect(b.getByLabel('비고')).toHaveValue('늦게 저장한 비고');
+  await save.click();
+  await expect(b.getByRole('alert')).toContainText('다른 사용자가 먼저 수정했습니다');
+
+  await b.getByRole('button', { name: '최신 내용 불러오기' }).click();
+  await expect(b.getByLabel('비고')).toHaveValue('먼저 저장한 비고');
+  await expect(b.getByRole('alert')).toHaveCount(0);
+  await b.getByLabel('비고').fill('확인하고 저장한 비고');
+  await save.click();
+  await expect(save).toHaveCount(0);
+  await expect(b.getByText('확인하고 저장한 비고').first()).toBeVisible();
+});
+
+test('IP를 고치는 동안 다른 사람이 바꾸거나 반납해도 입력이 사라지지 않는다', async ({
+  browser,
+}) => {
+  const [a, b] = await two(browser);
+  await a.goto('/network');
+  await a.locator('tbody a').first().click();
+  await panel(a, '빈 IP 추천').getByRole('link').first().click();
+  await expect(dialogOf(a)).toBeVisible();
+  await b.goto(a.url());
+
+  // 같은 빈 주소를 둘이 등록한다.
+  await dialogOf(b).getByLabel('용도').fill('나중에 등록');
+  await dialogOf(a).getByLabel('용도').fill('먼저 등록');
+  await dialogOf(a).getByRole('button', { name: '할당·예약' }).click();
+  await expect(dialogOf(a).getByRole('button', { name: '정보 수정' })).toBeVisible();
+  await refocus(b);
+  await expect(dialogOf(b).getByText('먼저 등록했습니다')).toBeVisible();
+  await expect(dialogOf(b).getByLabel('용도')).toHaveValue('나중에 등록');
+  await dialogOf(b).getByRole('button', { name: '최신 내용 불러오기' }).click();
+  await expect(dialogOf(b).getByText('먼저 등록', { exact: true }).first()).toBeVisible();
+
+  // 한 명이 고치는 동안 다른 한 명이 저장한다.
+  await dialogOf(b).getByRole('button', { name: '정보 수정' }).click();
+  await dialogOf(b).getByLabel('용도').fill('고치는 중');
+  await dialogOf(a).getByRole('button', { name: '정보 수정' }).click();
+  await dialogOf(a).getByLabel('용도').fill('먼저 고침');
+  await dialogOf(a).getByRole('button', { name: '저장' }).click();
+  await expect(dialogOf(a).getByRole('button', { name: '정보 수정' })).toBeVisible();
+  await refocus(b);
+  await expect(dialogOf(b).getByText(CHANGED)).toBeVisible();
+  await expect(dialogOf(b).getByLabel('용도')).toHaveValue('고치는 중');
+  await dialogOf(b).getByRole('button', { name: '저장' }).click();
+  await expect(dialogOf(b).getByRole('alert')).toContainText('다른 사용자가 먼저 수정했습니다');
+
+  // 고치는 동안 반납되면 그렇게 알린다.
+  await dialogOf(a).getByRole('button', { name: '반납' }).click();
+  await dialogOf(a).getByRole('button', { name: '반납' }).click();
+  await expect(dialogOf(a).getByRole('button', { name: '할당·예약' })).toBeVisible();
+  await refocus(b);
+  await expect(dialogOf(b).getByText('먼저 반납했습니다')).toBeVisible();
+});
+
+test('해결을 적는 동안 요청이 바뀌면 알리고, 적은 내용으로 이어서 저장한다', async ({
+  browser,
+}) => {
+  const [a, b] = await two(browser);
+  await a.goto('/tickets/new');
+  await a.getByLabel('요청한 직원').fill('E021');
+  await a.getByRole('button', { name: /E021/ }).click();
+  await a.getByLabel('제목').fill('함께 보는 요청');
+  await a.getByLabel('분류').selectOption({ label: 'PC·노트북' });
+  await a.getByRole('button', { name: '등록', exact: true }).click();
+  await a.getByRole('link', { name: '요청 열기' }).click();
+  const work = panel(a, '처리');
+  await work.getByRole('button', { name: '내가 맡기' }).click();
+  await work.getByRole('button', { name: '처리 시작' }).click();
+  await work.getByRole('button', { name: '해결' }).click();
+  await dialogOf(a).getByLabel('조치 내용').fill('케이블을 바꿨습니다.');
+
+  await b.goto(a.url());
+  const priority = panel(b, '처리').getByLabel('우선순위');
+  await priority.selectOption({ index: 0 });
+  await expect(priority).toBeEnabled();
+
+  await refocus(a);
+  await expect(dialogOf(a).getByText(CHANGED)).toBeVisible();
+  await dialogOf(a).getByRole('button', { name: '확인하고 계속' }).click();
+  await expect(dialogOf(a).getByText(CHANGED)).toHaveCount(0);
+  await expect(dialogOf(a).getByLabel('조치 내용')).toHaveValue('케이블을 바꿨습니다.');
+  await dialogOf(a).getByRole('button', { name: '해결' }).click();
+  await expect(a.getByText('케이블을 바꿨습니다.').first()).toBeVisible();
+});
+
+test('다른 탭에서 다시 로그인해도 열어 둔 탭에서 한 번 더 누르면 저장된다', async ({ browser }) => {
+  const first = await newPerson(browser);
+  await first.goto('/login');
+  await fillLogin(first, 'agent01');
+  await expect(first.getByRole('heading', { level: 1, name: '대시보드' })).toBeVisible();
+  await first.goto('/tickets/new');
+  const second = await first.context().newPage();
+  await second.goto('/tickets');
+  await second.getByRole('button', { name: '로그아웃' }).click();
+  await expect(second).toHaveURL(/\/login/);
+  await fillLogin(second, 'agent01');
+  await expect(second.getByRole('heading', { level: 1, name: '대시보드' })).toBeVisible();
+
+  await first.getByLabel('요청한 직원').fill('E022');
+  await first.getByRole('button', { name: /E022/ }).click();
+  await first.getByLabel('제목').fill('탭 두 개');
+  await first.getByLabel('분류').selectOption({ label: 'PC·노트북' });
+  const submit = first.getByRole('button', { name: '등록', exact: true });
+  await submit.click();
+  await expect(first.getByRole('alert')).toBeVisible();
+  await expect(first.getByLabel('제목')).toHaveValue('탭 두 개');
+  await submit.click();
+  await expect(first.getByRole('link', { name: '요청 열기' })).toBeVisible();
+});

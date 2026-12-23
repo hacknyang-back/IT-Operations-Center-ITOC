@@ -31,6 +31,7 @@ import { FailedFiles, FileField } from '@/components/file-field';
 import { Field, FormError } from '@/components/form';
 import { Facts, NAME, Panel } from '@/components/panel';
 import { type Option, SearchSelect } from '@/components/search-select';
+import { StaleNotice } from '@/components/stale-notice';
 import { Due, PriorityBadge, StatusBadge, Time, type Transition } from '@/components/ticket-bits';
 import { apiSend } from '@/lib/api';
 import { uploadFiles } from '@/lib/files';
@@ -165,15 +166,20 @@ function Work({ ticket }: { ticket: TicketDetail }) {
   const { user } = Route.useRouteContext();
   const { data: agents = [] } = useQuery(agentsQuery);
   const { data: categories = [] } = useQuery(categoriesQuery);
-  const [asking, setAsking] = useState<Transition | null>(null);
+  /** 사유를 묻는 중인 상태 변경과, 창을 열 때 본 version */
+  const [asking, setAsking] = useState<(Transition & { version: number }) | null>(null);
   const url = `/api/tickets/${ticket.id}`;
-  const { version } = ticket;
+  const version = asking?.version ?? ticket.version;
 
   const change = useMutation({
     mutationFn: ({ path = '', ...body }: { path?: string } & Record<string, unknown>) =>
       apiSend(path ? 'POST' : 'PATCH', url + path, { ...body, version }),
     onSuccess: () => setAsking(null),
   });
+  const ask = (action: Transition) => {
+    change.reset();
+    setAsking({ ...action, version: ticket.version });
+  };
   const assign = (assigneeId: number) => change.mutate({ path: '/assignee', assigneeId });
   const assignable = !closed(ticket) && ticket.status !== 'RESOLVED';
   const actions = ticket.transitions.filter((x) => x.to !== 'ASSIGNED');
@@ -265,7 +271,7 @@ function Work({ ticket }: { ticket: TicketDetail }) {
                 disabled={change.isPending}
                 onClick={() =>
                   action.requires || action.to === 'CANCELED'
-                    ? setAsking(action)
+                    ? ask(action)
                     : change.mutate({ path: '/transitions', to: action.to })
                 }
               >
@@ -321,6 +327,15 @@ function Work({ ticket }: { ticket: TicketDetail }) {
               )}
             </Field>
             <FormError error={change.error} />
+            {asking.version !== ticket.version && !change.isPending && (
+              <StaleNotice
+                action={t('stale.continue', { ns: 'common' })}
+                onRefresh={() => ask(asking)}
+              >
+                <StatusBadge status={ticket.status} />
+                <span translate="no">{ticket.assigneeName}</span>
+              </StaleNotice>
+            )}
             <button
               type="submit"
               className={`hn-btn ${asking.to === 'CANCELED' ? 'danger' : 'primary'}`}
@@ -411,7 +426,8 @@ const name = (value: string | null) => value && <span translate="no">{value}</sp
 function Requester({ ticket }: { ticket: TicketDetail }) {
   const { t } = useTranslation('tickets');
   const [employee, setEmployee] = useState<Option | null>(null);
-  const [reissuing, setReissuing] = useState(false);
+  /** 재발급 창을 열 때 본 version */
+  const [reissuing, setReissuing] = useState<number | null>(null);
   const url = `/api/tickets/${ticket.id}`;
   const link = useMutation({
     mutationFn: (employeeId: number) =>
@@ -419,7 +435,8 @@ function Requester({ ticket }: { ticket: TicketDetail }) {
     onSuccess: () => setEmployee(null),
   });
   const reissue = useMutation({
-    mutationFn: () => apiSend('POST', `${url}/access-code`, undefined, accessCodeResponse),
+    mutationFn: () =>
+      apiSend('POST', `${url}/access-code`, { version: reissuing }, accessCodeResponse),
   });
   const channel = ticket.channel && t(`channel.${ticket.channel}`, { ns: 'enums' });
   return (
@@ -477,16 +494,16 @@ function Requester({ ticket }: { ticket: TicketDetail }) {
         <button
           type="button"
           className="hn-btn sm justify-self-start"
-          onClick={() => setReissuing(true)}
+          onClick={() => setReissuing(ticket.version)}
         >
           {t('detail.reissue')}
         </button>
       </div>
       <Dialog
-        open={reissuing}
+        open={reissuing !== null}
         title={t('detail.reissue')}
         onClose={() => {
-          setReissuing(false);
+          setReissuing(null);
           reissue.reset();
         }}
       >
@@ -496,6 +513,15 @@ function Requester({ ticket }: { ticket: TicketDetail }) {
           <div className="grid gap-4">
             <p>{t('detail.reissueConfirm')}</p>
             <FormError error={reissue.error} />
+            {reissuing !== ticket.version && !reissue.isPending && (
+              <StaleNotice
+                action={t('stale.continue', { ns: 'common' })}
+                onRefresh={() => {
+                  reissue.reset();
+                  setReissuing(ticket.version);
+                }}
+              />
+            )}
             <button
               type="button"
               className="hn-btn danger justify-self-start"

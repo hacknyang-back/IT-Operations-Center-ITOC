@@ -5,9 +5,17 @@ import { apiSend } from '@/lib/api';
 import { vlansQuery } from '@/lib/ledger';
 import { Field, FormError } from './form';
 import { LocationField, selectedId } from './place-fields';
+import { StaleNotice, usePinned } from './stale-notice';
 
-export function SubnetForm({ subnet, onDone }: { subnet?: SubnetDetail; onDone: () => void }) {
+export function SubnetForm({
+  subnet: latest,
+  onDone,
+}: {
+  subnet?: SubnetDetail;
+  onDone: () => void;
+}) {
   const { t } = useTranslation('ledger');
+  const { base: subnet, stale, refresh } = usePinned(latest);
   const { data: vlans } = useQuery(vlansQuery);
   const save = useMutation({
     mutationFn: (fields: SubnetFields) =>
@@ -18,6 +26,7 @@ export function SubnetForm({ subnet, onDone }: { subnet?: SubnetDetail; onDone: 
   });
   return (
     <form
+      key={subnet?.version}
       className="grid gap-4"
       onSubmit={(e) => {
         e.preventDefault();
@@ -36,6 +45,14 @@ export function SubnetForm({ subnet, onDone }: { subnet?: SubnetDetail; onDone: 
         });
       }}
     >
+      {stale && !save.isPending && (
+        <StaleNotice
+          onRefresh={() => {
+            save.reset();
+            refresh();
+          }}
+        />
+      )}
       <div className="hn-grid c2">
         <Field
           label={t('network.cidr')}

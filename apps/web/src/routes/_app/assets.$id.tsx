@@ -21,6 +21,7 @@ import { Field, FormError } from '@/components/form';
 import { Facts, NAME, Panel } from '@/components/panel';
 import { DepartmentField, LocationField, selectedId } from '@/components/place-fields';
 import { type Option, SearchSelect } from '@/components/search-select';
+import { StaleNotice, usePinned } from '@/components/stale-notice';
 import { StatusBadge, Time } from '@/components/ticket-bits';
 import { apiSend } from '@/lib/api';
 import { assetQuery } from '@/lib/ledger';
@@ -55,11 +56,6 @@ function Detail({ asset }: { asset: AssetDetail }) {
   const { user } = Route.useRouteContext();
   const writable = can(user.role, 'asset.write');
   const [editing, setEditing] = useState(false);
-  const save = useMutation({
-    mutationFn: (fields: AssetFields) =>
-      apiSend('PATCH', `/api/assets/${asset.id}`, { ...fields, version: asset.version }),
-    onSuccess: () => setEditing(false),
-  });
   const { network } = asset;
   return (
     <>
@@ -86,16 +82,7 @@ function Detail({ asset }: { asset: AssetDetail }) {
         <div className="hn-grid">
           <Panel title={t('detail.info')} icon={Info}>
             {editing ? (
-              <AssetForm
-                asset={asset}
-                error={save.error}
-                pending={save.isPending}
-                onSubmit={(fields) => save.mutate(fields)}
-                onCancel={() => {
-                  save.reset();
-                  setEditing(false);
-                }}
-              />
+              <EditAsset asset={asset} onDone={() => setEditing(false)} />
             ) : (
               <Facts
                 items={[
@@ -153,21 +140,53 @@ function Detail({ asset }: { asset: AssetDetail }) {
   );
 }
 
+function EditAsset({ asset, onDone }: { asset: AssetDetail; onDone: () => void }) {
+  const { base, stale, refresh } = usePinned(asset);
+  const save = useMutation({
+    mutationFn: (fields: AssetFields) =>
+      apiSend('PATCH', `/api/assets/${base.id}`, { ...fields, version: base.version }),
+    onSuccess: onDone,
+  });
+  return (
+    <div className="grid gap-4">
+      {stale && !save.isPending && (
+        <StaleNotice
+          onRefresh={() => {
+            save.reset();
+            refresh();
+          }}
+        />
+      )}
+      <AssetForm
+        key={base.version}
+        asset={base}
+        error={save.error}
+        pending={save.isPending}
+        onSubmit={(fields) => save.mutate(fields)}
+        onCancel={onDone}
+      />
+    </div>
+  );
+}
+
 type Action = 'assign' | 'return' | 'status';
 
 function Assignment({ asset, writable }: { asset: AssetDetail; writable: boolean }) {
   const { t } = useTranslation('ledger');
   const [action, setAction] = useState<Action | null>(null);
   const [employee, setEmployee] = useState<Option | null>(null);
+  /** 창을 열 때 본 장비. 그 뒤에 바뀌었으면 알리고, 확인하기 전에는 서버가 거부한다. */
+  const { base, stale, refresh } = usePinned(asset);
   const open = asset.assignments.find((a) => a.returnedAt === null);
   const run = useMutation({
     mutationFn: ({ path, ...body }: { path: Action } & Record<string, unknown>) =>
-      apiSend('POST', `/api/assets/${asset.id}/${path}`, { ...body, version: asset.version }),
+      apiSend('POST', `/api/assets/${asset.id}/${path}`, { ...body, version: base.version }),
     onSuccess: () => {
       setAction(null);
       setEmployee(null);
     },
   });
+  const holder = open && (open.employeeName ?? open.departmentName ?? open.location);
   const title = {
     assign: t('detail.assign'),
     return: t('detail.return'),
@@ -175,6 +194,7 @@ function Assignment({ asset, writable }: { asset: AssetDetail; writable: boolean
   };
   const start = (next: Action) => {
     run.reset();
+    refresh();
     setAction(next);
   };
   // 예비·폐기는 회수한 뒤에만 고를 수 있다. 서버도 같은 규칙으로 거부한다.
@@ -296,7 +316,20 @@ function Assignment({ asset, writable }: { asset: AssetDetail; writable: boolean
             name="note"
             maxLength={500}
           />
+
           <FormError error={run.error} />
+          {stale && !run.isPending && (
+            <StaleNotice
+              action={t('stale.continue', { ns: 'common' })}
+              onRefresh={() => {
+                run.reset();
+                refresh();
+              }}
+            >
+              <AssetStatusBadge status={asset.status} />
+              {holder && <span translate="no">{holder}</span>}
+            </StaleNotice>
+          )}
           <button type="submit" className="hn-btn primary" disabled={run.isPending}>
             {action && title[action]}
           </button>

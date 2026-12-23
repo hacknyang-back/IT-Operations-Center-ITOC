@@ -31,6 +31,7 @@ export const assetQuery = (id: number) =>
   queryOptions({
     queryKey: ['asset', id],
     queryFn: () => apiGet(`/api/assets/${id}`, assetDetail),
+    refetchInterval: 60_000,
   });
 
 export const employeesQuery = (search: EmployeeListQuery) =>
@@ -73,6 +74,7 @@ export const subnetQuery = (id: number) =>
   queryOptions({
     queryKey: ['subnet', id],
     queryFn: () => apiGet(`/api/subnets/${id}`, subnetDetail),
+    refetchInterval: 60_000,
   });
 
 export const ipsQuery = (search: IpListQuery) =>
@@ -86,4 +88,5 @@ export const addressQuery = (address: string) =>
   queryOptions({
     queryKey: ['address', address],
     queryFn: () => apiGet(`/api/addresses/${address}`, addressDetail),
+    refetchInterval: 60_000,
   });

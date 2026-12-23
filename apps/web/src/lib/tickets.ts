@@ -32,6 +32,7 @@ export const ticketQuery = (id: number) =>
   queryOptions({
     queryKey: ['ticket', id],
     queryFn: () => apiGet(`/api/tickets/${id}`, ticketDetail),
+    refetchInterval: 30_000, // 같은 요청을 함께 보는 담당자의 답변과 변경이 보이게 한다.
   });
 
 export const similarQuery = (id: number) =>

@@ -11,6 +11,7 @@ import { Field, FormError } from '@/components/form';
 import { ImportDialog } from '@/components/import-dialog';
 import { Pager } from '@/components/pager';
 import { DepartmentField, LocationField, selectedId } from '@/components/place-fields';
+import { isStale, StaleNotice } from '@/components/stale-notice';
 import { apiSend } from '@/lib/api';
 import { employeesQuery, locationsQuery, placeLabel } from '@/lib/ledger';
 import { departmentsQuery, toQuery } from '@/lib/tickets';
@@ -30,6 +31,7 @@ function Employees() {
   const { data: departments = [] } = useQuery(departmentsQuery);
   const [editing, setEditing] = useState<EmployeeListItem | 'new' | null>(null);
   const [dialog, setDialog] = useState<'import' | 'places' | null>(null);
+  const latest = editing !== 'new' && list.data?.items.find((e) => e.id === editing?.id);
   const { page, pageSize, ...filter } = search;
   const set = (change: Partial<typeof filter>) =>
     void navigate({ search: { ...search, ...change, page: 1 }, replace: true });
@@ -186,7 +188,13 @@ function Employees() {
         title={editing === 'new' ? t('employees.new') : t('employees.edit')}
         onClose={() => setEditing(null)}
       >
+        {editing !== 'new' && latest && isStale(editing, latest) && (
+          <div className="mb-4">
+            <StaleNotice onRefresh={() => setEditing(latest)} />
+          </div>
+        )}
         <EmployeeForm
+          key={editing === 'new' ? 'new' : editing?.version}
           employee={editing === 'new' ? null : editing}
           onDone={() => setEditing(null)}
         />
@@ -294,18 +302,24 @@ function Places() {
   const { t } = useTranslation('ledger');
   const { data: departments = [] } = useQuery(departmentsQuery);
   const { data: locations = [] } = useQuery(locationsQuery);
-  const [renaming, setRenaming] = useState<number | null>(null);
+  /** 이름을 바꾸는 중인 부서와, 그때 본 이름 */
+  const [renaming, setRenaming] = useState<{ id: number; name: string } | null>(null);
   const save = useMutation({
     mutationFn: ({ path, id, ...body }: { path: string; id?: number } & Record<string, unknown>) =>
       id ? apiSend('PATCH', `/api/${path}/${id}`, body) : apiSend('POST', `/api/${path}`, body),
     onSuccess: () => setRenaming(null),
   });
   const submit =
-    (path: string, id?: number) => async (e: React.SyntheticEvent<HTMLFormElement>) => {
+    (path: string, target?: { id: number; name: string }) =>
+    async (e: React.SyntheticEvent<HTMLFormElement>) => {
       e.preventDefault();
       const form = e.currentTarget;
       await save
-        .mutateAsync({ path, id, ...Object.fromEntries(new FormData(form)) })
+        .mutateAsync({
+          path,
+          ...(target && { id: target.id, from: target.name }),
+          ...Object.fromEntries(new FormData(form)),
+        })
         .then(() => form.reset())
         .catch(() => undefined); // 오류는 아래 FormError가 보여 준다.
     };
@@ -316,14 +330,26 @@ function Places() {
         <h3 className="mb-2 text-sm font-semibold">{t('employees.departments')}</h3>
         <ul className="m-0 mb-3 grid max-h-56 list-none gap-1 overflow-auto p-0 text-sm">
           {departments.map((d) =>
-            renaming === d.id ? (
-              <li key={d.id}>
-                <form className="flex gap-2" onSubmit={submit('departments', d.id)}>
+            renaming?.id === d.id ? (
+              <li key={d.id} className="grid gap-2">
+                {renaming.name !== d.name && !save.isPending && (
+                  <StaleNotice
+                    onRefresh={() => {
+                      save.reset();
+                      setRenaming(d);
+                    }}
+                  />
+                )}
+                <form
+                  key={renaming.name}
+                  className="flex gap-2"
+                  onSubmit={submit('departments', renaming)}
+                >
                   <input
                     name="name"
                     className="hn-input"
                     aria-label={t('employees.rename')}
-                    defaultValue={d.name}
+                    defaultValue={renaming.name}
                     maxLength={50}
                     required
                   />
@@ -341,7 +367,7 @@ function Places() {
                   type="button"
                   className="hn-btn ghost sm"
                   aria-label={`${d.name} ${t('employees.rename')}`}
-                  onClick={() => setRenaming(d.id)}
+                  onClick={() => setRenaming(d)}
                 >
                   {t('employees.rename')}
                 </button>
