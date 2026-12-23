@@ -29,8 +29,9 @@ export async function createFirstAdmin(ownerUrl: string, password: string) {
 
 if (import.meta.main) {
   const url = requireEnv('DATABASE_OWNER_URL');
-  const adminPassword = requireEnv('ADMIN_PASSWORD');
-  if (process.argv.includes('--empty')) await createFirstAdmin(url, adminPassword);
-  else await seedDatabase(url, { password: requireEnv('SEED_PASSWORD'), adminPassword });
+  // ADMIN_PASSWORD, LEAD_PASSWORD, AGENT01_PASSWORD처럼 계정마다 따로 받는다.
+  const passwordOf = (loginId: string) => requireEnv(`${loginId.toUpperCase()}_PASSWORD`);
+  if (process.argv.includes('--empty')) await createFirstAdmin(url, passwordOf('admin'));
+  else await seedDatabase(url, { passwordOf });
   process.stdout.write('최초 데이터 준비 완료\n');
 }

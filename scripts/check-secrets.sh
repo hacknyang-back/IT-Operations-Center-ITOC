@@ -21,7 +21,8 @@ values=$(
 # 파일 이름만 알려 준다.
 found=$(git diff --cached --name-only --diff-filter=d -z |
   while IFS= read -r -d '' file; do
-    if git show ":$file" | grep -qaF -f <(printf '%s\n' "$values"); then printf '%s\n' "$file"; fi
+    # grep -q는 찾자마자 끝나 git show가 신호로 죽고, pipefail 때문에 '없음'이 된다. 끝까지 읽게 한다.
+    if git show ":$file" | grep -aF -f <(printf '%s\n' "$values") >/dev/null; then printf '%s\n' "$file"; fi
   done)
 if [ -n "$found" ]; then
   echo '✖ .env의 비밀 값이 들어 있는 파일:' >&2
