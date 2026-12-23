@@ -45,7 +45,7 @@ HackNyang ITOC v1.0.0 — Atlas. 리눅스·네트워크·데이터베이스를 
 | ⑦ | 팀장 담당자별·기간별 확인, Excel/PDF | PASS (E2E, `1968ecb`) |
 | ⑧ | 로그인하지 않은 직원의 관리 URL·API 접근 거부 | PASS (E2E, `1968ecb`) |
 | ⑨ | 재부팅 후 자동 기동, 백업 실제 복원 | 재부팅 후 기동: PASS (사용자 보고, 직접 확인 아님). 백업 복원: PASS (운영 백업을 별도 DB에 복원해 비교, `6392710` 점검) |
-| ⑩ | 동시 10명 부하 시험 실측 | @@LOAD@@ |
+| ⑩ | 동시 10명 부하 시험 실측 | PASS (예시 데이터, 4 vCPU 컨테이너, `fd813a0`. 2 vCPU 서버에서는 NOT TESTED) |
 
 ## 이어서 개발할 때
 예정된 작업은 없다. 새 화면은 `apps/web/src/lib/nav.ts`의 `NAV`, i18n 파일 두 개(ko·en), `scripts/ui-audit.ts`의 `ROUTES`에 함께 등록한다.

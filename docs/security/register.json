@@ -107,6 +107,15 @@
       },
       "commit": "9cf7f48",
       "retest": "PASS"
+    },
+    {
+      "severity": "LOW",
+      "text": {
+        "ko": "잘리거나 깨진 첨부 요청에 서버가 500 오류로 답함. 저장되는 것은 없음. 보안 점검 04(ZAP)에서 발견",
+        "en": "Truncated or malformed uploads were answered with a 500 error. Nothing was saved. Found by check 04 (ZAP)"
+      },
+      "commit": "fd813a0",
+      "retest": "PASS"
     }
   ],
   "risks": [
