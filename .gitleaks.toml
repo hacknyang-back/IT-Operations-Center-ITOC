@@ -1,0 +1,9 @@
+# scripts/security/run-all.sh와 `gitleaks git .`이 쓴다. 기본 규칙에 아래 예외만 더한다.
+[extend]
+useDefault = true
+
+# 공통 디자인 원본의 파일 체크섬(SHA-256). 파일 이름에 token이 들어 있어 generic-api-key가 키로 잘못 본다.
+[[allowlists]]
+targetRules = ["generic-api-key"]
+regexTarget = "line"
+regexes = ['''^\s*"dist/[\w.-]+": "[0-9a-f]{64}",?\s*$''']

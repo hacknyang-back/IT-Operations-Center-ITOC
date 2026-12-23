@@ -144,7 +144,12 @@ function Account() {
 
   return (
     <>
-      <span className="hn-avatar" aria-hidden title={`${user.name} · ${t(`role.${user.role}`)}`}>
+      <span
+        className="hn-avatar"
+        aria-hidden
+        title={`${user.name} · ${t(`role.${user.role}`)}`}
+        translate="no"
+      >
         {user.name[0]}
       </span>
       <div className="who">

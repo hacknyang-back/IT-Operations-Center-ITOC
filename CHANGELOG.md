@@ -4,6 +4,40 @@
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-23
+
+여러 명이 동시에 쓸 때 생기는 문제를 시험으로 재현하고 고쳤다. DB 구조 변경은 없다.
+
+**올릴 때 주의**: 업그레이드 전에 열어 둔 화면은 새로고침해야 한다. 확인코드 재발급, 알림 "모두 읽음", 부서 이름 바꾸기의 요청 형식이 바뀌어, 새로고침하지 않은 화면에서는 이 세 가지가 오류(400)로 거부된다.
+
+### Added
+- 다른 사람이 먼저 바꾼 내용 알림: 장비·서브넷·VLAN·IP·직원·부서·계정·요청의 수정 창을 열어 둔 사이 다른 사람이 저장하면, 저장하기 전에 알려 주고 최신 내용을 불러올 수 있다
+- 요청 상세는 30초, 장비·서브넷·IP 상세는 60초마다 새 내용을 가져온다
+- 동시 작업 시험(`apps/api/test/concurrency.test.ts`, `e2e/together.spec.ts`)과 부하 시험(`scripts/perf.sh`)
+
+### Changed
+- 처리가 몰려 5초 넘게 기다리면 서버 오류(500) 대신 "잠시 뒤 다시 시도" 안내(503 `BUSY`)를 보낸다
+- 장비를 수정하는 동안에는 지급·회수·상태 변경 버튼을 숨긴다
+- 상태 변경 창을 열어 둔 사이 고른 상태가 불가능해지면 다른 상태로 몰래 바꾸지 않고 다시 고르게 한다
+- API: `POST /tickets/:id/access-code`는 `version`, `POST /notifications/read`는 `upTo`, `PATCH /departments/:id`는 `from`(바꾸기 전 이름)을 받는다
+
+### Fixed
+- 같은 이름의 접수를 여러 창에서 동시에 보내면 중복 확인과 횟수 제한을 모두 통과하던 문제
+- 여러 명이 동시에 저장하면 DB 교착으로 서버 오류(500)가 나던 문제. 이제 자동으로 다시 처리한다
+- 두 사람이 확인코드를 동시에 재발급하면 먼저 안내한 코드가 말없이 무효가 되던 문제
+- 확인코드를 재발급하는 순간 옛 코드를 쓰던 브라우저의 답글·첨부·조회가 처리되던 문제
+- 직원이 요청을 여는 순간 올라온 답변이 읽은 것으로 표시되던 문제
+- "모두 읽음"을 누르는 사이 새로 온 알림까지 읽음이 되던 문제
+- 작업 시간 하나를 두 번 지우면 두 번 모두 성공으로 답하던 문제
+- 같은 이름의 부서가 두 개 생기거나, 직원 CSV 두 개를 동시에 가져오면 서버 오류가 나던 문제
+- 서브넷을 지우거나 바꾸는 순간 그 안에 IP가 등록되던 문제
+- 네트워크 장비를 수정하면 사용 중지된 관리 담당자가 지워지던 문제
+- 한 브라우저에서 다른 계정으로 로그인하면 먼저 열어 둔 창이 계속 오류를 내던 문제
+- 영어 화면에서 계정 아이콘의 이름 첫 글자에 번역 제외 표시가 없던 문제
+
+### Security
+- 위 문제 중 접수 횟수 제한 우회와 확인코드 재발급은 [SECURITY.md](SECURITY.md)의 수정 이력에도 적었다
+
 ## [1.0.0] - 2026-12-17
 
 첫 정식 릴리스. 개발 중에 쓰던 `0.1.0-dev`의 내용을 모두 포함한다. `0.1.0-dev`(`a63aeb3`)에서 올릴 때 DB 구조 변경은 없다.
@@ -51,5 +85,6 @@
 ### Security
 - [SECURITY.md](SECURITY.md)의 수정 이력 참고
 
-[Unreleased]: https://github.com/hacknyang-back/IT-Operations-Center-ITOC/compare/v1.0.0...HEAD
+[Unreleased]: https://github.com/hacknyang-back/IT-Operations-Center-ITOC/compare/v1.1.0...HEAD
+[1.1.0]: https://github.com/hacknyang-back/IT-Operations-Center-ITOC/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/hacknyang-back/IT-Operations-Center-ITOC/releases/tag/v1.0.0

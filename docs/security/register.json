@@ -89,6 +89,24 @@
       },
       "commit": "2c6466e",
       "retest": "PASS"
+    },
+    {
+      "severity": "LOW",
+      "text": {
+        "ko": "같은 이름의 접수를 여러 창에서 동시에 보내면 중복 확인과 이름별 접수 횟수 제한을 피할 수 있음. 접속 주소별 제한은 그대로 동작",
+        "en": "Sending requests under one name from several windows at once bypassed the duplicate check and the per-name limit. The per-address limit still applied"
+      },
+      "commit": "a56abf8",
+      "retest": "PASS"
+    },
+    {
+      "severity": "LOW",
+      "text": {
+        "ko": "확인코드를 재발급하는 순간 이미 처리를 기다리던 옛 브라우저의 답글·첨부·조회가 한 번 받아들여짐",
+        "en": "At the moment an access code was reissued, a reply, upload or view already waiting from the old browser was still accepted once"
+      },
+      "commit": "9e38234",
+      "retest": "PASS"
     }
   ],
   "risks": [
@@ -211,12 +229,12 @@
     },
     {
       "text": {
-        "ko": "동시 사용자 부하",
-        "en": "Load with concurrent users"
+        "ko": "운영 서버(2 vCPU)에서의 동시 사용자 부하",
+        "en": "Load with concurrent users on the production server (2 vCPU)"
       },
       "plan": {
-        "ko": "계획 없음. k6로 측정할 수 있음",
-        "en": "Not planned. Can be measured with k6"
+        "ko": "시험 컨테이너에서만 측정함(VERIFICATION.md). 운영 서버 밖의 시험 환경에서 `scripts/perf.sh`로 잴 수 있음",
+        "en": "Measured only in a test container (VERIFICATION.md). Can be repeated with `scripts/perf.sh` outside production"
       }
     },
     {
@@ -231,12 +249,12 @@
     },
     {
       "text": {
-        "ko": "v1.0.0 코드 기준의 보안 점검 15개 분야",
-        "en": "The 15 security areas against the v1.0.0 code"
+        "ko": "v1.1.0을 설치한 운영 서버의 포트·프로세스 권한·HTTPS·백업·설치 파일",
+        "en": "Ports, process privileges, HTTPS, backups and installed files on a production server running v1.1.0"
       },
       "plan": {
-        "ko": "점검한 코드는 `6392710`. 다시 하려면 `scripts/security/run-all.sh`",
-        "en": "The checked code is `6392710`. To repeat, run `scripts/security/run-all.sh`"
+        "ko": "운영 서버를 올린 뒤 `scripts/security/run-all.sh 06 07 08 15`",
+        "en": "After upgrading the production server, run `scripts/security/run-all.sh 06 07 08 15`"
       }
     }
   ],

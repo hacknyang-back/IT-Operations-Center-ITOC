@@ -951,6 +951,7 @@ function gitleaks(args: string[], count: number, ko: string, en: string): Result
   const file = join(DATA, 'gitleaks.json');
   const { code, all } = sh('gitleaks', [
     ...args,
+    '--config=.gitleaks.toml',
     '--redact',
     '--no-banner',
     '--report-format=json',
@@ -1107,14 +1108,19 @@ for (const check of CHECKS) {
 }
 
 const memory = (totalmem() / 2 ** 30).toFixed(1);
+const os =
+  /^PRETTY_NAME="?([^"\n]+)/m.exec(readFileSync('/etc/os-release', 'utf8'))?.[1] ?? 'Linux';
+const place = existsSync('/run/systemd/system')
+  ? { ko: '개발 VM', en: 'Development VM' }
+  : { ko: '임시 시험 컨테이너', en: 'Temporary test container' };
 const report = trustReport.parse({
   ...register,
   version: readFileSync('VERSION', 'utf8').trim(),
   codeCommit,
   generatedAt: new Date().toISOString(),
   environment: {
-    ko: `개발 VM(${cpus().length} vCPU, RAM ${memory}GB, Ubuntu 22.04), 예시 데이터`,
-    en: `Development VM (${cpus().length} vCPU, ${memory} GB RAM, Ubuntu 22.04), sample data`,
+    ko: `${place.ko}(${cpus().length} vCPU, RAM ${memory}GB, ${os}), 예시 데이터`,
+    en: `${place.en} (${cpus().length} vCPU, ${memory} GB RAM, ${os}), sample data`,
   },
   checks,
 } satisfies z.input<typeof trustReport>);
