@@ -200,7 +200,8 @@ function Vlans() {
       <VlanForm
         key={editing ? `${editing.id}-${editing.version}` : 'new'}
         vlan={editing}
-        onDone={() => setEditing(null)}
+        // 저장하는 사이에 다른 VLAN을 열었으면 그 양식은 닫지 않는다.
+        onDone={() => setEditing((now) => (now === editing ? null : now))}
       />
     </div>
   );

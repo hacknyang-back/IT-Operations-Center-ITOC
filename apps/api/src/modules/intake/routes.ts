@@ -103,16 +103,22 @@ export const intakeRoutes: FastifyPluginAsyncZod<AuthOptions & { attachmentDir: 
     { config: limited(20), schema: { body: accessRequest, response: noContent } },
     async (req, reply) => {
       const { ticketNo: no, accessCode, remember } = req.body;
+      const accessCodeHash = hashAccessCode(accessCode);
+      const [ticket] = await db
+        .select({ id: tickets.id, accessCodeHash: tickets.accessCodeHash })
+        .from(tickets)
+        .where(eq(tickets.ticketNo, no));
+      // 번호가 없는 것과 코드가 틀린 것을 구분해 알려주지 않는다.
+      if (!safeEqual(ticket?.accessCodeHash ?? '', accessCodeHash) || !ticket)
+        throw new AppError('INVALID_ACCESS_CODE');
       await db.transaction(async (tx) => {
-        // 행을 잠가, 확인하는 사이에 코드가 재발급되면 옛 코드로 열리지 않게 한다.
-        const [ticket] = await tx
-          .select({ id: tickets.id, accessCodeHash: tickets.accessCodeHash })
+        // 맞은 코드도 저장하기 직전에 행을 잠그고 다시 본다. 그 사이 재발급됐으면 옛 코드로 열리지 않게 한다.
+        const [current] = await tx
+          .select({ id: tickets.id })
           .from(tickets)
-          .where(eq(tickets.ticketNo, no))
+          .where(and(eq(tickets.id, ticket.id), eq(tickets.accessCodeHash, accessCodeHash)))
           .for('share');
-        // 번호가 없는 것과 코드가 틀린 것을 구분해 알려주지 않는다.
-        if (!safeEqual(ticket?.accessCodeHash ?? '', hashAccessCode(accessCode)) || !ticket)
-          throw new AppError('INVALID_ACCESS_CODE');
+        if (!current) throw new AppError('INVALID_ACCESS_CODE');
         await rememberTicket(tx, req, reply, auth, ticket.id, remember);
       });
       return reply.code(204).send(null);
@@ -152,8 +158,11 @@ export const intakeRoutes: FastifyPluginAsyncZod<AuthOptions & { attachmentDir: 
       schema: { params, body: commentRequest.pick({ body: true }), response: noContent },
     },
     async (req, reply) => {
-      const ticketId = await myTicketId(db, req, req.params.ticketNo);
-      await addComment(db, 'REQUESTER', ticketId, { body: req.body.body, isInternal: false });
+      const { ticketNo: no } = req.params;
+      const comment = { body: req.body.body, isInternal: false };
+      await addComment(db, 'REQUESTER', await myTicketId(db, req, no), comment, (tx) =>
+        myTicketId(tx, req, no),
+      );
       return reply.code(204).send(null);
     },
   );
@@ -170,8 +179,10 @@ export const intakeRoutes: FastifyPluginAsyncZod<AuthOptions & { attachmentDir: 
     '/tickets/:ticketNo/attachments',
     { config: limited(100, 10), schema: { params, response: noContent } },
     async (req, reply) => {
-      const ticketId = await myTicketId(db, req, req.params.ticketNo);
-      await saveAttachment(db, attachmentDir, req, 'REQUESTER', ticketId);
+      const { ticketNo: no } = req.params;
+      await saveAttachment(db, attachmentDir, req, 'REQUESTER', await myTicketId(db, req, no), {
+        recheck: (tx) => myTicketId(tx, req, no),
+      });
       return reply.code(204).send(null);
     },
   );

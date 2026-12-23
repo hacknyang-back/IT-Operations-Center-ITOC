@@ -8,7 +8,7 @@ import type { FastifyReply, FastifyRequest } from 'fastify';
 import type { Db } from '../../db/client.ts';
 import { attachments, tickets, workLogs } from '../../db/schema.ts';
 import { AppError } from '../../lib/errors.ts';
-import { type Actor, addEvent, assertEditable, lockTicket } from './service.ts';
+import { type Actor, addEvent, assertEditable, lockTicket, type Recheck } from './service.ts';
 
 const hex = (...signatures: string[]) => signatures.map((s) => Buffer.from(s, 'hex'));
 const ZIP = hex('504b0304', '504b0506');
@@ -50,7 +50,7 @@ export async function saveAttachment(
   req: FastifyRequest,
   actor: Actor,
   ticketId: number,
-  workLogId?: number,
+  { workLogId, recheck }: { workLogId?: number; recheck?: Recheck } = {},
 ) {
   if (!req.isMultipart()) throw new AppError('BAD_REQUEST');
   const file = await req.file({ limits: { fileSize: MAX_ATTACHMENT_BYTES, files: 1 } });
@@ -65,6 +65,7 @@ export async function saveAttachment(
   try {
     await db.transaction(async (tx) => {
       const ticket = await lockTicket(tx, actor, ticketId);
+      await recheck?.(tx);
       assertEditable(ticket);
       const [existing] = await tx
         .select({ n: count() })

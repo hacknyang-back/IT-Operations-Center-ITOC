@@ -16,11 +16,17 @@ function handleSessionError(err: Error) {
     void router.invalidate();
   }
   // 다른 탭에서 다시 로그인하면 이 탭의 토큰은 옛것이다. 새로 받아 두면 다시 눌렀을 때 저장된다.
-  if (err instanceof ApiError && err.code === 'CSRF_INVALID')
+  if (err instanceof ApiError && err.code === 'CSRF_INVALID') {
+    const before = queryClient.getQueryData(sessionQuery.queryKey)?.user.id;
     void queryClient
       .fetchQuery({ ...sessionQuery, staleTime: 0 })
-      .then(() => router.invalidate())
+      .then((session) => {
+        // 다른 사람으로 로그인했으면 앞사람이 보던 내용과 입력을 그 사람 이름으로 저장하지 않게 처음부터 연다.
+        if (session && session.user.id !== before) window.location.reload();
+        else void router.invalidate();
+      })
       .catch(() => undefined);
+  }
 }
 
 const queryClient = new QueryClient({

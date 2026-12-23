@@ -216,7 +216,7 @@ export const ticketRoutes: FastifyPluginAsyncZod<{ attachmentDir: string }> = as
     },
     async (req, reply) => {
       const { user } = requireSession(req);
-      await saveAttachment(db, attachmentDir, req, user, req.params.id, req.query.workLogId);
+      await saveAttachment(db, attachmentDir, req, user, req.params.id, req.query);
       return reply.code(204).send(null);
     },
   );

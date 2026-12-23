@@ -83,6 +83,12 @@ export async function lockTicket(tx: Tx, actor: Actor, ticketId: number): Promis
   return ticket;
 }
 
+/**
+ * 직원 브라우저의 접근 권한을 요청을 잠근 뒤에 다시 본다. 잠금을 기다리는 사이에
+ * 확인코드가 재발급되면 이 브라우저는 끊긴 것이다. 볼 수 없으면 NOT_FOUND를 던진다.
+ */
+export type Recheck = (tx: Tx) => Promise<unknown>;
+
 export function assertEditable(ticket: Ticket) {
   if (ticket.status === 'CLOSED' || ticket.status === 'CANCELED')
     throw new AppError('TICKET_CLOSED');
@@ -473,9 +479,11 @@ export function addComment(
   actor: Actor,
   ticketId: number,
   { body, isInternal }: { body: string; isInternal: boolean },
+  recheck?: Recheck,
 ) {
   return db.transaction(async (tx) => {
     const ticket = await lockTicket(tx, actor, ticketId);
+    await recheck?.(tx);
     assertEditable(ticket);
     await tx
       .insert(ticketComments)

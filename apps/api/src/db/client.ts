@@ -7,7 +7,12 @@ import * as schema from './schema.ts';
 const MAX_ATTEMPTS = 4;
 
 export function createDb(databaseUrl: string, onIdleError: (err: Error) => void) {
-  const pool = new pg.Pool({ connectionString: databaseUrl, connectionTimeoutMillis: 3000 });
+  const pool = new pg.Pool({
+    connectionString: databaseUrl,
+    connectionTimeoutMillis: 3000,
+    // 한 작업이 오래 잠그고 있어도, 기다리는 사람들이 연결을 모두 차지해 다른 화면까지 멈추지 않게 한다.
+    lock_timeout: 5000,
+  });
   // 핸들러가 없으면 DB 재시작 때 유휴 연결 오류로 프로세스가 죽는다.
   pool.on('error', onIdleError);
   const db = drizzle(pool, { schema, casing: 'snake_case' });

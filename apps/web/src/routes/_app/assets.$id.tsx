@@ -1,5 +1,6 @@
 import {
   ASSET_STATUSES,
+  type AssetStatus,
   type AssetDetail,
   type AssetFields,
   can,
@@ -116,7 +117,8 @@ function Detail({ asset }: { asset: AssetDetail }) {
           <Changes changes={asset.changes} />
         </div>
         <div className="hn-grid">
-          <Assignment asset={asset} writable={writable} />
+          {/* 고치는 동안에는 숨긴다. 내가 지급해도 version이 올라 편집 중인 내용을 저장할 수 없게 된다. */}
+          <Assignment asset={asset} writable={writable && !editing} />
           <Panel title={t('detail.ips')} icon={Network}>
             {asset.ips.length === 0 && <p className="text-sm text-fg-2">{t('detail.noIps')}</p>}
             <ul className="m-0 grid list-none gap-2 p-0 text-sm">
@@ -148,24 +150,25 @@ function EditAsset({ asset, onDone }: { asset: AssetDetail; onDone: () => void }
     onSuccess: onDone,
   });
   return (
-    <div className="grid gap-4">
-      {stale && !save.isPending && (
-        <StaleNotice
-          onRefresh={() => {
-            save.reset();
-            refresh();
-          }}
-        />
-      )}
-      <AssetForm
-        key={base.version}
-        asset={base}
-        error={save.error}
-        pending={save.isPending}
-        onSubmit={(fields) => save.mutate(fields)}
-        onCancel={onDone}
-      />
-    </div>
+    <AssetForm
+      key={base.version}
+      asset={base}
+      error={save.error}
+      notice={
+        stale &&
+        !save.isPending && (
+          <StaleNotice
+            onRefresh={() => {
+              save.reset();
+              refresh();
+            }}
+          />
+        )
+      }
+      pending={save.isPending}
+      onSubmit={(fields) => save.mutate(fields)}
+      onCancel={onDone}
+    />
   );
 }
 
@@ -175,6 +178,7 @@ function Assignment({ asset, writable }: { asset: AssetDetail; writable: boolean
   const { t } = useTranslation('ledger');
   const [action, setAction] = useState<Action | null>(null);
   const [employee, setEmployee] = useState<Option | null>(null);
+  const [status, setStatus] = useState('');
   /** 창을 열 때 본 장비. 그 뒤에 바뀌었으면 알리고, 확인하기 전에는 서버가 거부한다. */
   const { base, stale, refresh } = usePinned(asset);
   const open = asset.assignments.find((a) => a.returnedAt === null);
@@ -195,12 +199,16 @@ function Assignment({ asset, writable }: { asset: AssetDetail; writable: boolean
   const start = (next: Action) => {
     run.reset();
     refresh();
+    setStatus(next === 'return' ? 'SPARE' : '');
     setAction(next);
   };
   // 예비·폐기는 회수한 뒤에만 고를 수 있다. 서버도 같은 규칙으로 거부한다.
-  const statuses = ASSET_STATUSES.filter(
-    (s) => s !== asset.status && !(open && (s === 'SPARE' || s === 'RETIRED')),
-  );
+  const statuses: readonly AssetStatus[] =
+    action === 'return'
+      ? ['SPARE', 'REPAIR', 'RETIRED', 'LOST']
+      : ASSET_STATUSES.filter(
+          (s) => s !== asset.status && !(open && (s === 'SPARE' || s === 'RETIRED')),
+        );
   return (
     <Panel title={t('detail.assignment')} icon={ArrowLeftRight}>
       <p className="text-sm">
@@ -297,11 +305,17 @@ function Assignment({ asset, writable }: { asset: AssetDetail; writable: boolean
               required
             >
               {(control) => (
-                <select {...control} name="status" className="hn-input">
-                  {(action === 'return'
-                    ? (['SPARE', 'REPAIR', 'RETIRED', 'LOST'] as const)
-                    : statuses
-                  ).map((s) => (
+                <select
+                  {...control}
+                  name="status"
+                  className="hn-input"
+                  required
+                  // 고른 뒤에 고를 수 없는 상태가 되면 다른 값으로 바꾸지 않고 다시 고르게 한다.
+                  value={statuses.some((s) => s === status) ? status : ''}
+                  onChange={(e) => setStatus(e.currentTarget.value)}
+                >
+                  <option value="">{t('select', { ns: 'common' })}</option>
+                  {statuses.map((s) => (
                     <option key={s} value={s}>
                       {t(`assetStatus.${s}`, { ns: 'enums' })}
                     </option>

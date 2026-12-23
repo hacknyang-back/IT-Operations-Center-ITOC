@@ -11,9 +11,9 @@ import { Field, FormError } from '@/components/form';
 import { ImportDialog } from '@/components/import-dialog';
 import { Pager } from '@/components/pager';
 import { DepartmentField, LocationField, selectedId } from '@/components/place-fields';
-import { isStale, StaleNotice } from '@/components/stale-notice';
+import { StaleNotice } from '@/components/stale-notice';
 import { apiSend } from '@/lib/api';
-import { employeesQuery, locationsQuery, placeLabel } from '@/lib/ledger';
+import { employeeQuery, employeesQuery, locationsQuery, placeLabel } from '@/lib/ledger';
 import { departmentsQuery, toQuery } from '@/lib/tickets';
 
 export const Route = createFileRoute('/_app/employees')({
@@ -31,7 +31,9 @@ function Employees() {
   const { data: departments = [] } = useQuery(departmentsQuery);
   const [editing, setEditing] = useState<EmployeeListItem | 'new' | null>(null);
   const [dialog, setDialog] = useState<'import' | 'places' | null>(null);
-  const latest = editing !== 'new' && list.data?.items.find((e) => e.id === editing?.id);
+  // 다른 사람이 퇴직 처리하면 목록에서 빠지므로 목록이 아니라 그 직원을 따로 조회한다.
+  const editingId = editing && editing !== 'new' ? editing.id : 0;
+  const { data: latest } = useQuery({ ...employeeQuery(editingId), enabled: editingId > 0 });
   const { page, pageSize, ...filter } = search;
   const set = (change: Partial<typeof filter>) =>
     void navigate({ search: { ...search, ...change, page: 1 }, replace: true });
@@ -188,7 +190,7 @@ function Employees() {
         title={editing === 'new' ? t('employees.new') : t('employees.edit')}
         onClose={() => setEditing(null)}
       >
-        {editing !== 'new' && latest && isStale(editing, latest) && (
+        {editing && editing !== 'new' && latest && latest.version > editing.version && (
           <div className="mb-4">
             <StaleNotice onRefresh={() => setEditing(latest)} />
           </div>

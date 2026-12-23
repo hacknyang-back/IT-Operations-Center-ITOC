@@ -51,6 +51,22 @@ test('장비를 함께 고치면 늦게 저장한 사람에게 알리고, 다시
   await save.click();
   await expect(save).toHaveCount(0);
   await expect(b.getByText('확인하고 저장한 비고').first()).toBeVisible();
+
+  // 폐기를 고르는 사이에 지급되면, 다른 상태로 바꿔 저장하지 않고 다시 고르게 한다.
+  await refocus(a);
+  await panel(b, '지급·상태').getByRole('button', { name: '상태 변경' }).click();
+  await dialogOf(b).getByLabel('상태').selectOption('RETIRED');
+  await panel(a, '지급·상태').getByRole('button', { name: '지급', exact: true }).click();
+  await dialogOf(a).getByLabel('지급받을 직원').fill('E031');
+  await dialogOf(a).getByRole('button', { name: /E031/ }).click();
+  await dialogOf(a).getByRole('button', { name: '지급', exact: true }).click();
+  await expect(panel(a, '지급·상태').getByText('에게 지급됨')).toBeVisible();
+  await refocus(b);
+  await dialogOf(b).getByRole('button', { name: '확인하고 계속' }).click();
+  await expect(dialogOf(b).getByLabel('상태')).toHaveValue('');
+  await dialogOf(b).getByRole('button', { name: '상태 변경' }).click();
+  await expect(dialogOf(b)).toBeVisible();
+  await expect(b.locator('.hn-badge').getByText('수리')).toHaveCount(0);
 });
 
 test('IP를 고치는 동안 다른 사람이 바꾸거나 반납해도 입력이 사라지지 않는다', async ({
@@ -93,6 +109,15 @@ test('IP를 고치는 동안 다른 사람이 바꾸거나 반납해도 입력�
   await expect(dialogOf(a).getByRole('button', { name: '할당·예약' })).toBeVisible();
   await refocus(b);
   await expect(dialogOf(b).getByText('먼저 반납했습니다')).toBeVisible();
+
+  // 빈 주소로 보고 닫은 뒤에 등록됐으면, 다시 열 때 등록 양식이 아니라 등록된 내용이 나온다.
+  await dialogOf(b).getByRole('button', { name: '닫기' }).click();
+  await dialogOf(a).getByLabel('용도').fill('다시 등록');
+  await dialogOf(a).getByRole('button', { name: '할당·예약' }).click();
+  await expect(dialogOf(a).getByRole('button', { name: '정보 수정' })).toBeVisible();
+  await panel(b, '빈 IP 추천').getByRole('link').first().click();
+  await expect(dialogOf(b).getByRole('button', { name: '정보 수정' })).toBeVisible();
+  await expect(dialogOf(b).getByText('먼저 등록했습니다')).toHaveCount(0);
 });
 
 test('해결을 적는 동안 요청이 바뀌면 알리고, 적은 내용으로 이어서 저장한다', async ({
@@ -149,4 +174,18 @@ test('다른 탭에서 다시 로그인해도 열어 둔 탭에서 한 번 더 �
   await expect(first.getByLabel('제목')).toHaveValue('탭 두 개');
   await submit.click();
   await expect(first.getByRole('link', { name: '요청 열기' })).toBeVisible();
+
+  // 다른 사람이 로그인했으면 앞사람이 적던 내용을 그 사람 이름으로 저장하지 않는다.
+  await first.goto('/tickets/new');
+  await second.reload();
+  await second.getByRole('button', { name: '로그아웃' }).click();
+  await expect(second).toHaveURL(/\/login/);
+  await fillLogin(second, 'agent02');
+  await expect(second.getByRole('heading', { level: 1, name: '대시보드' })).toBeVisible();
+  await first.getByLabel('요청한 직원').fill('E022');
+  await first.getByRole('button', { name: /E022/ }).click();
+  await first.getByLabel('제목').fill('앞사람이 적던 내용');
+  await first.getByLabel('분류').selectOption({ label: 'PC·노트북' });
+  await submit.click();
+  await expect(first.getByLabel('제목')).toHaveValue('');
 });

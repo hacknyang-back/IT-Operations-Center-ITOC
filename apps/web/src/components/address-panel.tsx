@@ -1,4 +1,4 @@
-import { type AddressDetail, can, IP_STATUSES, type IpListItem } from '@itoc/shared';
+import { can, IP_STATUSES, type IpListItem } from '@itoc/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useRouteContext } from '@tanstack/react-router';
 import { type ReactNode, useState } from 'react';
@@ -13,31 +13,25 @@ import { Facts } from './panel';
 import { type Option, SearchSelect } from './search-select';
 import { isStale, StaleNotice } from './stale-notice';
 
-/** 주소 하나: 현재 할당, 할당·수정·반납, 이력. 대화상자 안에 쓴다. */
-export function AddressPanel({ address }: { address: string }) {
-  const { data, error } = useQuery(addressQuery(address));
-  return data ? <Address address={address} data={data} /> : <FormError error={error} />;
-}
-
 /** 열어 둔 양식과, 그때 본 등록 내용. ip가 null이면 새로 등록하는 중이다. */
 type OpenForm = { mode: 'edit' | 'release'; ip: IpListItem | null };
 
-function Address({ address, data }: { address: string; data: AddressDetail }) {
+/** 주소 하나: 현재 할당, 할당·수정·반납, 이력. 대화상자 안에 쓴다. */
+export function AddressPanel({ address }: { address: string }) {
   const { t } = useTranslation('ledger');
   const { user } = useRouteContext({ from: '/_app' });
   const writable = can(user.role, 'network.write');
   const queryClient = useQueryClient();
   const [form, setForm] = useState<OpenForm | null>(null);
+  const { data, error, isFetchedAfterMount } = useQuery(addressQuery(address));
+  // 등록되지 않은 주소는 바로 등록 양식을 연다. 전에 받아 둔 내용은 옛것일 수 있어 새로 받은 뒤에 정한다.
+  if (data && !data.ip && !form && isFetchedAfterMount) setForm({ mode: 'edit', ip: null });
+  if (!data) return <FormError error={error} />;
   const { ip, events } = data;
-  // 등록되지 않은 주소는 바로 등록 양식을 연다.
-  if (!ip && !form) setForm({ mode: 'edit', ip: null });
   const close = () => setForm(null);
   /** 방금 저장한 내용을 받은 뒤에 닫는다. 먼저 닫으면 옛 내용이 잠깐 보인다. */
   const done = () =>
-    queryClient
-      .fetchQuery({ ...addressQuery(address), staleTime: 0 })
-      .catch(() => undefined)
-      .then(close);
+    queryClient.invalidateQueries({ queryKey: addressQuery(address).queryKey }).then(close);
   const notice = form && isStale(form.ip, ip) && (
     <StaleNotice
       message={
@@ -174,7 +168,6 @@ function IpForm({
         });
       }}
     >
-      {!save.isPending && notice}
       <div className="hn-grid c2">
         <Field label={t('field.status')} required>
           {(control) => (
@@ -236,6 +229,7 @@ function IpForm({
         <TicketNoField />
       </div>
       <FormError error={save.error} />
+      {!save.isPending && notice}
       <div className="flex gap-2">
         <button type="submit" className="hn-btn primary" disabled={save.isPending}>
           {save.isPending ? t('form.saving') : ip ? t('form.save') : t('ip.assign')}
@@ -289,13 +283,13 @@ function ReleaseForm({
         release.mutate(Object.fromEntries(new FormData(e.currentTarget)));
       }}
     >
-      {!release.isPending && notice}
       <p className="hn-guard warn text-sm">{t('ip.releaseLead')}</p>
       <div className="hn-grid c2">
         <Field label={t('detail.reason')} name="note" maxLength={500} />
         <TicketNoField />
       </div>
       <FormError error={release.error} />
+      {!release.isPending && notice}
       <div className="flex gap-2">
         <button type="submit" className="hn-btn danger" disabled={release.isPending}>
           {t('ip.release')}

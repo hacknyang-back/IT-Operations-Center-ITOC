@@ -282,6 +282,8 @@ export function getMyTicket(db: Db, req: FastifyRequest, ticketNo: string) {
       .from(requesterSessionTickets)
       .innerJoin(requesterSessions, eq(requesterSessions.id, requesterSessionTickets.sessionId))
       .where(and(inMySessions(req), eq(requesterSessionTickets.ticketId, ticketId)));
+    // 잠금을 기다리는 사이에 확인코드가 재발급되어 이 브라우저가 끊겼다.
+    if (sessions.length === 0) throw new AppError('NOT_FOUND');
     await tx
       .update(requesterSessionTickets)
       .set({ seenAt: new Date() })

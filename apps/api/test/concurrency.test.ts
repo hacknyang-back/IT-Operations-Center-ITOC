@@ -12,6 +12,7 @@ import {
   departments,
   ipAddresses,
   notifications,
+  requesterSessionTickets,
   subnets,
   ticketComments,
   ticketEvents,
@@ -284,6 +285,72 @@ describe('요청 처리', () => {
     expect(shown === 1 || mine.json()[0].hasUpdate).toBe(true);
   });
 
+  it('확인코드를 재발급하는 순간 기다리던 옛 브라우저는 읽지도 쓰지도 못한다', async () => {
+    const created = await intake(`재발급중${key}`);
+    const { ticketNo, accessCode } = created.json() as { ticketNo: string; accessCode: string };
+    const cookie = created.cookies.map((c) => `${c.name}=${c.value}`).join('; ');
+    const [ticket] = await app.db.select().from(tickets).where(eq(tickets.ticketNo, ticketNo));
+    const id = ticket?.id ?? 0;
+    const url = `/api/intake/tickets/${ticketNo}`;
+    const headers = { cookie, 'x-itoc-client': 'web' };
+    const upload = [
+      '--x',
+      'content-disposition: form-data; name="file"; filename="a.txt"',
+      'content-type: text/plain',
+      '',
+      '늦은 첨부',
+      '--x--',
+      '',
+    ].join('\r\n');
+
+    let waiting: Promise<Response[]> = Promise.resolve([]);
+    await owner.transaction(async (tx) => {
+      // 재발급이 하는 일: 요청을 잠그고, 코드를 바꾸고, 기억된 브라우저를 모두 끊는다.
+      await tx.select().from(tickets).where(eq(tickets.id, id)).for('update');
+      await tx.update(tickets).set({ accessCodeHash: 'x' }).where(eq(tickets.id, id));
+      await tx.delete(requesterSessionTickets).where(eq(requesterSessionTickets.ticketId, id));
+      waiting = Promise.all([
+        app.inject({ url, headers }),
+        app.inject({
+          method: 'POST',
+          url: `${url}/comments`,
+          headers,
+          payload: { body: '늦은 답글' },
+        }),
+        app.inject({
+          method: 'POST',
+          url: `${url}/attachments`,
+          headers: { ...headers, 'content-type': 'multipart/form-data; boundary=x' },
+          payload: upload,
+        }),
+        app.inject({
+          method: 'POST',
+          url: '/api/intake/access',
+          headers: { 'x-itoc-client': 'web' },
+          payload: { ticketNo, accessCode, remember: false },
+        }),
+      ]);
+      // 넷 모두 잠금을 기다리게 된 뒤에 재발급을 끝낸다.
+      await expect
+        .poll(async () => {
+          const { rows } = await owner.execute<{ n: number }>(
+            sql`SELECT count(DISTINCT pid)::int AS n FROM pg_locks WHERE NOT granted`,
+          );
+          return rows[0]?.n;
+        })
+        .toBe(4);
+    });
+    const all = await waiting;
+    expect(all.map((r) => (r.statusCode < 400 ? r.statusCode : r.json().error.code))).toEqual([
+      'NOT_FOUND',
+      'NOT_FOUND',
+      'NOT_FOUND',
+      'INVALID_ACCESS_CODE',
+    ]);
+    const saved = await app.db.select().from(ticketComments).where(eq(ticketComments.ticketId, id));
+    expect(saved).toEqual([]);
+  });
+
   it('목록을 본 뒤에 도착한 알림은 모두 읽음으로 바꾸지 않는다', async () => {
     const user = await createUser(app.db);
     const headers = await sessionHeaders(app.db, user.id);
@@ -420,6 +487,22 @@ describe('직원 대장', () => {
     }
   });
 
+  it('그 사이 이름이 바뀐 부서는, 본 이름이 다르면 바꾸지 않는다', async () => {
+    const seen = `본이름${key}`;
+    const [row] = await app.db.insert(departments).values({ code: seen, name: seen }).returning();
+    const rename = (name: string, from: string) =>
+      send('PATCH', `/departments/${row?.id}`, { name, from });
+    // CSV로 만든 부서는 50자를 넘을 수 있다. 그런 이름도 바꿀 수 있어야 한다.
+    const long = `긴이름${key}`.padEnd(60, '가');
+    expect((await rename(`새이름${key}`, seen)).statusCode).toBe(204);
+    expect(outcomes([await rename(`다른이름${key}`, seen)])).toEqual(['409 VERSION_CONFLICT']);
+    await app.db
+      .update(departments)
+      .set({ name: long })
+      .where(eq(departments.id, row?.id ?? 0));
+    expect((await rename(`짧은이름${key}`, long)).statusCode).toBe(204);
+  });
+
   it('새 부서가 든 직원 파일 둘을 동시에 올려도 둘 다 반영된다', async () => {
     for (let round = 0; round < 6; round++) {
       const names = [0, 1, 2].map((n) => `새부서${key}${round}${n}`);
@@ -442,6 +525,20 @@ describe('직원 대장', () => {
 });
 
 describe('연결 수', () => {
+  it('오래 잠겨 있거나 연결이 모자라면 서버 오류가 아니라 다시 시도하라고 알린다', async () => {
+    const id = await newTicket();
+    const comment = () =>
+      send('POST', `/tickets/${id}/comments`, { body: '대기', isInternal: true });
+    await owner.transaction(async (tx) => {
+      await tx.select().from(tickets).where(eq(tickets.id, id)).for('update');
+      expect(outcomes([await comment()])).toEqual(['503 BUSY']);
+    });
+    const clients = await together(10, () => app.db.$client.connect());
+    expect(outcomes([await comment()])).toEqual(['503 BUSY']);
+    for (const client of clients) client.release();
+    expect(outcomes([await comment()])).toEqual(['204']);
+  }, 20_000);
+
   it('연결 수보다 훨씬 많은 요청이 한꺼번에 와도 오류 없이 처리한다', async () => {
     const id = await newTicket();
     const urls = ['/dashboard', '/tickets', `/tickets/${id}`, '/subnets', '/notifications'];

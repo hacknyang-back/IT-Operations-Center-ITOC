@@ -41,6 +41,12 @@ export const employeesQuery = (search: EmployeeListQuery) =>
     placeholderData: keepPreviousData,
   });
 
+export const employeeQuery = (id: number) =>
+  queryOptions({
+    queryKey: ['employee', id],
+    queryFn: () => apiGet(`/api/employees/${id}`, employeeListItem),
+  });
+
 export const locationsQuery = queryOptions({
   queryKey: ['locations'],
   queryFn: () => apiGet('/api/locations', z.array(place)),

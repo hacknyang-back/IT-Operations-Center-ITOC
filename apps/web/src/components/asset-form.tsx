@@ -6,7 +6,7 @@ import {
   NETWORK_TYPES,
 } from '@itoc/shared';
 import { useQuery } from '@tanstack/react-query';
-import { useState } from 'react';
+import { type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { agentsQuery } from '@/lib/tickets';
 import { Field, FormError } from './form';
@@ -31,12 +31,15 @@ const fromLines = (text: string) =>
 export function AssetForm({
   asset,
   error,
+  notice,
   pending,
   onSubmit,
   onCancel,
 }: {
   asset?: AssetDetail;
   error: unknown;
+  /** 저장 단추 위에 보일 안내 */
+  notice?: ReactNode;
   pending: boolean;
   onSubmit: (fields: AssetFields) => void;
   onCancel: () => void;
@@ -179,6 +182,13 @@ export function AssetForm({
                   defaultValue={asset?.network?.managerId ?? ''}
                 >
                   <option value="">{t('form.none')}</option>
+                  {/* 비활성 계정이라 목록에 없는 담당자도 그대로 둔다. 빼면 저장할 때 지워진다. */}
+                  {asset?.network?.managerId &&
+                    !agents?.some((a) => a.id === asset.network?.managerId) && (
+                      <option value={asset.network.managerId} translate="no">
+                        {asset.network.managerName}
+                      </option>
+                    )}
                   {agents?.map((a) => (
                     <option key={a.id} value={a.id} translate="no">
                       {a.name}
@@ -214,6 +224,7 @@ export function AssetForm({
         )}
       </Field>
       <FormError error={error} />
+      {notice}
       <div className="flex gap-2">
         <button type="submit" className="hn-btn primary" disabled={pending}>
           {pending ? t('form.saving') : t('form.save')}

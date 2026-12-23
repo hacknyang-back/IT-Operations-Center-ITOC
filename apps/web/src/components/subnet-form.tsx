@@ -45,14 +45,6 @@ export function SubnetForm({
         });
       }}
     >
-      {stale && !save.isPending && (
-        <StaleNotice
-          onRefresh={() => {
-            save.reset();
-            refresh();
-          }}
-        />
-      )}
       <div className="hn-grid c2">
         <Field
           label={t('network.cidr')}
@@ -114,6 +106,14 @@ export function SubnetForm({
         />
       </div>
       <FormError error={save.error} />
+      {stale && !save.isPending && (
+        <StaleNotice
+          onRefresh={() => {
+            save.reset();
+            refresh();
+          }}
+        />
+      )}
       <button type="submit" className="hn-btn primary justify-self-start" disabled={save.isPending}>
         {save.isPending ? t('form.saving') : t('form.save')}
       </button>
