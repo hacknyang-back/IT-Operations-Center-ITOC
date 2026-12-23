@@ -5,7 +5,7 @@
 
 ## 1. 서버에 올리기
 
-- [ ] **운영 서버를 v1.0.0에서 v1.1.0으로 올리기.** DB 구조 변경은 없다.
+- [ ] **운영 서버를 v1.0.0에서 v1.1.0으로 올리기.** DB 구조 변경은 없다. 임시 환경에서 두 버전의 묶음으로 올리고 되돌리는 예행은 통과했다.
   ```bash
   cd ~/itoc && git fetch --tags && git checkout v1.1.0 && pnpm install && scripts/release/build.sh
   sudo bash deploy/upgrade.sh dist/itoc-1.1.0.tar.gz
