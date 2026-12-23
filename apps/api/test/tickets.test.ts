@@ -509,6 +509,32 @@ describe('첨부', () => {
     expect(stored()).toBe(before);
   });
 
+  it('잘리거나 깨진 본문은 서버 오류가 아니라 400으로 거부하고 파일을 남기지 않는다', async () => {
+    const id = await create();
+    const before = readdirSync(attachmentDir, { recursive: true }).length;
+    const part = (disposition: string, type: string) =>
+      `--x\r\nContent-Disposition: form-data; ${disposition}\r\nContent-Type: ${type}\r\n\r\n`;
+    const text = part('name="file"; filename="a.txt"', 'text/plain');
+    const bodies = {
+      '끝이 없음': `${text}내용`,
+      '마지막 경계가 깨짐': `${text}내용\r\n--y--\r\n`,
+      '머리글에서 끊김': '--x\r\nContent-Disposition: form-data; name="file"; filename="a.txt"',
+      '파일 이름이 없음': `${part('name="file"', 'application/octet-stream')}내용\r\n--x--\r\n`,
+      '파일이 없음': `${part('name="memo"', 'text/plain')}내용\r\n--x--\r\n`,
+      '빈 본문': '',
+      '경계만 있음': '--x--\r\n',
+    };
+    const headers = { ...as.agent, 'content-type': 'multipart/form-data; boundary=x' };
+    for (const [name, body] of Object.entries(bodies)) {
+      const res = await send('POST', `/tickets/${id}/attachments`, headers, Buffer.from(body));
+      expect([res.statusCode, name]).toEqual([400, name]);
+    }
+    const noBoundary = { ...as.agent, 'content-type': 'multipart/form-data' };
+    const res = await send('POST', `/tickets/${id}/attachments`, noBoundary, Buffer.from(text));
+    expect(res.statusCode).toBe(400);
+    expect(readdirSync(attachmentDir, { recursive: true }).length).toBe(before);
+  });
+
   it('한 건에 10개까지, 이름 속 경로는 버린다', async () => {
     const id = await create();
     const url = `/tickets/${id}/attachments`;

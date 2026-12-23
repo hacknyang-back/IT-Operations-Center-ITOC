@@ -102,10 +102,10 @@
     {
       "severity": "LOW",
       "text": {
-        "ko": "확인코드를 재발급하는 순간 이미 처리를 기다리던 옛 브라우저의 답글·첨부·조회가 한 번 받아들여짐",
-        "en": "At the moment an access code was reissued, a reply, upload or view already waiting from the old browser was still accepted once"
+        "ko": "확인코드를 재발급하는 순간 이미 처리를 기다리던 옛 브라우저의 조회·답글·첨부·상태 변경이 한 번 받아들여짐",
+        "en": "At the moment an access code was reissued, a view, reply, upload or status change already waiting from the old browser was still accepted once"
       },
-      "commit": "9e38234",
+      "commit": "9cf7f48",
       "retest": "PASS"
     }
   ],

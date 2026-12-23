@@ -250,7 +250,9 @@ test('사용 중지된 관리 담당자는, 네트워크 장비의 다른 항목
   const { managerId } = (await device()).network;
   const setActive = async (isActive: boolean) => {
     const users = await (await api.get('/api/users')).json();
-    const { name, role, employeeId, version } = users.find((u: { id: number }) => u.id === managerId);
+    const { name, role, employeeId, version } = users.find(
+      (u: { id: number }) => u.id === managerId,
+    );
     const data = { name, role, employeeId, isActive, version };
     const res = await api.patch(`/api/users/${managerId}`, { headers, data });
     expect(res.ok(), await res.text()).toBe(true);
