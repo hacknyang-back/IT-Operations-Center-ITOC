@@ -120,8 +120,8 @@
     {
       "severity": "MEDIUM",
       "text": {
-        "ko": "v1.1.0까지의 코드를 공개된 보안 점검 도구로 다시 살펴보고 찾은 중간 약점 2건. 운영 서버를 올리기 전이라 세부 내용은 적지 않음",
-        "en": "Two medium findings from reviewing the code up to v1.1.0 again with a public audit tool. Details are withheld until production is upgraded"
+        "ko": "공용 PC에서 앞사람이 뒷사람의 요청을 볼 수 있음, 로그인 없이 첨부를 계속 올려 디스크를 채울 수 있음. Cloudflare security-audit 스킬로 v1.1.0 코드를 점검해 발견. 기록: docs/security/2026-12-23-cloudflare-security-audit.md",
+        "en": "On a shared PC an earlier user could open the next user’s request; attachments could fill the disk without sign-in. Found by auditing the v1.1.0 code with Cloudflare’s security-audit skill. Record: docs/security/2026-12-23-cloudflare-security-audit.md"
       },
       "commit": "303ad52",
       "retest": "PASS"
@@ -129,8 +129,8 @@
     {
       "severity": "LOW",
       "text": {
-        "ko": "같은 점검에서 찾은 낮은 약점 18건. 운영 서버를 올리기 전이라 세부 내용은 적지 않음",
-        "en": "Eighteen low findings from the same review. Details are withheld until production is upgraded"
+        "ko": "같은 점검에서 찾은 낮은 약점 18건(확인코드와 본인 확인의 유효 범위, 임시 비밀번호 기한, 백업과 복원, 접속 한도, 서버 기록 등). 하나하나의 내용은 같은 기록",
+        "en": "Eighteen low findings from the same audit (validity of access codes and identity checks, temporary password expiry, backup and restore, rate limits, server logs and more). Each one is described in the same record"
       },
       "commit": "69da8d8",
       "retest": "PASS"
