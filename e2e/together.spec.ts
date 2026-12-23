@@ -174,16 +174,13 @@ test('다른 탭에서 다시 로그인해도 열어 둔 탭에서 한 번 더 �
 
   // 다른 사람이 로그인했으면 앞사람이 적던 내용을 그 사람 이름으로 저장하지 않는다.
   await first.goto('/tickets/new');
+  await first.getByLabel('제목').fill('앞사람이 적던 내용');
   await second.reload();
   await second.getByRole('button', { name: '로그아웃' }).click();
   await expect(second).toHaveURL(/\/login/);
   await fillLogin(second, 'agent02');
   await expect(second.getByRole('heading', { level: 1, name: '대시보드' })).toBeVisible();
-  await first.getByLabel('요청한 직원').fill('E022');
-  await first.getByRole('button', { name: /E022/ }).click();
-  await first.getByLabel('제목').fill('앞사람이 적던 내용');
-  await first.getByLabel('분류').selectOption({ label: 'PC·노트북' });
-  await submit.click();
+  await expect(first.getByText('담당자 B').first()).toBeVisible();
   await expect(first.getByLabel('제목')).toHaveValue('');
 });
 
@@ -200,6 +197,10 @@ test('권한이 다른 사람으로 다시 로그인하면, 열어 둔 탭은 �
   await first.getByLabel('비고').fill('관리자가 적던 비고');
 
   const second = await first.context().newPage();
+  // 탭끼리 주고받는 알림이 닿지 않아도 서버의 거부를 보고 새로 연다.
+  await second.addInitScript(() => {
+    BroadcastChannel.prototype.postMessage = () => undefined;
+  });
   await second.goto('/tickets');
   await second.getByRole('button', { name: '로그아웃' }).click();
   await expect(second).toHaveURL(/\/login/);

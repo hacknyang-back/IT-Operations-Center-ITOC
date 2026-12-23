@@ -33,7 +33,7 @@ import { Facts, NAME, Panel } from '@/components/panel';
 import { type Option, SearchSelect } from '@/components/search-select';
 import { StaleNotice } from '@/components/stale-notice';
 import { Due, PriorityBadge, StatusBadge, Time, type Transition } from '@/components/ticket-bits';
-import { apiSend, isSessionError } from '@/lib/api';
+import { apiSend, isGone, isSessionError } from '@/lib/api';
 import { uploadFiles } from '@/lib/files';
 import {
   formatBytes,
@@ -69,7 +69,8 @@ function TicketPage() {
   return (
     <>
       <FormError error={error} />
-      {data && <Detail key={id} ticket={data} />}
+      {/* 더 볼 수 없게 된 요청이면 앞서 받은 내용도 치운다. */}
+      {data && !isGone(error) && <Detail key={id} ticket={data} />}
     </>
   );
 }

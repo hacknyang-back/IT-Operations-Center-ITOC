@@ -9,7 +9,7 @@ import { BuildInfo, SampleDataBadge } from '@/components/chrome';
 import { PreferenceControls } from '@/components/preference-controls';
 import { ApiError, apiSend, errorText } from '@/lib/api';
 import { activeNav, shellAdapter } from '@/lib/nav';
-import { sessionQuery } from '@/lib/session';
+import { endSession, sessionQuery } from '@/lib/session';
 import { notificationsQuery } from '@/lib/tickets';
 import { createShell } from '../../../../packages/hacknyang-shared-foundation/dist/hn-foundation.esm.js';
 
@@ -135,9 +135,7 @@ function Account() {
       }
     },
     onSuccess: async () => {
-      // 다음 사용자에게 이전 사용자의 데이터가 보이지 않도록 모두 비운다.
-      queryClient.clear();
-      queryClient.setQueryData(sessionQuery.queryKey, null);
+      endSession(queryClient);
       await router.navigate({ to: '/login' });
     },
   });

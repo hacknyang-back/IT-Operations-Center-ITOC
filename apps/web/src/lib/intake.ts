@@ -18,9 +18,12 @@ export const myTicketsQuery = queryOptions({
   refetchInterval: 60_000,
 });
 
+/** 브라우저가 기억한 요청을 지울 때 화면이 받아 둔 내용도 함께 지운다. */
+export const cachedTickets = { queryKey: ['my-ticket'] };
+
 export const myTicketQuery = (ticketNo: string) =>
   queryOptions({
-    queryKey: ['my-ticket', ticketNo],
+    queryKey: [...cachedTickets.queryKey, ticketNo],
     // '이 브라우저에 없음'은 오류가 아니라 확인코드를 물을 상태다. 오류로 두면 다시 조회할 때마다 화면이 초기화된다.
     queryFn: () =>
       apiGet(`/api/intake/tickets/${encodeURIComponent(ticketNo)}`, requesterTicket).catch(

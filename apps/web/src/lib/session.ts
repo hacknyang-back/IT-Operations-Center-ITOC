@@ -6,7 +6,7 @@ import {
   type SessionResponse,
   sessionResponse,
 } from '@itoc/shared';
-import { queryOptions } from '@tanstack/react-query';
+import { type QueryClient, queryOptions } from '@tanstack/react-query';
 import { notFound } from '@tanstack/react-router';
 import { ApiError, apiGet, setCsrfToken } from './api';
 import { applyPreferences } from './preferences';
@@ -15,6 +15,23 @@ import { applyPreferences } from './preferences';
 export function startSession(session: SessionResponse) {
   setCsrfToken(session.csrfToken);
   applyPreferences(session.user);
+}
+
+/** 로그인이 끝났다. 다음 사람에게 앞사람이 보던 내용이 보이지 않도록 기억한 것을 모두 비운다. */
+export function endSession(queryClient: QueryClient) {
+  queryClient.clear();
+  queryClient.setQueryData(sessionQuery.queryKey, null);
+}
+
+const tabs = new BroadcastChannel('itoc-session');
+/** 이 탭에서 로그인한 사람을 다른 탭에 알린다. */
+export const announceLogin = (userId: number) => tabs.postMessage(userId);
+/** 다른 탭에서 다른 사람이 로그인하면 처음부터 연다. 같은 사람이면 적던 내용을 그대로 둔다. */
+export function followOtherTabs(queryClient: QueryClient) {
+  tabs.addEventListener('message', ({ data }: MessageEvent<number>) => {
+    const session = queryClient.getQueryData(sessionQuery.queryKey);
+    if (session && session.user.id !== data) window.location.reload();
+  });
 }
 
 /** 로그인하지 않았으면 null */

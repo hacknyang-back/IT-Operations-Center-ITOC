@@ -20,6 +20,10 @@ export const isSessionError = (err: unknown): err is ApiError =>
   err instanceof ApiError &&
   ['UNAUTHENTICATED', 'CSRF_INVALID', 'FORBIDDEN', 'PASSWORD_CHANGE_REQUIRED'].includes(err.code);
 
+/** 대상이 없어졌거나 더 볼 수 없게 됐다. */
+export const isGone = (err: unknown) =>
+  err instanceof ApiError && ['NOT_FOUND', 'FORBIDDEN'].includes(err.code);
+
 /** 현재 언어로 된 오류 문구. 예상하지 못한 오류의 내부 메시지는 보여 주지 않는다. */
 export function errorText(err: unknown): string {
   if (!(err instanceof ApiError)) return i18n.t('unknownError');

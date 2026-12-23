@@ -34,6 +34,13 @@ export async function signIn(browser: Browser, loginId: string) {
   return page;
 }
 
+/** 다른 창에 다녀온 것처럼 해서 보고 있던 내용을 서버에 다시 묻게 한다. */
+export const refocus = (page: Page) =>
+  page.evaluate(() => window.dispatchEvent(new Event('visibilitychange')));
+
+/** 서버 답이 오지 않게 붙잡는다. 화면에 남은 것은 모두 브라우저가 기억하던 것이다. */
+export const holdReplies = (page: Page, url: string) => page.route(url, () => undefined);
+
 /** 제목이 있는 카드 하나 */
 export const panel = (page: Page, title: string | RegExp) =>
   page
