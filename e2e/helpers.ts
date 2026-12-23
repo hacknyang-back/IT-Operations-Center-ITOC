@@ -1,4 +1,4 @@
-import { type Browser, expect, type Page } from '@playwright/test';
+import { type Browser, type BrowserContext, expect, type Page } from '@playwright/test';
 
 /** itoc_test의 샘플 계정에만 쓰는 비밀번호. 개발·운영 계정과 무관하다. */
 export const E2E_PASSWORD = 'e2e-only-password';
@@ -17,11 +17,20 @@ export async function closeEveryone({ browser }: { browser: Browser }) {
   for (const context of browser.contexts()) await context.close();
 }
 
+/** 한 번 로그인한 세션. 로그인은 IP당 1분에 30번까지라, 테스트마다 다시 로그인하면 뒤쪽이 막힌다. */
+const sessions = new Map<string, Awaited<ReturnType<BrowserContext['storageState']>>>();
+
+/** 로그인한 사람의 새 브라우저. 로그인 화면 자체는 auth.spec.ts가 fillLogin으로 확인한다. */
 export async function signIn(browser: Browser, loginId: string) {
-  const page = await newPerson(browser);
-  await page.goto('/login');
-  await fillLogin(page, loginId);
-  await expect(page.getByRole('heading', { level: 1, name: '대시보드' })).toBeVisible();
+  const context = await browser.newContext({ storageState: sessions.get(loginId) });
+  const page = await context.newPage();
+  await page.goto('/login'); // 세션이 살아 있으면 대시보드로 넘어간다.
+  const dashboard = page.getByRole('heading', { level: 1, name: '대시보드' });
+  const form = page.getByLabel('아이디');
+  await expect(dashboard.or(form)).toBeVisible();
+  if (await form.isVisible()) await fillLogin(page, loginId);
+  await expect(dashboard).toBeVisible();
+  sessions.set(loginId, await context.storageState());
   return page;
 }
 

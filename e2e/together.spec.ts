@@ -13,12 +13,9 @@ const dialogOf = (page: Page) => page.getByRole('dialog').filter({ visible: true
 const refocus = (page: Page) =>
   page.evaluate(() => window.dispatchEvent(new Event('visibilitychange')));
 
-/** 대장은 관리자만 고친다. 다른 PC에 앉은 관리자로 보고, IP당 로그인 횟수 제한 때문에 세션은 함께 쓴다. */
-async function two(browser: Browser) {
-  const a = await signIn(browser, 'admin');
-  const other = await browser.newContext({ storageState: await a.context().storageState() });
-  return [a, await other.newPage()] as const;
-}
+/** 대장은 관리자만 고친다. 두 PC에 앉은 관리자로 본다. */
+const two = async (browser: Browser) =>
+  [await signIn(browser, 'admin'), await signIn(browser, 'admin')] as const;
 
 test('장비를 함께 고치면 늦게 저장한 사람에게 알리고, 다시 눌러도 덮어쓰지 않는다', async ({
   browser,
