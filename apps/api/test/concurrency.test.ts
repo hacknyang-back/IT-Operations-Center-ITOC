@@ -359,7 +359,7 @@ describe('장비와 IP', () => {
   it('두 사람이 두 IP의 MAC을 서로 바꿔 넣어도 서버 오류가 나지 않는다', async () => {
     const subnetId = await newSubnet('172.29.2.0/24');
     for (let round = 0; round < 10; round++) {
-      const mac = (n: number) => `02:00:00:00:${String(round).padStart(2, '0')}:0${n}`;
+      const mac = (n: number) => `5a:cc:00:00:${String(round).padStart(2, '0')}:0${n}`;
       const rows = await app.db
         .insert(ipAddresses)
         .values(
