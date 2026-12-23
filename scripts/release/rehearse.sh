@@ -42,6 +42,7 @@ case "\$*" in
     set -a; . $ITOC_PREFIX/etc/itoc/backup.env; exec bash $ITOC_PREFIX/opt/itoc/current/deploy/backup.sh ;;
   'start itoc-pdf-check')
     cd $ITOC_PREFIX/opt/itoc/current && PLAYWRIGHT_BROWSERS_PATH=\$PWD/browsers HOME=/nonexistent exec node apps/api/src/modules/reports/check-pdf.ts ;;
+  is-failed*) exit 1 ;; # 실패한 서비스가 없다
   *) echo "    [예행] systemctl \$*" ;;
 esac
 SHIM
