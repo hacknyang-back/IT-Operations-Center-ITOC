@@ -21,6 +21,7 @@ import { intakeRoutes } from './modules/intake/routes.ts';
 import { networkRoutes } from './modules/network/routes.ts';
 import { notificationRoutes } from './modules/notifications/routes.ts';
 import { reportRoutes } from './modules/reports/routes.ts';
+import type { AttachmentOptions } from './modules/tickets/attachments.ts';
 import { ticketRoutes } from './modules/tickets/routes.ts';
 import { userRoutes } from './modules/users/routes.ts';
 import { type AuthOptions, setupAuth } from './plugins/auth.ts';
@@ -33,9 +34,8 @@ declare module 'fastify' {
 
 z.config(z.locales.ko());
 
-export interface AppOptions extends AuthOptions {
+export interface AppOptions extends AuthOptions, AttachmentOptions {
   databaseUrl: string;
-  attachmentDir: string;
   /** 시험 서버 전용. 운영에서 켜면 만들지 않는다. */
   rateLimitOff?: boolean;
 }
@@ -55,7 +55,7 @@ function findNul(value: unknown, path = ''): string | undefined {
 }
 
 export function buildApp(
-  { databaseUrl, attachmentDir, rateLimitOff = false, ...auth }: AppOptions,
+  { databaseUrl, attachmentDir, minFreeBytes, rateLimitOff = false, ...auth }: AppOptions,
   options: FastifyServerOptions = {},
 ) {
   if (rateLimitOff && process.env.NODE_ENV === 'production')
@@ -113,8 +113,8 @@ export function buildApp(
   setupAuth(app, auth);
   app.register(healthRoutes, { prefix: '/api' });
   app.register(authRoutes, { prefix: '/api/auth', ...auth });
-  app.register(ticketRoutes, { prefix: '/api', attachmentDir });
-  app.register(intakeRoutes, { prefix: '/api/intake', attachmentDir, ...auth });
+  app.register(ticketRoutes, { prefix: '/api', attachmentDir, minFreeBytes });
+  app.register(intakeRoutes, { prefix: '/api/intake', attachmentDir, minFreeBytes, ...auth });
   app.register(assetRoutes, { prefix: '/api' });
   app.register(directoryRoutes, { prefix: '/api' });
   app.register(networkRoutes, { prefix: '/api' });

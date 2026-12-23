@@ -67,7 +67,7 @@ describe('공통 처리', () => {
 });
 
 it('DB에 연결할 수 없으면 503', async () => {
-  const app = buildTestApp('postgresql://nobody:x@127.0.0.1:1/none');
+  const app = buildTestApp({ databaseUrl: 'postgresql://nobody:x@127.0.0.1:1/none' });
   const res = await app.inject('/api/health');
   expect(res.statusCode).toBe(503);
   expect(errorResponse.parse(res.json()).error.code).toBe('DB_UNAVAILABLE');

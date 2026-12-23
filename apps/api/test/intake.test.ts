@@ -1,10 +1,11 @@
-import { randomBytes } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import { intakeContext, maskName, myTicket, requesterTicket, splitProblem } from '@itoc/shared';
 import { and, eq, inArray } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import {
   assets,
+  attachments,
   categories,
   departments,
   ipAddresses,
@@ -671,6 +672,56 @@ describe('진행 확인', () => {
     );
     expect(statuses.sort()).toEqual([200, 404]);
     expect((await browser().send('GET', `/attachments/${ids[0]}`)).statusCode).toBe(404);
+  });
+
+  it('직원이 하루에 올릴 수 있는 첨부의 크기에는 주소마다, 전체로 한도가 있다', async () => {
+    const MB = 1024 * 1024;
+    const b = browser();
+    const { ticketNo } = await submit(b);
+    const elsewhere = await submit(b);
+    const mine = await row(ticketNo);
+    const other = await row(elsewhere.ticketNo);
+    // 같은 IP를 쓰는 다른 테스트와 섞이지 않게 두 요청의 접속 IP를 정해 둔다.
+    const from = (id: number, clientIp: string) =>
+      app.db.update(tickets).set({ clientIp }).where(eq(tickets.id, id));
+    await from(mine.id, '10.99.0.1');
+    await from(other.id, '10.99.0.2');
+    const used = (ticketId: number, megabytes: number, createdAt = new Date()) =>
+      app.db.insert(attachments).values(
+        Array.from({ length: megabytes / 20 }, () => ({
+          ticketId,
+          originalName: 'a.txt',
+          storageKey: randomUUID(),
+          mimeType: 'text/plain',
+          sizeBytes: 20 * MB,
+          sha256: 'x',
+          createdAt,
+        })),
+      );
+    const upload = async (no: string) => {
+      const res = await b.send(
+        'POST',
+        `/tickets/${no}/attachments`,
+        Buffer.from(
+          '--x\r\nContent-Disposition: form-data; name="file"; filename="a.txt"\r\n\r\n메모\r\n--x--\r\n',
+        ),
+        { 'content-type': 'multipart/form-data; boundary=x' },
+      );
+      return res.statusCode === 204 ? 'OK' : code(res);
+    };
+    // 한도를 채운 것은 같은 주소에서 접수한 다른 요청이다.
+    const sameAddress = await row((await submit(b)).ticketNo);
+    await from(sameAddress.id, '10.99.0.1');
+    await used(sameAddress.id, 400, new Date(Date.now() - 25 * 3_600_000));
+    expect(await upload(ticketNo)).toBe('OK');
+    await used(sameAddress.id, 400);
+    expect(await upload(ticketNo)).toBe('UPLOAD_LIMIT');
+    expect(await upload(elsewhere.ticketNo)).toBe('OK');
+
+    await from(sameAddress.id, '10.99.0.3');
+    await used(sameAddress.id, 640);
+    expect(await upload(elsewhere.ticketNo)).toBe('UPLOAD_LIMIT');
+    await app.db.delete(attachments).where(eq(attachments.ticketId, sameAddress.id));
   });
 
   it('계정 요청도 접수는 되지만 확인 여부는 접수로 채워지지 않는다', async () => {

@@ -19,7 +19,7 @@ import { categories, departments, tickets } from '../../db/schema.ts';
 import { hashAccessCode } from '../../lib/access-code.ts';
 import { AppError } from '../../lib/errors.ts';
 import { type AuthOptions, safeEqual } from '../../plugins/auth.ts';
-import { saveAttachment, sendAttachment } from '../tickets/attachments.ts';
+import { type AttachmentOptions, saveAttachment, sendAttachment } from '../tickets/attachments.ts';
 import { addComment, transition } from '../tickets/service.ts';
 import { forgetAll, forgetTicket, issueFormToken, myTicketId, rememberTicket } from './access.ts';
 import {
@@ -35,9 +35,9 @@ const noContent = { 204: z.null() };
 const params = z.object({ ticketNo });
 
 /** 로그인 없는 직원 접수. 사내망 전체가 부를 수 있으므로 모든 라우트에 IP당 횟수 제한을 둔다. */
-export const intakeRoutes: FastifyPluginAsyncZod<AuthOptions & { attachmentDir: string }> = async (
+export const intakeRoutes: FastifyPluginAsyncZod<AuthOptions & AttachmentOptions> = async (
   app,
-  { attachmentDir, ...auth },
+  { attachmentDir, minFreeBytes, ...auth },
 ) => {
   const { db } = app;
   // 여러 직원이 한 IP를 함께 쓰는 망(NAT·가상 데스크톱)에서도 정상 접수는 막히지 않을 만큼 넉넉하게 잡는다.
@@ -182,7 +182,8 @@ export const intakeRoutes: FastifyPluginAsyncZod<AuthOptions & { attachmentDir: 
     { config: limited(100, 10), schema: { params, response: noContent } },
     async (req, reply) => {
       const { ticketNo: no } = req.params;
-      await saveAttachment(db, attachmentDir, req, 'REQUESTER', await myTicketId(db, req, no), {
+      const store = { attachmentDir, minFreeBytes };
+      await saveAttachment(db, store, req, 'REQUESTER', await myTicketId(db, req, no), {
         recheck: (tx) => myTicketId(tx, req, no),
       });
       return reply.code(204).send(null);

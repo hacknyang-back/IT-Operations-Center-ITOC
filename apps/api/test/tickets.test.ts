@@ -1,10 +1,12 @@
-import { readdirSync } from 'node:fs';
+import { readdirSync, statSync } from 'node:fs';
+import { join } from 'node:path';
 import { notificationList, type TicketDetail, ticketDetail } from '@itoc/shared';
 import { and, eq } from 'drizzle-orm';
 import type { InjectOptions } from 'fastify';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   assets,
+  attachments,
   auditLogs,
   categories,
   departments,
@@ -624,6 +626,35 @@ describe('첨부', () => {
     for (let i = 0; i < 10; i += 1) await upload(url, as.agent, `../../etc/${i}.png`, PNG);
     expect(code(await upload(url, as.agent, 'x.png', PNG))).toBe('TOO_MANY_FILES');
     expect((await detail(id)).attachments.map((a) => a.originalName)).toContain('0.png');
+  });
+
+  it('저장한 파일은 서비스 계정과 그 그룹만 읽는다', async () => {
+    const id = await create();
+    await upload(`/tickets/${id}/attachments`, as.agent, 'a.png', PNG);
+    const [file] = await app.db.select().from(attachments).where(eq(attachments.ticketId, id));
+    const folder = join(attachmentDir, file?.storageKey.slice(0, 2) ?? '');
+    const mode = (path: string) => (statSync(path).mode & 0o777).toString(8);
+    expect([mode(folder), mode(join(folder, file?.storageKey ?? ''))]).toEqual(['750', '640']);
+  });
+
+  it('디스크 여유가 모자라면 받지 않고 파일도 남기지 않는다', async () => {
+    const full = buildTestApp({ minFreeBytes: Number.MAX_SAFE_INTEGER });
+    const id = await create();
+    const before = readdirSync(attachmentDir, { recursive: true }).length;
+    const payload = Buffer.concat([
+      Buffer.from('--x\r\nContent-Disposition: form-data; name="file"; filename="a.png"\r\n\r\n'),
+      PNG,
+      Buffer.from('\r\n--x--\r\n'),
+    ]);
+    const res = await full.inject({
+      method: 'POST',
+      url: `/api/tickets/${id}/attachments`,
+      headers: { ...as.agent, 'content-type': 'multipart/form-data; boundary=x' },
+      payload,
+    });
+    await full.close();
+    expect(code(res)).toBe('STORAGE_FULL');
+    expect(readdirSync(attachmentDir, { recursive: true }).length).toBe(before);
   });
 
   it('볼 수 없는 민감 요청의 첨부는 올리지도 받지도 못한다', async () => {

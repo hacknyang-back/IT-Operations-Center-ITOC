@@ -3,7 +3,7 @@ import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { UserRole } from '@itoc/shared';
-import { buildApp } from '../src/app.ts';
+import { type AppOptions, buildApp } from '../src/app.ts';
 import { createDb, type Db } from '../src/db/client.ts';
 import { employees, users } from '../src/db/schema.ts';
 import { createSession, csrfTokenFor, SESSION_COOKIE } from '../src/plugins/auth.ts';
@@ -50,8 +50,14 @@ export async function createEmployee(db: Db, values: Partial<typeof employees.$i
 export const attachmentDir = mkdtempSync(join(tmpdir(), 'itoc-test-'));
 export const sessionSecret = 'test-secret-test-secret-test-secret';
 
-export function buildTestApp(databaseUrl = testAppUrl) {
-  return buildApp({ databaseUrl, attachmentDir, sessionSecret, cookieSecure: true });
+export function buildTestApp(options: Partial<AppOptions> = {}) {
+  return buildApp({
+    databaseUrl: testAppUrl,
+    attachmentDir,
+    sessionSecret,
+    cookieSecure: true,
+    ...options,
+  });
 }
 
 /** 로그인 과정을 거치지 않고 세션을 만들어, 요청에 붙일 헤더를 돌려준다. */

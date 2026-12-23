@@ -190,6 +190,16 @@ export const ERRORS = {
     ko: '파일은 20MB까지 첨부할 수 있습니다.',
     en: 'Files can be up to 20 MB.',
   },
+  UPLOAD_LIMIT: {
+    status: 429,
+    ko: '하루에 올릴 수 있는 첨부 크기를 넘었습니다. 내일 다시 올리거나 IT팀에 직접 전달해 주세요.',
+    en: 'The daily attachment limit has been reached. Try again tomorrow or hand the file to IT directly.',
+  },
+  STORAGE_FULL: {
+    status: 507,
+    ko: '서버의 저장 공간이 부족해 첨부를 받을 수 없습니다. IT팀에 알려 주세요.',
+    en: 'The server is low on storage and cannot accept attachments. Please tell IT.',
+  },
   TOO_MANY_FILES: {
     status: 409,
     ko: '한 건에 파일을 10개까지 첨부할 수 있습니다.',
