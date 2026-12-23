@@ -6,7 +6,7 @@
   <p><em>A self-hosted IT operations center for a 200-person company: login-free help requests for employees,<br>
   and one workspace for tickets, assets, IP addresses and reports for the IT team.</em></p>
   <p>
-    <a href="https://github.com/hacknyang-back/itoc/releases/tag/v1.0.0"><img src="https://img.shields.io/badge/version-1.0.0-5B5FEF" alt="버전 1.0.0"></a>
+    <a href="https://github.com/hacknyang-back/IT-Operations-Center-ITOC/releases/tag/v1.0.0"><img src="https://img.shields.io/badge/version-1.0.0-5B5FEF" alt="버전 1.0.0"></a>
     <img src="https://img.shields.io/badge/Ubuntu-22.04_LTS-E95420?logo=ubuntu&logoColor=white" alt="Ubuntu 22.04 LTS">
     <img src="https://img.shields.io/badge/Node.js-26-5FA04E?logo=nodedotjs&logoColor=white" alt="Node.js 26">
     <img src="https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black" alt="React 19">
@@ -112,13 +112,13 @@ docs              설계·운영·학습 문서
 
 ```bash
 sudo apt update && sudo apt install -y git
-git clone --branch v1.0.0 https://github.com/hacknyang-back/itoc.git ~/itoc
+git clone --branch v1.1.0 https://github.com/hacknyang-back/IT-Operations-Center-ITOC.git ~/itoc
 cd ~/itoc
 sudo bash scripts/setup-dev.sh                 # Node.js, PostgreSQL, nginx 등 준비. 방화벽(ufw)을 켠다
 pnpm install
 pnpm exec playwright install chromium          # PDF 보고서용
-scripts/release/build.sh                       # dist/itoc-1.0.0.tar.gz 생성
-sudo bash deploy/install.sh dist/itoc-1.0.0.tar.gz   # 예시 데이터로 시작. 빈 상태는 끝에 --empty
+scripts/release/build.sh                       # dist/itoc-1.1.0.tar.gz 생성
+sudo bash deploy/install.sh dist/itoc-1.1.0.tar.gz   # 예시 데이터로 시작. 빈 상태는 끝에 --empty
 ```
 
 설치가 끝나면 `https://<서버 IP>`로 접속합니다. 처음 로그인할 아이디는 `admin`이고, 비밀번호는 설치할 때 무작위로 만들어집니다.
@@ -176,7 +176,7 @@ Claude CLI로 이어서 개발하기: `cd ~/itoc && claude`를 실행하고 "PRO
 
 ## 다운로드와 라이선스
 
-- **받기**: [v1.0.0 Release](https://github.com/hacknyang-back/itoc/releases/tag/v1.0.0) — 소스 묶음과 SHA-256 체크섬. 설치는 위의 `git clone` 방법을 씁니다.
+- **받기**: [v1.0.0 Release](https://github.com/hacknyang-back/IT-Operations-Center-ITOC/releases/tag/v1.0.0) — 소스 묶음과 SHA-256 체크섬. 설치는 위의 `git clone` 방법을 씁니다.
 - **라이선스**: [Apache License 2.0](LICENSE). 포함된 공통 디자인과 글꼴의 라이선스는 [NOTICE](NOTICE)에 있습니다.
 - **저작권**: Copyright 2026 HackNyang
 

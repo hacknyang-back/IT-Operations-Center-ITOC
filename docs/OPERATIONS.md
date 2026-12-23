@@ -14,7 +14,7 @@ Ubuntu 22.04 VM 한 대에 설치한다. 설계는 [DESIGN.md](DESIGN.md) 10절,
 
 ```bash
 sudo apt update && sudo apt install -y git
-git clone --branch v1.0.0 https://github.com/hacknyang-back/itoc.git ~/itoc && cd ~/itoc
+git clone --branch v1.1.0 https://github.com/hacknyang-back/IT-Operations-Center-ITOC.git ~/itoc && cd ~/itoc
 sudo bash scripts/setup-dev.sh
 ```
 
@@ -28,7 +28,7 @@ sudo 없이 실행한다. 저장소에 커밋하지 않은 변경이 있으면 �
 ```bash
 pnpm install
 pnpm exec playwright install chromium   # PDF 보고서용. 묶음에 들어간다
-scripts/release/build.sh                # dist/itoc-1.0.0.tar.gz와 dist/SHA256SUMS
+scripts/release/build.sh                # dist/itoc-1.1.0.tar.gz와 dist/SHA256SUMS
 scripts/release/rehearse.sh             # 선택: 임시 폴더에서 설치 전 과정을 예행한다. 2분 안팎
 ```
 
@@ -38,8 +38,8 @@ Release에 올린 소스 묶음에는 Git 정보가 없어 `build.sh`를 실행�
 첫 백업, 복원 시험, 점검까지 한 번에 실행한다. 둘 중 하나만 고른다.
 
 ```bash
-sudo bash deploy/install.sh dist/itoc-1.0.0.tar.gz            # 예시 데이터로 시작
-sudo bash deploy/install.sh dist/itoc-1.0.0.tar.gz --empty    # 관리자 계정만 있는 빈 상태로 시작
+sudo bash deploy/install.sh dist/itoc-1.1.0.tar.gz            # 예시 데이터로 시작
+sudo bash deploy/install.sh dist/itoc-1.1.0.tar.gz --empty    # 관리자 계정만 있는 빈 상태로 시작
 ```
 
 > **`pnpm db:reset`은 설치 명령이 아니다.** 개발 DB를 지우고 예시 데이터를 다시 넣는 개발 전용 명령이며, 운영 DB `itoc`에는 실행되지 않는다.

@@ -4,7 +4,7 @@
 
 HackNyang ITOC v1.0.0 — Atlas. 리눅스·네트워크·데이터베이스를 배우는 사람을 위한 완성형 예제 프로젝트로 공개했다. 계획한 개발은 끝났고 예정된 다음 Phase는 없다.
 
-- 정식 코드 기준선: 태그 `v1.0.0`. 운영 서버도 같은 커밋으로 만든 묶음으로 올린다. 그 결과는 [Release 페이지](https://github.com/hacknyang-back/itoc/releases/tag/v1.0.0)에 적는다.
+- 정식 코드 기준선: 태그 `v1.0.0`. 운영 서버도 같은 커밋으로 만든 묶음으로 올린다. 그 결과는 [Release 페이지](https://github.com/hacknyang-back/IT-Operations-Center-ITOC/releases/tag/v1.0.0)에 적는다.
 - 검증 결과와 확인하지 않은 것: [VERIFICATION.md](VERIFICATION.md)의 v1.0.0 기록
 - 설치와 업그레이드: [docs/OPERATIONS.md](docs/OPERATIONS.md)
 

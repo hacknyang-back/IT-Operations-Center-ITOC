@@ -177,7 +177,7 @@ fi
 
 # ---------------------------------------------------------------------------
 step "추가: GitHub CLI + Git 저장소 연결"
-GIT_REMOTE="${GIT_REMOTE:-https://github.com/hacknyang-back/itoc.git}"
+GIT_REMOTE="${GIT_REMOTE:-https://github.com/hacknyang-back/IT-Operations-Center-ITOC.git}"
 if ! command -v gh >/dev/null 2>&1; then
   curl -fsSL https://cli.github.com/packages/githubcli-archive-keyring.gpg \
     -o /usr/share/keyrings/githubcli-archive-keyring.gpg

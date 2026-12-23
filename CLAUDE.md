@@ -2,7 +2,7 @@
 
 사내 IT 요청·업무·자산·IP 통합 운영 시스템. IT팀(담당자 4명 + 팀장 + 관리자)만 로그인하고, 직원 200명은 계정 없이 접수·조회한다. 동시 약 10명.
 Ubuntu 22.04 VM 한 대(`guru`, `~/itoc`)가 개발 서버이자 운영 서버. Windows 브라우저로 HTTPS 접속.
-원격 저장소: `origin` = https://github.com/hacknyang-back/itoc (main)
+원격 저장소: `origin` = https://github.com/hacknyang-back/IT-Operations-Center-ITOC (main)
 
 ## 세션 시작 시 항상
 1. `PROJECT_STATUS.md`를 읽고 현재 Phase와 다음 작업을 확인한다.

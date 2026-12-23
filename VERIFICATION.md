@@ -21,7 +21,7 @@
 |---|---|---|
 | 보안 점검 15개 분야, 전체 UI 감사 | RETEST NEEDED | 마지막 결과는 `6392710` 기준. 이번 범위에서 제외 |
 | 새 Ubuntu 서버에서 `setup-dev.sh`부터 `install.sh`까지 | NOT TESTED | 예행은 이 VM의 임시 폴더에서 했고 root 전용 명령은 흉내만 냄 |
-| 운영 서버 업그레이드(`a63aeb3` → v1.0.0) | NOT TESTED | 이 기록을 쓸 때는 실행 전. 결과는 [Release 페이지](https://github.com/hacknyang-back/itoc/releases/tag/v1.0.0)에 적는다 |
+| 운영 서버 업그레이드(`a63aeb3` → v1.0.0) | NOT TESTED | 이 기록을 쓸 때는 실행 전. 결과는 [Release 페이지](https://github.com/hacknyang-back/IT-Operations-Center-ITOC/releases/tag/v1.0.0)에 적는다 |
 | 부하 시험, 기능 전수 실측, Firefox·Edge·실제 휴대폰 | NOT TESTED | 이번 범위에서 제외 |
 
 ## 2026-12-17 · 코드 커밋 ee345b0 · HackNyang Shared Foundation 1.0.0 적용

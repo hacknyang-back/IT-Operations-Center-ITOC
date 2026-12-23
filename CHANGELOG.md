@@ -51,5 +51,5 @@
 ### Security
 - [SECURITY.md](SECURITY.md)의 수정 이력 참고
 
-[Unreleased]: https://github.com/hacknyang-back/itoc/compare/v1.0.0...HEAD
-[1.0.0]: https://github.com/hacknyang-back/itoc/releases/tag/v1.0.0
+[Unreleased]: https://github.com/hacknyang-back/IT-Operations-Center-ITOC/compare/v1.0.0...HEAD
+[1.0.0]: https://github.com/hacknyang-back/IT-Operations-Center-ITOC/releases/tag/v1.0.0

@@ -41,4 +41,4 @@
 - 대화상자를 연 상태(IP 주소 상세는 포함), 저장 실패 안내, CSV 가져오기 결과처럼 조작해야 나오는 화면
 - 실제 화면 낭독기, Chromium 외의 브라우저, Windows 브라우저
 
-당시 화면 이미지(옛 디자인)는 [커밋 `cc9397f`의 docs/images](https://github.com/hacknyang-back/itoc/tree/cc9397f/docs/images)에 있다. 지금 화면은 [README](../README.md#화면)를 본다.
+당시 화면 이미지(옛 디자인)는 [커밋 `cc9397f`의 docs/images](https://github.com/hacknyang-back/IT-Operations-Center-ITOC/tree/cc9397f/docs/images)에 있다. 지금 화면은 [README](../README.md#화면)를 본다.
