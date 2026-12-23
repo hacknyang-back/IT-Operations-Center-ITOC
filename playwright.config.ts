@@ -50,6 +50,7 @@ export default defineConfig({
     {
       command: `pnpm --filter @itoc/web build && scripts/preview-nginx.sh ${WEB_PORT} ${API_PORT}`,
       url: WEB_URL,
+      env: { ...(process.env.ITOC_ZAP && { RATE_LIMIT_OFF: 'true' }) },
       ignoreHTTPSErrors: true,
       gracefulShutdown: { signal: 'SIGTERM', timeout: 5_000 },
     },

@@ -30,6 +30,12 @@ export function errorText(err: unknown): string {
   return ERRORS[err.code][i18n.language === 'en' ? 'en' : 'ko'];
 }
 
+/** nginx가 API에 넘기지 않고 거절한 까닭 */
+const PROXY_ERRORS: Partial<Record<number, ErrorCode>> = {
+  413: 'FILE_TOO_LARGE',
+  429: 'TOO_MANY_REQUESTS',
+};
+
 let csrfToken = '';
 export function setCsrfToken(token: string) {
   csrfToken = token;
@@ -54,7 +60,7 @@ async function request(method: string, path: string, body?: unknown): Promise<un
   const json: unknown = await res.json().catch(() => null);
   if (res.ok) return json;
   const parsed = errorResponse.safeParse(json);
-  if (!parsed.success) throw new ApiError('NETWORK');
+  if (!parsed.success) throw new ApiError(PROXY_ERRORS[res.status] ?? 'NETWORK');
   const { code, details } = parsed.data.error;
   throw new ApiError(isErrorCode(code) ? code : 'BAD_REQUEST', details);
 }
