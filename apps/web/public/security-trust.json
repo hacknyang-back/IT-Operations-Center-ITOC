@@ -260,7 +260,7 @@
   ],
   "version": "1.1.1",
   "codeCommit": "45da483",
-  "generatedAt": "2026-12-23T08:52:04.370Z",
+  "generatedAt": "2026-12-23T08:53:25.402Z",
   "environment": {
     "ko": "임시 시험 컨테이너(4 vCPU, RAM 15.7GB, Ubuntu 24.04.5 LTS), 예시 데이터",
     "en": "Temporary test container (4 vCPU, 15.7 GB RAM, Ubuntu 24.04.5 LTS), sample data"
@@ -323,19 +323,16 @@
           "name": { "ko": "저장소 전체 이력", "en": "Full repository history" },
           "tool": "Gitleaks 8.30.1",
           "verdict": "PASS",
-          "result": { "ko": "커밋 73개에서 0건", "en": "0 found in 73 commits" },
+          "result": { "ko": "커밋 74개에서 0건", "en": "0 found in 74 commits" },
           "codeCommit": "45da483",
           "date": "2026-12-23"
         },
         {
           "key": "gitleaks-bundle",
           "name": { "ko": "설치 묶음", "en": "Release bundle" },
-          "tool": "-",
-          "verdict": "FAIL",
-          "result": {
-            "ko": "실행 중 오류가 나서 결과를 얻지 못했습니다.",
-            "en": "The check stopped with an error."
-          },
+          "tool": "Gitleaks 8.30.1",
+          "verdict": "PASS",
+          "result": { "ko": "파일 9,629개에서 0건", "en": "0 found in 9,629 files" },
           "codeCommit": "45da483",
           "date": "2026-12-23"
         }
@@ -370,13 +367,13 @@
           "key": "clamav-bundle",
           "name": { "ko": "설치 묶음", "en": "Release bundle" },
           "tool": "-",
-          "verdict": "FAIL",
+          "verdict": "BLOCKED",
           "result": {
-            "ko": "실행 중 오류가 나서 결과를 얻지 못했습니다.",
-            "en": "The check stopped with an error."
+            "ko": "필요한 도구나 환경이 없어 실행하지 못했습니다.",
+            "en": "A required tool or environment is missing."
           },
-          "codeCommit": "45da483",
-          "date": "2026-12-23"
+          "codeCommit": null,
+          "date": null
         },
         {
           "key": "clamav-attachments",
@@ -456,11 +453,11 @@
         {
           "key": "bundle-hash",
           "name": { "ko": "설치 묶음", "en": "Release bundle" },
-          "tool": "-",
-          "verdict": "FAIL",
+          "tool": "sha256sum",
+          "verdict": "PASS",
           "result": {
-            "ko": "실행 중 오류가 나서 결과를 얻지 못했습니다.",
-            "en": "The check stopped with an error."
+            "ko": "파일 9,626개 중 불일치 0개, 목록에 없는 파일 0개",
+            "en": "0 mismatches in 9,626 files, 0 unlisted files"
           },
           "codeCommit": "45da483",
           "date": "2026-12-23"
