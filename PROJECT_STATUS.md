@@ -58,6 +58,7 @@ HackNyang ITOC v1.0.0 — Atlas. 리눅스·네트워크·데이터베이스를 
 예정된 작업은 없다. 새 화면은 `apps/web/src/lib/nav.ts`의 `NAV`, i18n 파일 두 개(ko·en), `scripts/ui-audit.ts`의 `ROUTES`에 함께 등록한다.
 
 ### 개발 메모
+- 다음에 코드를 바꿀 때 `scripts/security/trust.test.ts`의 내부 IP 검사도 고친다. 세 자리 버전 번호(`10.28.0`)를 10.x 대역의 IP로 잘못 본다. v1.1.1에서는 점검한 코드 커밋을 그대로 두려고 결과 파일의 도구 이름만 `pnpm audit 10.28`로 줄였다
 - 직원 세션(`intake/access.ts`)은 토큰 하나가 요청 하나만 연다. 시험은 `apps/api/test/intake.test.ts`에 있다. 담당자·역할·사용 여부를 바꾸는 기능을 더하면 `revokeAccessCodes`를, 직원을 퇴사 처리하는 기능을 더하면 `clearIdentity`를 함께 부른다.
 - 오류를 로그에 남길 때는 `req.log.error(err, '설명')`처럼 오류를 첫 인자로 준다. `lib/logger.ts`가 DB 오류의 값을 뺀다.
 - 부하 시험과 ZAP은 한 주소에서 보내므로 `RATE_LIMIT_OFF=true`로 nginx의 주소별 한도까지 끈다(`scripts/preview-nginx.sh`). E2E와 화면 감사는 한도를 켠 채 돈다.

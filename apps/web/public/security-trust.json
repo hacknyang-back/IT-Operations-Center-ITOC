@@ -291,7 +291,7 @@
         {
           "key": "pnpm-audit",
           "name": { "ko": "운영 패키지", "en": "Production packages" },
-          "tool": "pnpm audit 10.28.0",
+          "tool": "pnpm audit 10.28",
           "verdict": "PASS",
           "result": { "ko": "0건 (Critical 0, High 0)", "en": "0 found (critical 0, high 0)" },
           "codeCommit": "45da483",

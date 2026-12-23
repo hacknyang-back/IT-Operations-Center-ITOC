@@ -9,7 +9,7 @@
 |---|---|---|---|
 | 약점 확인 | 도구가 낸 76건을 코드에서 하나씩 확인(AI). 2건은 직접 재현 | 확인됨 20 · 위험이 거의 없음 11 · 해당 없음 9 · 확인 못 함 2 | 같은 원인끼리 묶으면 42개. 확인된 20건을 모두 고쳤다. 사람이 한 검토는 아니다. 약점마다의 내용은 [보안 점검 기록](docs/security/2026-12-23-cloudflare-security-audit.md) |
 | 린트·포맷·타입·웹 빌드 | oxlint, Prettier, tsc, Vite | PASS | 오류 0 |
-| 단위·API 테스트 | Vitest, 실제 PostgreSQL `itoc_test` | PASS | 278개 통과, 건너뜀 없음(이번에 25개 추가) |
+| 단위·API 테스트 | Vitest, 실제 PostgreSQL `itoc_test` | PASS | 278개 통과, 건너뜀 없음(이번에 25개 추가). 점검 결과 파일을 다시 만든 `c3efb1c`에서는 1개가 실패했다: 도구 버전 `10.28.0`을 내부 IP로 잘못 봄 → 결과 파일의 표기를 고치고 전부 다시 실행해 278개 통과 |
 | E2E | Playwright, Chromium, 운영 nginx 설정(HTTPS·CSP) | PASS | 36개 통과. ZAP 프록시를 거친 실행에서는 nginx 한도 시험 3개를 뺀 33개 통과 |
 | 전체 화면 감사 | `pnpm ui:audit` (보안 점검 06) | PASS | 라우트 23개, 화면·역할 조합 57개를 876회 방문, 문제 0건 |
 | 보안 점검 | `scripts/security/run-all.sh` | PASS 9 · BLOCKED 6 | 표는 [SECURITY_AND_TRUST.md](docs/SECURITY_AND_TRUST.md). ZAP은 4개 역할로 요청 126,354건, 5xx 0건. 첫 실행(`6dab3a4`)은 04번이 FAIL이었다: 점검 04가 nginx 한도를 빼고 띄우는데 한도 시험이 함께 돌았다 → `45da483`에서 점검 설정을 고친 뒤 전부 다시 실행 |
