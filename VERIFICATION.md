@@ -2,6 +2,39 @@
 
 최신이 위. 판정 용어는 [docs/QUALITY_GATES.md](docs/QUALITY_GATES.md) 1절을 따른다. 실행하지 않은 검사는 통과로 세지 않는다. 이 기록은 인증이 아니다.
 
+## 2026-12-23 · v1.1.0 (코드 커밋 fd813a0) · 클라우드 시험 컨테이너 4 vCPU / RAM 15GB
+여러 명이 동시에 쓸 때의 결함 수정. 환경: Ubuntu 24.04.5, Node 26.15.1, PostgreSQL 18.7, nginx 1.24.0. 운영 서버와 개발 VM에는 손대지 않았다. 수치는 예시 데이터(`itoc_test`) 기준이다. 코드가 마지막으로 바뀐 커밋은 `fd813a0`이고 이후는 문서와 점검 결과 파일만 바뀐다.
+
+환경이 개발 VM과 다른 점: 미리 설치된 Chromium(빌드 1243)으로 시험했다(이 Playwright 버전의 기본은 1259). 컨테이너의 IP가 사설 대역이 아니어서 `hostname -I`가 사설 IP를 돌려주게 바꿔 시험용 인증서를 만들었다.
+
+| 항목 | 도구/방법 | 판정 | 결과 |
+|---|---|---|---|
+| 동시 작업 결함의 재현 | 고치기 전 코드(`e258622`)에 새 시험을 실행 | PASS (재현됨) | API 시험 18개 중 8개, 두 사람 브라우저 시험 4개 중 4개가 실패. DB에 겹치는 서브넷을 직접 1,500번 넣어 교착(40P01) 8번 확인 |
+| 린트·포맷·타입·웹 빌드 | oxlint, Prettier, tsc, Vite | PASS | 오류 0 |
+| 단위·API 테스트 | Vitest, 실제 PostgreSQL `itoc_test` | PASS | 253개 통과, 건너뜀 없음 (동시 작업 23개 포함) |
+| E2E | Playwright, Chromium, 운영 nginx 설정(HTTPS·CSP) | PASS | 31개 통과(두 사람이 함께 쓰는 시험 7개 포함). ZAP 프록시를 거친 실행에서도 31개 통과 |
+| 독립 검토 | 코드를 쓰지 않은 새 검토자(AI 서브 에이전트) 두 번. 첫 번째는 전체 변경, 두 번째는 고친 부분 | PASS | 첫 검토의 중요 5건, 두 번째 검토의 작은 지적 3건을 모두 수정. 사람이 한 검토는 아니다. 남긴 것 1건은 [TO_VERIFY.md](docs/TO_VERIFY.md)의 알려진 한계 |
+| 전체 화면 감사 | `pnpm ui:audit` (보안 점검 06) | PASS | 라우트 23개, 화면·역할 조합 57개를 876회 방문, 문제 0건. 처음 실행에서 계정 아이콘의 번역 제외 표시 누락을 찾아 고침(`58ab4ac`) |
+| 보안 점검 | `scripts/security/run-all.sh` | 분야 15개 중 PASS 9 · BLOCKED 6 | 표는 [SECURITY_AND_TRUST.md](docs/SECURITY_AND_TRUST.md). ZAP은 4개 역할로 요청 125,601건, 5xx 0건. 첫 실행(`9cf7f48`)은 FAIL이었다: 깨진 첨부 요청에 500으로 답함 351건 → `fd813a0`에서 고친 뒤 전부 다시 실행 |
+| 정적 분석(보조) | Semgrep 1.190.0, GitHub의 공개 규칙(typescript, javascript, generic/secrets) | PASS | 파일 259개. 보안 분류 19건은 모두 이번에 바뀌지 않은 코드의 낮은·중간 신뢰도 경고로, 이스케이프된 PDF 문자열과 시험·점검 스크립트의 정규식이었다. 15개 분야의 01번이 쓰는 규칙 묶음과는 달라 01번을 대신하지 않는다 |
+| 부하 10명 10분 | `scripts/perf.sh 10 10m` | PASS | 요청 8,891건, 응답 95% 24.8ms·99% 36.0ms·최대 116ms, 실패 0건, 5xx 0건. CPU 평균 5% |
+| 부하 30명 5분 | `scripts/perf.sh 30 5m` | PASS | 요청 13,301건, 응답 95% 33.8ms·99% 45.2ms·최대 358ms, 실패 0건, 5xx 0건. CPU 평균 14% |
+| 새로 받은 저장소로 묶음 제작과 설치 예행 | `git clone` → `pnpm install` → `build.sh` → `rehearse.sh` | PASS | 커밋 `22b64da`. 새 설치, 업그레이드, 켜지지 않는 릴리스의 자동 복귀, 롤백, 백업·복원 비교(표 29개 14,171행), 빈 상태 설치까지 통과. root 전용 명령은 흉내만 냈고, 묶음의 PDF용 Chromium은 이 컨테이너의 것을 가리키는 링크였다 |
+| 1.0.0 → 1.1.0 업그레이드 예행 | 태그 `v1.0.0`과 이번 코드로 각각 만든 묶음, 같은 임시 환경 | PASS | 업그레이드 → 롤백 → 다시 업그레이드. 매번 상태 확인이 정상이고 요청 1,347건의 내용과 장비·IP 건수가 그대로 |
+| 공개할 커밋의 비밀정보 | Gitleaks 8.30.1, 전체 이력 | PASS | 0건. 공통 디자인 원본의 체크섬 2건은 `.gitleaks.toml`에서 제외했고, 같은 파일에 넣은 가짜 키는 여전히 찾는 것을 확인 |
+
+### 검증하지 않은 것
+| 항목 | 판정 | 이유 |
+|---|---|---|
+| 실제 운영 서버의 업그레이드, 새 Ubuntu 22.04 설치 | NOT TESTED | 예행은 임시 폴더에서 했고 root 전용 명령은 흉내만 냄 |
+| 두 사람이 PC 두 대로 함께 쓰기, 며칠 동안의 실사용 | NOT TESTED | 한 컴퓨터의 브라우저 두 개로만 확인 |
+| 보안 점검 중 소스 정적 분석(01)·악성코드(05) | BLOCKED | 규칙과 서명을 받는 주소가 이 환경에서 막혀 있음 |
+| 운영 서버의 포트·프로세스 권한·HTTPS·백업(06 일부, 07, 08 일부, 15) | BLOCKED | 운영이 설치된 서버에서만 확인할 수 있음 |
+| Firefox·Edge·Windows·실제 휴대폰, 화면 낭독기 | NOT TESTED | 리눅스 Chromium만 씀 |
+| 운영과 같은 크기(2 vCPU)의 서버에서 부하 | NOT TESTED | 위 수치는 4 vCPU 컨테이너의 결과 |
+
+사람이 할 일은 [docs/TO_VERIFY.md](docs/TO_VERIFY.md)에 순서대로 적었다.
+
 ## 2026-12-17 · v1.0.0 (코드 커밋 bec3d92) · 개발 VM 2 vCPU / RAM 3.8GB
 릴리스에 꼭 필요한 검사만 했다(사용자 지시). 환경은 아래 `6392710` 기록과 같고 수치는 예시 데이터(`itoc_test`) 기준이다. 코드가 마지막으로 바뀐 커밋은 `bec3d92`이고 이후는 문서만 바뀐다. 화면 사진은 `0106b7b`에서 찍었고 그 뒤 화면 코드는 바뀌지 않았다.
 
@@ -21,7 +54,7 @@
 |---|---|---|
 | 보안 점검 15개 분야, 전체 UI 감사 | RETEST NEEDED | 마지막 결과는 `6392710` 기준. 이번 범위에서 제외 |
 | 새 Ubuntu 서버에서 `setup-dev.sh`부터 `install.sh`까지 | NOT TESTED | 예행은 이 VM의 임시 폴더에서 했고 root 전용 명령은 흉내만 냄 |
-| 운영 서버 업그레이드(`a63aeb3` → v1.0.0) | NOT TESTED | 이 기록을 쓸 때는 실행 전. 결과는 [Release 페이지](https://github.com/hacknyang-back/itoc/releases/tag/v1.0.0)에 적는다 |
+| 운영 서버 업그레이드(`a63aeb3` → v1.0.0) | NOT TESTED | 이 기록을 쓸 때는 실행 전. 결과는 [Release 페이지](https://github.com/hacknyang-back/IT-Operations-Center-ITOC/releases/tag/v1.0.0)에 적는다 |
 | 부하 시험, 기능 전수 실측, Firefox·Edge·실제 휴대폰 | NOT TESTED | 이번 범위에서 제외 |
 
 ## 2026-12-17 · 코드 커밋 ee345b0 · HackNyang Shared Foundation 1.0.0 적용

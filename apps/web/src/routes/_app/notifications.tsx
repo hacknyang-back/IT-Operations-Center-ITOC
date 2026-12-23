@@ -12,7 +12,10 @@ export const Route = createFileRoute('/_app/notifications')({ component: Notific
 function Notifications() {
   const { t } = useTranslation('tickets');
   const { data, error } = useQuery(notificationsQuery);
-  const readAll = useMutation({ mutationFn: () => apiSend('POST', '/api/notifications/read') });
+  const upTo = data?.items[0]?.id; // 목록은 최신순이다.
+  const readAll = useMutation({
+    mutationFn: () => apiSend('POST', '/api/notifications/read', { upTo }),
+  });
   return (
     <>
       <div className="hn-page-head">

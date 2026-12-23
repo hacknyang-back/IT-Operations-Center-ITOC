@@ -100,10 +100,15 @@ function inspect({ keyRoots, locale }: { keyRoots: string[]; locale: string }) {
 
   for (const box of document.querySelectorAll('.hn-panel, dialog[open]')) {
     const edge = box.getBoundingClientRect();
+    // Ember의 지표 칸은 테두리도 배경도 없고, 큰 숫자를 이름과 눈으로 맞추려고 왼쪽으로 4px 당긴다(공통 디자인).
+    const { backgroundColor, borderLeftWidth, boxShadow } = getComputedStyle(box);
+    const drawn =
+      backgroundColor !== 'rgba(0, 0, 0, 0)' || borderLeftWidth !== '0px' || boxShadow !== 'none';
+    const slack = drawn ? 1 : 5;
     for (const el of box.querySelectorAll('*')) {
       const rect = el.getBoundingClientRect();
       if (rect.width === 0 || hidden(el) || el.closest('[popover]')) continue;
-      if (rect.right <= edge.right + 1 && rect.left >= edge.left - 1) continue;
+      if (rect.right <= edge.right + 1 && rect.left >= edge.left - slack) continue;
       let parent = el.parentElement;
       while (parent && parent !== box && !scrolls(parent)) parent = parent.parentElement;
       if (parent === box)
@@ -218,7 +223,8 @@ test.beforeAll(async ({ browser, baseURL }, { workerIndex }) => {
     headers: { 'x-itoc-client': 'web' },
     data: {
       formToken,
-      name: '홍길동',
+      // 실패한 뒤에는 새 프로세스가 준비를 다시 한다. 같은 이름이면 중복 접수와 횟수 제한에 걸린다.
+      name: `홍길동${workerIndex || ''}`,
       departmentName: '회계팀',
       employeeNo: `E${100 + (workerIndex % 90)}`,
       title: '모니터 화면이 깜빡여요',

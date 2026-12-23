@@ -72,7 +72,7 @@ export async function rememberTicket(
 }
 
 /** 이 브라우저가 볼 수 있는 요청의 id. 아니면 요청이 있는지도 알려주지 않는다(404). */
-export async function myTicketId(db: Db, req: FastifyRequest, ticketNo: string) {
+export async function myTicketId(db: Pick<Db, 'select'>, req: FastifyRequest, ticketNo: string) {
   const [row] = await db
     .select({ id: tickets.id })
     .from(requesterSessionTickets)

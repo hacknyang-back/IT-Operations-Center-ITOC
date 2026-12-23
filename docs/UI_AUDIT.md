@@ -2,6 +2,12 @@
 
 `pnpm ui:audit`(`scripts/ui-audit.ts`, Playwright + axe-core)의 결과다. 기준은 [QUALITY_GATES.md](QUALITY_GATES.md) 5절.
 
+## 2026-12-23 · 코드 커밋 fd813a0 · 클라우드 시험 컨테이너
+
+**PASS** — 라우트 23개, 화면·역할 조합 57개를 876회 방문, 문제 0건. 화면 4모드(`ee345b0`)를 넣은 뒤 처음 다시 한 전체 감사이며, 로그인한 화면은 기본 레이아웃인 Ember로 열었다(클래식은 NOT TESTED).
+
+찾아서 고친 것(`58ab4ac`): 영어 화면에서 계정 아이콘의 이름 첫 글자에 번역 제외 표시가 없음. 감사 스크립트도 고쳤다. 실패한 뒤 준비를 다시 할 때 중복 접수에 걸려 나머지가 실행되지 않던 것, 테두리 없는 Ember 지표 칸의 숫자를 4px 당긴 것을 넘침으로 보던 것.
+
 ## 2026-12-17 · 코드 커밋 6392710 · 개발 VM
 
 **PASS** — 라우트 23개(`/trust`, `/security` 추가), 화면·역할 조합 57개를 876회 방문, 외부 접속·CSP 위반을 포함한 문제 0건. 보안 점검 06의 일부로 실행했다(직접 조작한 확인은 아님). `/security`는 팀장·관리자 화면에서 스크롤 영역이 키보드 초점을 받지 못해(axe `scrollable-region-focusable`) "공개 요약 보기" 링크를 더해 고쳤다.
@@ -41,4 +47,4 @@
 - 대화상자를 연 상태(IP 주소 상세는 포함), 저장 실패 안내, CSV 가져오기 결과처럼 조작해야 나오는 화면
 - 실제 화면 낭독기, Chromium 외의 브라우저, Windows 브라우저
 
-당시 화면 이미지(옛 디자인)는 [커밋 `cc9397f`의 docs/images](https://github.com/hacknyang-back/itoc/tree/cc9397f/docs/images)에 있다. 지금 화면은 [README](../README.md#화면)를 본다.
+당시 화면 이미지(옛 디자인)는 [커밋 `cc9397f`의 docs/images](https://github.com/hacknyang-back/IT-Operations-Center-ITOC/tree/cc9397f/docs/images)에 있다. 지금 화면은 [README](../README.md#화면)를 본다.

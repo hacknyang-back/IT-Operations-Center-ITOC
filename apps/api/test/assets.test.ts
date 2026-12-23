@@ -347,10 +347,12 @@ describe('직원 대장', () => {
     const name = `총무-${key}`;
     const { id } = (await send('POST', '/departments', { name })).json() as { id: number };
     expect(code(await send('POST', '/departments', { name }))).toBe('NAME_TAKEN');
-    expect(code(await send('PATCH', `/departments/${id}`, { name: `자산-${key}` }))).toBe(
-      'NAME_TAKEN',
-    );
-    expect((await send('PATCH', `/departments/${id}`, { name: `${name}2` })).statusCode).toBe(204);
+    expect(
+      code(await send('PATCH', `/departments/${id}`, { name: `자산-${key}`, from: name })),
+    ).toBe('NAME_TAKEN');
+    expect(
+      (await send('PATCH', `/departments/${id}`, { name: `${name}2`, from: name })).statusCode,
+    ).toBe(204);
     const place = { building: `별관-${key}`, floor: '1F' };
     expect((await send('POST', '/locations', place)).statusCode).toBe(201);
     expect(code(await send('POST', '/locations', place))).toBe('NAME_TAKEN');

@@ -8,7 +8,7 @@ import type { FastifyReply, FastifyRequest } from 'fastify';
 import type { Db } from '../../db/client.ts';
 import { attachments, tickets, workLogs } from '../../db/schema.ts';
 import { AppError } from '../../lib/errors.ts';
-import { type Actor, addEvent, assertEditable, lockTicket } from './service.ts';
+import { type Actor, addEvent, assertEditable, lockTicket, type Recheck } from './service.ts';
 
 const hex = (...signatures: string[]) => signatures.map((s) => Buffer.from(s, 'hex'));
 const ZIP = hex('504b0304', '504b0506');
@@ -44,19 +44,32 @@ const cleanName = (name: string) =>
 
 const pathOf = (dir: string, key: string) => join(dir, key.slice(0, 2), key);
 
+/** 요청에 실린 파일 하나를 읽는다. 한도를 넘으면 413 오류를 던진다. */
+async function readFile(req: FastifyRequest) {
+  if (!req.isMultipart()) throw new AppError('BAD_REQUEST');
+  try {
+    const file = await req.file({ limits: { fileSize: MAX_ATTACHMENT_BYTES, files: 1 } });
+    if (!file) throw new AppError('BAD_REQUEST');
+    // 이름 없이 보내면 형식과 달리 undefined가 온다. 빈 이름은 종류 검사에서 거부된다.
+    const name = (file.filename as string | undefined) ?? '';
+    return { name, content: await file.toBuffer() };
+  } catch (err) {
+    // 잘리거나 깨진 본문은 상태 코드 없는 오류로 온다. 보낸 쪽 잘못이므로 500이 아니라 400이다.
+    if (err instanceof Error && 'statusCode' in err) throw err;
+    throw new AppError('BAD_REQUEST');
+  }
+}
+
 export async function saveAttachment(
   db: Db,
   dir: string,
   req: FastifyRequest,
   actor: Actor,
   ticketId: number,
-  workLogId?: number,
+  { workLogId, recheck }: { workLogId?: number; recheck?: Recheck } = {},
 ) {
-  if (!req.isMultipart()) throw new AppError('BAD_REQUEST');
-  const file = await req.file({ limits: { fileSize: MAX_ATTACHMENT_BYTES, files: 1 } });
-  if (!file) throw new AppError('BAD_REQUEST');
-  const content = await file.toBuffer(); // 한도를 넘으면 413 오류를 던진다.
-  const originalName = cleanName(file.filename).slice(-200);
+  const { name, content } = await readFile(req);
+  const originalName = cleanName(name).slice(-200);
   const mimeType = detectType(originalName, content);
   const storageKey = randomUUID();
   const path = pathOf(dir, storageKey);
@@ -65,6 +78,7 @@ export async function saveAttachment(
   try {
     await db.transaction(async (tx) => {
       const ticket = await lockTicket(tx, actor, ticketId);
+      await recheck?.(tx);
       assertEditable(ticket);
       const [existing] = await tx
         .select({ n: count() })

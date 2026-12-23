@@ -9,6 +9,7 @@ import { EmptyState } from '@/components/empty-state';
 import { useRowKeys } from '@/components/filters';
 import { Field, FormError } from '@/components/form';
 import { LedgerNote } from '@/components/ledger-note';
+import { isStale, StaleNotice } from '@/components/stale-notice';
 import { SubnetForm } from '@/components/subnet-form';
 import { apiSend } from '@/lib/api';
 import { subnetsQuery, vlansQuery } from '@/lib/ledger';
@@ -155,6 +156,7 @@ function Vlans() {
   const { t } = useTranslation('ledger');
   const { data: vlans = [] } = useQuery(vlansQuery);
   const [editing, setEditing] = useState<Vlan | null>(null);
+  const latest = editing && vlans.find((v) => v.id === editing.id);
   const remove = useMutation({
     mutationFn: (v: Vlan) => apiSend('POST', `/api/vlans/${v.id}/delete`, { version: v.version }),
   });
@@ -194,7 +196,13 @@ function Vlans() {
           </li>
         ))}
       </ul>
-      <VlanForm key={editing?.id ?? 'new'} vlan={editing} onDone={() => setEditing(null)} />
+      {latest && isStale(editing, latest) && <StaleNotice onRefresh={() => setEditing(latest)} />}
+      <VlanForm
+        key={editing ? `${editing.id}-${editing.version}` : 'new'}
+        vlan={editing}
+        // 저장하는 사이에 다른 VLAN을 열었으면 그 양식은 닫지 않는다.
+        onDone={() => setEditing((now) => (now === editing ? null : now))}
+      />
     </div>
   );
 }
@@ -202,23 +210,23 @@ function Vlans() {
 function VlanForm({ vlan, onDone }: { vlan: Vlan | null; onDone: () => void }) {
   const { t } = useTranslation('ledger');
   const save = useMutation({
-    mutationFn: (body: object) =>
-      vlan
+    mutationFn: (form: HTMLFormElement) => {
+      const body = Object.fromEntries(new FormData(form));
+      return vlan
         ? apiSend('PATCH', `/api/vlans/${vlan.id}`, { ...body, version: vlan.version })
-        : apiSend('POST', '/api/vlans', body),
+        : apiSend('POST', '/api/vlans', body);
+    },
+    onSuccess: (_, form) => {
+      form.reset();
+      onDone();
+    },
   });
   return (
     <form
       className="grid gap-3 border-t border-line pt-4"
       onSubmit={(e) => {
         e.preventDefault();
-        const form = e.currentTarget;
-        save.mutate(Object.fromEntries(new FormData(form)), {
-          onSuccess: () => {
-            form.reset();
-            onDone();
-          },
-        });
+        save.mutate(e.currentTarget);
       }}
     >
       <div className="grid grid-cols-[7rem_1fr] gap-2">

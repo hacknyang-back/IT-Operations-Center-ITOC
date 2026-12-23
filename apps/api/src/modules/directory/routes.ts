@@ -12,6 +12,7 @@ import {
   locationRequest,
   person,
   place,
+  renameDepartmentRequest,
   updateEmployeeRequest,
 } from '@itoc/shared';
 import { z } from 'zod';
@@ -108,9 +109,12 @@ export const directoryRoutes: FastifyPluginAsyncZod = async (app) => {
   );
   app.patch(
     '/departments/:id',
-    { config: write, schema: { params: idParams, body: departmentRequest, response: noContent } },
+    {
+      config: write,
+      schema: { params: idParams, body: renameDepartmentRequest, response: noContent },
+    },
     async (req, reply) => {
-      await service.renameDepartment(db, req, req.params.id, req.body.name);
+      await service.renameDepartment(db, req, req.params.id, req.body);
       return reply.code(204).send(null);
     },
   );

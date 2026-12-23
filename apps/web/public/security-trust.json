@@ -89,6 +89,33 @@
       },
       "commit": "2c6466e",
       "retest": "PASS"
+    },
+    {
+      "severity": "LOW",
+      "text": {
+        "ko": "같은 이름의 접수를 여러 창에서 동시에 보내면 중복 확인과 이름별 접수 횟수 제한을 피할 수 있음. 접속 주소별 제한은 그대로 동작",
+        "en": "Sending requests under one name from several windows at once bypassed the duplicate check and the per-name limit. The per-address limit still applied"
+      },
+      "commit": "a56abf8",
+      "retest": "PASS"
+    },
+    {
+      "severity": "LOW",
+      "text": {
+        "ko": "확인코드를 재발급하는 순간 이미 처리를 기다리던 옛 브라우저의 조회·답글·첨부·상태 변경이 한 번 받아들여짐",
+        "en": "At the moment an access code was reissued, a view, reply, upload or status change already waiting from the old browser was still accepted once"
+      },
+      "commit": "9cf7f48",
+      "retest": "PASS"
+    },
+    {
+      "severity": "LOW",
+      "text": {
+        "ko": "잘리거나 깨진 첨부 요청에 서버가 500 오류로 답함. 저장되는 것은 없음. 보안 점검 04(ZAP)에서 발견",
+        "en": "Truncated or malformed uploads were answered with a 500 error. Nothing was saved. Found by check 04 (ZAP)"
+      },
+      "commit": "fd813a0",
+      "retest": "PASS"
     }
   ],
   "risks": [
@@ -187,19 +214,16 @@
     },
     {
       "text": {
-        "ko": "동시 사용자 부하",
-        "en": "Load with concurrent users"
+        "ko": "운영 서버(2 vCPU)에서의 동시 사용자 부하",
+        "en": "Load with concurrent users on the production server (2 vCPU)"
       },
       "plan": {
-        "ko": "계획 없음. k6로 측정할 수 있음",
-        "en": "Not planned. Can be measured with k6"
+        "ko": "시험 컨테이너에서만 측정함(VERIFICATION.md). 운영 서버 밖의 시험 환경에서 `scripts/perf.sh`로 잴 수 있음",
+        "en": "Measured only in a test container (VERIFICATION.md). Can be repeated with `scripts/perf.sh` outside production"
       }
     },
     {
-      "text": {
-        "ko": "외부 전문가의 모의해킹",
-        "en": "Penetration test by an outside specialist"
-      },
+      "text": { "ko": "외부 전문가의 모의해킹", "en": "Penetration test by an outside specialist" },
       "plan": {
         "ko": "계획 없음. 이 기록은 직접 실행한 자동 점검임",
         "en": "Not planned. This record covers automated checks we ran ourselves"
@@ -207,21 +231,21 @@
     },
     {
       "text": {
-        "ko": "v1.0.0 코드 기준의 보안 점검 15개 분야",
-        "en": "The 15 security areas against the v1.0.0 code"
+        "ko": "v1.1.0을 설치한 운영 서버의 포트·프로세스 권한·HTTPS·백업·설치 파일",
+        "en": "Ports, process privileges, HTTPS, backups and installed files on a production server running v1.1.0"
       },
       "plan": {
-        "ko": "점검한 코드는 `6392710`. 다시 하려면 `scripts/security/run-all.sh`",
-        "en": "The checked code is `6392710`. To repeat, run `scripts/security/run-all.sh`"
+        "ko": "운영 서버를 올린 뒤 `scripts/security/run-all.sh 06 07 08 15`",
+        "en": "After upgrading the production server, run `scripts/security/run-all.sh 06 07 08 15`"
       }
     }
   ],
-  "version": "0.1.0-dev",
-  "codeCommit": "6392710",
-  "generatedAt": "2026-12-17T06:17:04.015Z",
+  "version": "1.1.0",
+  "codeCommit": "fd813a0",
+  "generatedAt": "2026-12-23T05:53:33.709Z",
   "environment": {
-    "ko": "개발 VM(2 vCPU, RAM 3.8GB, Ubuntu 22.04), 예시 데이터",
-    "en": "Development VM (2 vCPU, 3.8 GB RAM, Ubuntu 22.04), sample data"
+    "ko": "임시 시험 컨테이너(4 vCPU, RAM 15.7GB, Ubuntu 24.04.5 LTS), 예시 데이터",
+    "en": "Temporary test container (4 vCPU, 15.7 GB RAM, Ubuntu 24.04.5 LTS), sample data"
   },
   "checks": [
     {
@@ -231,11 +255,14 @@
         {
           "key": "semgrep",
           "name": { "ko": "위험한 코드 패턴", "en": "Unsafe code patterns" },
-          "tool": "Semgrep 1.189.0",
-          "verdict": "PASS",
-          "result": { "ko": "파일 309개에서 0건", "en": "0 findings in 309 files" },
-          "codeCommit": "6392710",
-          "date": "2026-12-17"
+          "tool": "-",
+          "verdict": "BLOCKED",
+          "result": {
+            "ko": "필요한 도구나 환경이 없어 실행하지 못했습니다.",
+            "en": "A required tool or environment is missing."
+          },
+          "codeCommit": null,
+          "date": null
         }
       ]
     },
@@ -246,11 +273,11 @@
         {
           "key": "pnpm-audit",
           "name": { "ko": "운영 패키지", "en": "Production packages" },
-          "tool": "pnpm audit 12.29.0",
+          "tool": "pnpm audit 12.30.1",
           "verdict": "PASS",
           "result": { "ko": "0건 (Critical 0, High 0)", "en": "0 found (critical 0, high 0)" },
-          "codeCommit": "6392710",
-          "date": "2026-12-17"
+          "codeCommit": "fd813a0",
+          "date": "2026-12-23"
         },
         {
           "key": "osv",
@@ -258,14 +285,14 @@
             "ko": "개발 도구를 포함한 전체 패키지",
             "en": "All packages, including development tools"
           },
-          "tool": "OSV-Scanner 2.7.1",
+          "tool": "OSV-Scanner 2.8.1",
           "verdict": "PASS",
           "result": {
             "ko": "패키지 457개에서 0건 (High 이상 0)",
             "en": "0 found in 457 packages (0 high or above)"
           },
-          "codeCommit": "6392710",
-          "date": "2026-12-17"
+          "codeCommit": "fd813a0",
+          "date": "2026-12-23"
         }
       ]
     },
@@ -278,18 +305,18 @@
           "name": { "ko": "저장소 전체 이력", "en": "Full repository history" },
           "tool": "Gitleaks 8.30.1",
           "verdict": "PASS",
-          "result": { "ko": "커밋 46개에서 0건", "en": "0 found in 46 commits" },
-          "codeCommit": "6392710",
-          "date": "2026-12-17"
+          "result": { "ko": "커밋 61개에서 0건", "en": "0 found in 61 commits" },
+          "codeCommit": "fd813a0",
+          "date": "2026-12-23"
         },
         {
           "key": "gitleaks-bundle",
           "name": { "ko": "설치 묶음", "en": "Release bundle" },
           "tool": "Gitleaks 8.30.1",
           "verdict": "PASS",
-          "result": { "ko": "파일 9,460개에서 0건", "en": "0 found in 9,460 files" },
-          "codeCommit": "6392710",
-          "date": "2026-12-17"
+          "result": { "ko": "파일 9,194개에서 0건", "en": "0 found in 9,194 files" },
+          "codeCommit": "fd813a0",
+          "date": "2026-12-23"
         }
       ]
     },
@@ -306,11 +333,11 @@
           "tool": "OWASP ZAP 2.17.1",
           "verdict": "PASS",
           "result": {
-            "ko": "직원·담당자·팀장·관리자 4개 역할로 요청 81,931건. High 2종, Medium 0종(판단 전 0종), Low 3종. 서버 처리 오류(5xx) 0건. 속도 제한(429)에 막힌 요청 0%",
-            "en": "81,931 requests as 4 roles (employee, agent, lead, admin). High 2, Medium 0 (0 unreviewed), Low 3 alert types. 0 unhandled server errors (5xx). 0% of requests were stopped by rate limits"
+            "ko": "직원·담당자·팀장·관리자 4개 역할로 요청 125,601건. High 2종, Medium 0종(판단 전 0종), Low 3종. 서버 처리 오류(5xx) 0건. 속도 제한(429)에 막힌 요청 0%",
+            "en": "125,601 requests as 4 roles (employee, agent, lead, admin). High 2, Medium 0 (0 unreviewed), Low 3 alert types. 0 unhandled server errors (5xx). 0% of requests were stopped by rate limits"
           },
-          "codeCommit": "6392710",
-          "date": "2026-12-17"
+          "codeCommit": "fd813a0",
+          "date": "2026-12-23"
         }
       ]
     },
@@ -321,23 +348,26 @@
         {
           "key": "clamav-bundle",
           "name": { "ko": "설치 묶음", "en": "Release bundle" },
-          "tool": "ClamAV 1.5.5",
-          "verdict": "PASS",
+          "tool": "-",
+          "verdict": "BLOCKED",
           "result": {
-            "ko": "파일 9,447개 중 감염 0개 (서명 3,628,208개)",
-            "en": "0 infected of 9,447 files (3,628,208 signatures)"
+            "ko": "필요한 도구나 환경이 없어 실행하지 못했습니다.",
+            "en": "A required tool or environment is missing."
           },
-          "codeCommit": "6392710",
-          "date": "2026-12-17"
+          "codeCommit": null,
+          "date": null
         },
         {
           "key": "clamav-attachments",
           "name": { "ko": "운영에 올라온 첨부 파일", "en": "Uploaded attachments in production" },
           "tool": "ClamAV",
-          "verdict": "PASS",
-          "result": { "ko": "파일 0개 중 감염 0개", "en": "0 infected of 0 files" },
-          "codeCommit": "6392710",
-          "date": "2026-12-17"
+          "verdict": "NOT_TESTED",
+          "result": {
+            "ko": "관리자 권한이 필요한 점검이라 아직 실행하지 않았습니다.",
+            "en": "Needs administrator rights and has not been run yet."
+          },
+          "codeCommit": null,
+          "date": null
         }
       ]
     },
@@ -357,8 +387,8 @@
             "ko": "화면 876회 방문, 외부 접속·CSP 위반을 포함한 문제 0건",
             "en": "876 page visits, 0 problems including external requests and CSP violations"
           },
-          "codeCommit": "6392710",
-          "date": "2026-12-17"
+          "codeCommit": "fd813a0",
+          "date": "2026-12-23"
         },
         {
           "key": "ports",
@@ -366,14 +396,14 @@
             "ko": "운영 서버가 외부에 연 포트",
             "en": "Ports open to the network in production"
           },
-          "tool": "ss",
-          "verdict": "PASS",
+          "tool": "-",
+          "verdict": "BLOCKED",
           "result": {
-            "ko": "22, 80, 443 (허용: 22, 80, 443). API와 DB는 서버 안에서만 열림",
-            "en": "22, 80, 443 (allowed: 22, 80, 443). The API and database listen locally only"
+            "ko": "필요한 도구나 환경이 없어 실행하지 못했습니다.",
+            "en": "A required tool or environment is missing."
           },
-          "codeCommit": "6392710",
-          "date": "2026-12-17"
+          "codeCommit": null,
+          "date": null
         }
       ]
     },
@@ -387,14 +417,14 @@
             "ko": "운영 API 프로세스의 권한",
             "en": "Privileges of the production API process"
           },
-          "tool": "systemd-analyze 249",
-          "verdict": "PASS",
+          "tool": "-",
+          "verdict": "BLOCKED",
           "result": {
-            "ko": "노출 점수 3.8/10(낮을수록 좋음). root 아님, 특권 없음, 쓰기는 첨부 폴더만",
-            "en": "Exposure score 3.8/10 (lower is better). Not root, no capabilities, writes only to the attachment folder"
+            "ko": "필요한 도구나 환경이 없어 실행하지 못했습니다.",
+            "en": "A required tool or environment is missing."
           },
-          "codeCommit": "6392710",
-          "date": "2026-12-17"
+          "codeCommit": null,
+          "date": null
         }
       ]
     },
@@ -408,23 +438,23 @@
           "tool": "sha256sum",
           "verdict": "PASS",
           "result": {
-            "ko": "파일 9,458개 중 불일치 0개, 목록에 없는 파일 0개",
-            "en": "0 mismatches in 9,458 files, 0 unlisted files"
+            "ko": "파일 9,191개 중 불일치 0개, 목록에 없는 파일 0개",
+            "en": "0 mismatches in 9,191 files, 0 unlisted files"
           },
-          "codeCommit": "6392710",
-          "date": "2026-12-17"
+          "codeCommit": "fd813a0",
+          "date": "2026-12-23"
         },
         {
           "key": "installed-hash",
           "name": { "ko": "운영에 설치된 파일", "en": "Files installed in production" },
-          "tool": "sha256sum",
-          "verdict": "PASS",
+          "tool": "-",
+          "verdict": "BLOCKED",
           "result": {
-            "ko": "파일 9,458개 중 불일치 0개, 목록에 없는 파일 0개 (설치본 cc9397f)",
-            "en": "0 mismatches in 9,458 files, 0 unlisted files (installed cc9397f)"
+            "ko": "필요한 도구나 환경이 없어 실행하지 못했습니다.",
+            "en": "A required tool or environment is missing."
           },
-          "codeCommit": "6392710",
-          "date": "2026-12-17"
+          "codeCommit": null,
+          "date": null
         }
       ]
     },
@@ -441,8 +471,8 @@
           "tool": "Vitest 5.1.2",
           "verdict": "PASS",
           "result": { "ko": "자동 테스트 9개 중 9개 통과", "en": "9 of 9 automated tests passed" },
-          "codeCommit": "6392710",
-          "date": "2026-12-17"
+          "codeCommit": "fd813a0",
+          "date": "2026-12-23"
         }
       ]
     },
@@ -462,8 +492,8 @@
             "ko": "자동 테스트 49개 중 49개 통과",
             "en": "49 of 49 automated tests passed"
           },
-          "codeCommit": "6392710",
-          "date": "2026-12-17"
+          "codeCommit": "fd813a0",
+          "date": "2026-12-23"
         }
       ]
     },
@@ -480,8 +510,8 @@
           "tool": "Vitest 5.1.2",
           "verdict": "PASS",
           "result": { "ko": "자동 테스트 7개 중 7개 통과", "en": "7 of 7 automated tests passed" },
-          "codeCommit": "6392710",
-          "date": "2026-12-17"
+          "codeCommit": "fd813a0",
+          "date": "2026-12-23"
         }
       ]
     },
@@ -494,9 +524,9 @@
           "name": { "ko": "종류 위조·크기·경로 조작", "en": "Forged types, size, path tricks" },
           "tool": "Vitest 5.1.2",
           "verdict": "PASS",
-          "result": { "ko": "자동 테스트 4개 중 4개 통과", "en": "4 of 4 automated tests passed" },
-          "codeCommit": "6392710",
-          "date": "2026-12-17"
+          "result": { "ko": "자동 테스트 5개 중 5개 통과", "en": "5 of 5 automated tests passed" },
+          "codeCommit": "fd813a0",
+          "date": "2026-12-23"
         }
       ]
     },
@@ -513,8 +543,8 @@
             "ko": "자동 테스트 11개 중 11개 통과",
             "en": "11 of 11 automated tests passed"
           },
-          "codeCommit": "6392710",
-          "date": "2026-12-17"
+          "codeCommit": "fd813a0",
+          "date": "2026-12-23"
         },
         {
           "key": "timing",
@@ -525,11 +555,11 @@
           "tool": "Node fetch",
           "verdict": "PASS",
           "result": {
-            "ko": "로그인 실패 응답 중앙값: 있는 아이디 47.2ms, 없는 아이디 45.2ms (각 12회, 시험 서버)",
-            "en": "Median failed sign-in: existing user 47.2 ms, unknown user 45.2 ms (12 each, test server)"
+            "ko": "로그인 실패 응답 중앙값: 있는 아이디 50.3ms, 없는 아이디 43.8ms (각 12회, 시험 서버)",
+            "en": "Median failed sign-in: existing user 50.3 ms, unknown user 43.8 ms (12 each, test server)"
           },
-          "codeCommit": "6392710",
-          "date": "2026-12-17"
+          "codeCommit": "fd813a0",
+          "date": "2026-12-23"
         }
       ]
     },
@@ -543,8 +573,8 @@
           "tool": "Vitest 5.1.2",
           "verdict": "PASS",
           "result": { "ko": "자동 테스트 2개 중 2개 통과", "en": "2 of 2 automated tests passed" },
-          "codeCommit": "6392710",
-          "date": "2026-12-17"
+          "codeCommit": "fd813a0",
+          "date": "2026-12-23"
         }
       ]
     },
@@ -555,14 +585,14 @@
         {
           "key": "tls",
           "name": { "ko": "운영 HTTPS", "en": "Production HTTPS" },
-          "tool": "OpenSSL 3.0.2",
-          "verdict": "PASS",
+          "tool": "-",
+          "verdict": "BLOCKED",
           "result": {
-            "ko": "TLS 1.2·1.3만 받고 1.0·1.1은 거절, 인증서 검증 성공",
-            "en": "Accepts TLS 1.2 and 1.3 only, rejects 1.0 and 1.1; certificate verified"
+            "ko": "필요한 도구나 환경이 없어 실행하지 못했습니다.",
+            "en": "A required tool or environment is missing."
           },
-          "codeCommit": "6392710",
-          "date": "2026-12-17"
+          "codeCommit": null,
+          "date": null
         },
         {
           "key": "backup",
@@ -571,13 +601,13 @@
             "en": "Production backup permissions and restore comparison"
           },
           "tool": "restore.sh",
-          "verdict": "PASS",
+          "verdict": "NOT_TESTED",
           "result": {
-            "ko": "3시간 전 백업을 별도 DB에 복원해 비교 일치, root 외에 읽을 수 있는 파일 0개",
-            "en": "Backup from 3 h ago restored to a separate database: matches; 0 files readable by others"
+            "ko": "관리자 권한이 필요한 점검이라 아직 실행하지 않았습니다.",
+            "en": "Needs administrator rights and has not been run yet."
           },
-          "codeCommit": "6392710",
-          "date": "2026-12-17"
+          "codeCommit": null,
+          "date": null
         }
       ]
     }

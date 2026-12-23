@@ -55,5 +55,13 @@
     "range": "{{from}}–{{to}} of {{total}}"
   },
   "yes": "Yes",
-  "no": "No"
+  "no": "No",
+  "stale": {
+    "changed": "Someone else changed this while you had it open.",
+    "reload": "Load the latest version",
+    "reloadHint": "What you have typed here will be cleared.",
+    "continue": "Got it, continue",
+    "taken": "Someone else registered this address first.",
+    "gone": "Someone else released this address first."
+  }
 }

@@ -169,3 +169,4 @@ export const addressDetail = z.object({
   ip: ipListItem.nullable(),
   events: z.array(change.extend({ ticketNo: z.string().nullable() })),
 });
+export type AddressDetail = z.infer<typeof addressDetail>;

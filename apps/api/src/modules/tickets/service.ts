@@ -62,6 +62,8 @@ export async function addEvent(
     byRequester: actor === 'REQUESTER',
     type,
     ...values,
+    // DB 기본값은 트랜잭션을 시작한 시각이라, 잠금을 기다린 변경이 먼저 끝난 변경보다 앞선 것으로 남는다.
+    createdAt: new Date(),
   });
 }
 
@@ -80,6 +82,12 @@ export async function lockTicket(tx: Tx, actor: Actor, ticketId: number): Promis
   if (!ticket) throw new AppError('NOT_FOUND');
   return ticket;
 }
+
+/**
+ * 직원 브라우저의 접근 권한을 요청을 잠근 뒤에 다시 본다. 잠금을 기다리는 사이에
+ * 확인코드가 재발급되면 이 브라우저는 끊긴 것이다. 볼 수 없으면 NOT_FOUND를 던진다.
+ */
+export type Recheck = (tx: Tx) => Promise<unknown>;
 
 export function assertEditable(ticket: Ticket) {
   if (ticket.status === 'CLOSED' || ticket.status === 'CANCELED')
@@ -299,15 +307,19 @@ export function verifyIdentity(
 }
 
 /** 코드를 잃어버렸을 때. 이전 코드와, 그 요청을 기억하던 브라우저의 연결을 모두 끊는다. */
-export function reissueAccessCode(db: Db, req: FastifyRequest, user: User, ticketId: number) {
+export function reissueAccessCode(
+  db: Db,
+  req: FastifyRequest,
+  user: User,
+  ticketId: number,
+  version: number,
+) {
   return db.transaction(async (tx) => {
-    const ticket = await lockTicket(tx, user, ticketId);
+    // 두 명이 동시에 재발급하면 먼저 받은 코드는 바로 못 쓰게 된다. 늦은 쪽에 알려 주려고 version을 본다.
+    const ticket = await lockVersion(tx, user, ticketId, version);
     if (ticket.kind !== 'REQUEST') throw new AppError('TRANSITION_NOT_ALLOWED');
     const accessCode = newAccessCode();
-    await tx
-      .update(tickets)
-      .set({ accessCodeHash: hashAccessCode(accessCode) })
-      .where(eq(tickets.id, ticketId));
+    await update(tx, ticket, { accessCodeHash: hashAccessCode(accessCode) });
     await tx.delete(requesterSessionTickets).where(eq(requesterSessionTickets.ticketId, ticketId));
     await addEvent(tx, ticketId, user, 'ACCESS_CODE');
     await writeAudit(tx, req, {
@@ -388,9 +400,11 @@ export function transition(
   actor: Actor,
   ticketId: number,
   { to, reason, resolution, version }: z.output<typeof transitionRequest>,
+  recheck?: Recheck,
 ) {
   return db.transaction(async (tx) => {
     const ticket = await lockVersion(tx, actor, ticketId, version);
+    await recheck?.(tx);
     const role = actor === 'REQUESTER' ? 'REQUESTER' : 'STAFF';
     const allowed = findTransition(ticket.kind, ticket.status, to, role);
     if (!allowed) throw new AppError('TRANSITION_NOT_ALLOWED');
@@ -467,13 +481,15 @@ export function addComment(
   actor: Actor,
   ticketId: number,
   { body, isInternal }: { body: string; isInternal: boolean },
+  recheck?: Recheck,
 ) {
   return db.transaction(async (tx) => {
     const ticket = await lockTicket(tx, actor, ticketId);
+    await recheck?.(tx);
     assertEditable(ticket);
     await tx
       .insert(ticketComments)
-      .values({ ticketId, authorId: staffId(actor), body, isInternal });
+      .values({ ticketId, authorId: staffId(actor), body, isInternal, createdAt: new Date() });
     if (actor !== 'REQUESTER' && !isInternal && !ticket.firstResponseAt) {
       await tx.update(tickets).set({ firstResponseAt: new Date() }).where(eq(tickets.id, ticketId));
     }
@@ -554,7 +570,9 @@ export function deleteWorkLog(db: Db, req: FastifyRequest, user: User, workLogId
       .delete(attachments)
       .where(eq(attachments.workLogId, workLogId))
       .returning({ storageKey: attachments.storageKey, originalName: attachments.originalName });
-    await tx.delete(workLogs).where(eq(workLogs.id, workLogId));
+    // 잠금을 기다리는 사이에 이미 지워졌으면 감사 로그를 한 번 더 남기지 않는다.
+    const deleted = await tx.delete(workLogs).where(eq(workLogs.id, workLogId)).returning();
+    if (deleted.length === 0) throw new AppError('NOT_FOUND');
     await writeAudit(tx, req, {
       action: 'WORK_LOG_DELETE',
       entityType: 'ticket',

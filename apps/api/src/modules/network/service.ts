@@ -267,7 +267,8 @@ export async function exportIps(db: Db, filter: IpFilter, locale: Locale) {
 }
 
 async function subnetRow(db: Reader, id: number) {
-  const [item] = await listSubnets(db, eq(subnets.id, id));
+  // version을 먼저 읽는다. 두 조회 사이에 다른 사람이 저장하면, 옛 내용에 새 version이 붙어
+  // 그 저장을 모르고 덮어쓰는 대신 409가 난다.
   const [row] = await db
     .select({
       gateway: sql<string | null>`host(${subnets.gateway})`,
@@ -279,6 +280,7 @@ async function subnetRow(db: Reader, id: number) {
     })
     .from(subnets)
     .where(eq(subnets.id, id));
+  const [item] = await listSubnets(db, eq(subnets.id, id));
   if (!item || !row) throw new AppError('NOT_FOUND');
   return { ...item, ...row };
 }
@@ -530,7 +532,8 @@ export function createIp(
       const [subnet] = await tx
         .select({ id: subnets.id })
         .from(subnets)
-        .where(sql`${subnets.cidr} >>= ${address}::inet`);
+        .where(sql`${subnets.cidr} >>= ${address}::inet`)
+        .for('share'); // 등록하는 사이에 서브넷이 지워지거나 범위가 바뀌지 않게 한다.
       if (!subnet) throw new AppError('IP_NO_SUBNET');
       const [row] = await tx
         .insert(ipAddresses)

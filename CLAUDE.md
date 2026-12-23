@@ -2,7 +2,7 @@
 
 사내 IT 요청·업무·자산·IP 통합 운영 시스템. IT팀(담당자 4명 + 팀장 + 관리자)만 로그인하고, 직원 200명은 계정 없이 접수·조회한다. 동시 약 10명.
 Ubuntu 22.04 VM 한 대(`guru`, `~/itoc`)가 개발 서버이자 운영 서버. Windows 브라우저로 HTTPS 접속.
-원격 저장소: `origin` = https://github.com/hacknyang-back/itoc (main)
+원격 저장소: `origin` = https://github.com/hacknyang-back/IT-Operations-Center-ITOC (main)
 
 ## 세션 시작 시 항상
 1. `PROJECT_STATUS.md`를 읽고 현재 Phase와 다음 작업을 확인한다.
@@ -31,12 +31,13 @@ pnpm db:reset            # 개발 DB 초기화+마이그레이션+시드 (itoc_d
 pnpm build               # 타입 검사 + 웹 빌드 (API는 빌드 없이 Node가 TS를 직접 실행)
 ./scripts/check-env.sh   # 환경 점검
 pnpm ui:audit            # 모든 라우트 × 역할 × 폭 3 × 테마 2 × 언어 2 화면 감사(20분 안팎). 일부만: pnpm ui:audit -g /reports
+scripts/perf.sh 10 2m     # 동시 사용자 부하 시험(k6, 사용자 수·시간). 결과는 .data/perf/
 scripts/release/build.sh    # 설치 묶음 dist/itoc-<버전>.tar.gz (커밋한 상태에서만)
 scripts/release/rehearse.sh # sudo 없이 설치·업그레이드·롤백·복원 예행. deploy/를 고치면 반드시 실행
 # 운영 설치·점검은 docs/OPERATIONS.md (sudo 필요 → 사용자에게 요청)
 scripts/security/run-all.sh # 보안 점검 15개 분야(1시간 안팎, 커밋한 상태에서만). 일부만: run-all.sh 06 08
 ```
-`pnpm test`, `pnpm test:e2e`, `pnpm ui:audit`는 같은 `itoc_test`를 쓰므로 동시에 실행하지 않는다. 새 라우트는 `scripts/ui-audit.ts`의 `ROUTES`에 등록한다(빠지면 감사 실패). 명령이 바뀌면 이 목록을 갱신한다.
+`pnpm test`, `pnpm test:e2e`, `pnpm ui:audit`, `scripts/perf.sh`는 같은 `itoc_test`를 쓰므로 동시에 실행하지 않는다. 새 라우트는 `scripts/ui-audit.ts`의 `ROUTES`에 등록한다(빠지면 감사 실패). 명령이 바뀌면 이 목록을 갱신한다.
 
 ## 코드 규칙
 - TypeScript strict. `any` 금지(불가피하면 주석으로 이유).
@@ -44,7 +45,7 @@ scripts/security/run-all.sh # 보안 점검 15개 분야(1시간 안팎, 커밋�
 - PostgreSQL 메시지는 한국어로 나온다. DB 오류는 메시지가 아니라 SQLSTATE(`err.code`)로 구분한다.
 - 상태 전이·권한·지표는 각각 한 곳에만 정의: `packages/shared/ticketTransitions.ts`, `packages/shared/permissions.ts`, `apps/api/src/modules/reports/metrics.ts`.
 - 권한은 서버에서 강제: 모든 라우트에 `config.access`(`public`/`requester`/`authenticated`/권한 이름) 선언 필수 + 서비스 쿼리 범위 필터. 볼 수 없는 단건 조회는 404. 직원 대장(`employees`)과 계정(`users`)을 섞지 않는다.
-- 수정 API는 `version`을 받아 불일치 시 409. 오류 문구와 HTTP 상태는 `packages/shared/errors.ts` 한 곳(한/영)에만 두고 `new AppError('코드')`로 던진다. DB 제약 위반도 이 코드로 변환.
+- 수정 API는 `version`을 받아 불일치 시 409. 수정 화면은 열 때 본 `version`을 붙들고(`usePinned`) 그 사이 바뀌면 `StaleNotice`로 알린다. "조회한 뒤 저장"하는 규칙(횟수 제한, 중복 이름)은 `lib/locks.ts`로 줄을 세운다. 오류 문구와 HTTP 상태는 `packages/shared/errors.ts` 한 곳(한/영)에만 두고 `new AppError('코드')`로 던진다. DB 제약 위반도 이 코드로 변환.
 - 시간은 DB `timestamptz`, 화면은 Asia/Seoul.
 - 화면 문구는 하드코딩 금지 → `apps/web/src/i18n/{ko,en}/*.json` 키(둘 다). enum·CSV 열 이름은 서버도 쓰므로 `packages/shared/labels/{ko,en}.json`. 색은 디자인 시스템 토큰만. ITOC 전용 값은 `apps/web/src/styles/`에만. 사람 이름처럼 번역하지 않는 데이터에는 `translate="no"`.
 - 대시보드·보고서 수치에는 데이터 출처(지표 함수·필터·기준 시각)와 근거 목록 링크.
