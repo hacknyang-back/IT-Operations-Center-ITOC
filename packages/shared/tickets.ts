@@ -133,6 +133,7 @@ export const workLogRequest = z.object({
 
 export const identityRequest = z.object({ method: z.enum(IDENTITY_METHODS), version });
 export const linkRequesterRequest = z.object({ employeeId: id, version });
+export const accessCodeRequest = z.object({ version });
 export const accessCodeResponse = z.object({ accessCode: z.string() });
 
 export const createdTicket = z.object({ id: z.int(), ticketNo: z.string() });
@@ -321,6 +322,9 @@ export const notificationList = z.object({
     }),
   ),
 });
+
+/** 화면에서 본 가장 최근 알림까지만 읽음으로 바꾼다. 그 사이 새로 온 알림은 안 읽음으로 남는다. */
+export const readNotificationsRequest = z.object({ upTo: id });
 
 export const MAX_ATTACHMENT_BYTES = 20 * 1024 * 1024;
 export const MAX_ATTACHMENTS = 10;

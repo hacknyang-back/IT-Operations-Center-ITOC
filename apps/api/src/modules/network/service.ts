@@ -530,7 +530,8 @@ export function createIp(
       const [subnet] = await tx
         .select({ id: subnets.id })
         .from(subnets)
-        .where(sql`${subnets.cidr} >>= ${address}::inet`);
+        .where(sql`${subnets.cidr} >>= ${address}::inet`)
+        .for('share'); // 등록하는 사이에 서브넷이 지워지거나 범위가 바뀌지 않게 한다.
       if (!subnet) throw new AppError('IP_NO_SUBNET');
       const [row] = await tx
         .insert(ipAddresses)

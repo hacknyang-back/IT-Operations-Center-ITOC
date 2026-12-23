@@ -10,7 +10,13 @@ import { type ErrorCode, type ErrorResponse, ERRORS } from '@itoc/shared';
 import Fastify, { type FastifyError, type FastifyServerOptions } from 'fastify';
 import { z } from 'zod';
 import { createDb, type Db } from './db/client.ts';
-import { CONSTRAINT_ERRORS, dbError, FOREIGN_KEY_VIOLATION } from './lib/db-errors.ts';
+import {
+  CONSTRAINT_ERRORS,
+  dbError,
+  FOREIGN_KEY_VIOLATION,
+  isPoolTimeout,
+  RETRYABLE,
+} from './lib/db-errors.ts';
 import { AppError } from './lib/errors.ts';
 import { assetRoutes } from './modules/assets/routes.ts';
 import { auditRoutes } from './modules/audit/routes.ts';
@@ -84,6 +90,10 @@ export function buildApp(
     if (sqlState === FOREIGN_KEY_VIOLATION) return send('INVALID_REFERENCE');
     const blocked = constraint && CONSTRAINT_ERRORS[constraint];
     if (blocked) return send(blocked);
+    if (RETRYABLE.has(sqlState ?? '') || isPoolTimeout(err)) {
+      req.log.warn(err);
+      return send('BUSY');
+    }
     const status = err.statusCode ?? 500;
     if (status === 429) return send('TOO_MANY_REQUESTS');
     if (status === 413) return send('FILE_TOO_LARGE');

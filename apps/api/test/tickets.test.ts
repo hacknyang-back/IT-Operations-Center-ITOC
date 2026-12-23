@@ -534,9 +534,10 @@ describe('알림·유사 요청', () => {
     await assign(id);
     const before = await notices(as.agent);
     expect(before.unread).toBeGreaterThan(0);
-    await send('POST', '/notifications/read', as.agent2);
+    const upTo = before.items[0]?.id;
+    await send('POST', '/notifications/read', as.agent2, { upTo });
     expect((await notices(as.agent)).unread).toBe(before.unread);
-    await send('POST', '/notifications/read', as.agent);
+    await send('POST', '/notifications/read', as.agent, { upTo });
     expect((await notices(as.agent)).unread).toBe(0);
   });
 

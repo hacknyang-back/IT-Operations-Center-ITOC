@@ -32,6 +32,8 @@ export const createEmployeeRequest = fields;
 export const updateEmployeeRequest = fields.extend({ isActive: z.boolean(), version });
 
 export const departmentRequest = z.object({ name: line(50) });
+/** from은 화면에서 본 지금 이름. 그 사이 다른 사람이 바꿨으면 409로 거부한다. */
+export const renameDepartmentRequest = departmentRequest.extend({ from: line(50) });
 export const locationRequest = z.object({
   building: line(50),
   floor: optionalLine(20),

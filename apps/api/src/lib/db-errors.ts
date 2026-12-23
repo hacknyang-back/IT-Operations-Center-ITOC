@@ -7,6 +7,14 @@ export function dbError(err: unknown): { code?: string; constraint?: string } {
 }
 
 export const FOREIGN_KEY_VIOLATION = '23503';
+/** 교착(40P01)과 직렬화 실패(40001). 저장된 것이 없어 다시 실행하면 된다. */
+export const RETRYABLE: ReadonlySet<string> = new Set(['40P01', '40001']);
+
+/** 다른 작업이 DB 연결을 모두 쓰고 있어 순서가 오지 않았다. pg-pool은 코드 없이 문구만 준다. */
+export function isPoolTimeout(err: unknown): boolean {
+  if (!(err instanceof Error)) return false;
+  return err.message === 'timeout exceeded when trying to connect' || isPoolTimeout(err.cause);
+}
 
 /** DB가 막은 값. 미리 조회해서 막으면 동시에 저장할 때 뚫리므로, 제약 위반을 그대로 문구로 바꾼다. */
 export const CONSTRAINT_ERRORS: Record<string, ErrorCode> = {

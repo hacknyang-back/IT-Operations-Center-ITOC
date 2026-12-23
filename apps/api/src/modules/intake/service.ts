@@ -21,6 +21,7 @@ import {
 import { accessCodeFor, hashAccessCode } from '../../lib/access-code.ts';
 import { dbError } from '../../lib/db-errors.ts';
 import { AppError } from '../../lib/errors.ts';
+import { lockKey } from '../../lib/locks.ts';
 import { isOpenTicket } from '../tickets/filter.ts';
 import { transitionsFor } from '../tickets/queries.ts';
 import { employeeAssets, insertRequest, type Tx } from '../tickets/service.ts';
@@ -122,24 +123,29 @@ export async function submit(
   const accessCode = accessCodeFor(submissionId, secret);
 
   /** 응답을 못 받아 다시 보낸 경우. 새로 만들지 않고 같은 번호와 코드를 돌려준다. */
-  const alreadySubmitted = () =>
-    db.transaction(async (tx) => {
-      const [ticket] = await tx
-        .select({ id: tickets.id, ticketNo: tickets.ticketNo, codeHash: tickets.accessCodeHash })
-        .from(tickets)
-        .where(eq(tickets.submissionId, submissionId))
-        .for('update');
-      if (!ticket) return null;
-      // 확인코드를 재발급한 뒤에는 옛 접수 화면으로 다시 열 수 없다.
-      if (ticket.codeHash !== hashAccessCode(accessCode)) throw new AppError('FORM_EXPIRED');
-      await link(tx, ticket.id);
-      return { ticketNo: ticket.ticketNo, accessCode };
-    });
-  const previous = await alreadySubmitted();
-  if (previous) return previous;
+  const alreadySubmitted = async (tx: Tx) => {
+    const [ticket] = await tx
+      .select({ id: tickets.id, ticketNo: tickets.ticketNo, codeHash: tickets.accessCodeHash })
+      .from(tickets)
+      .where(eq(tickets.submissionId, submissionId))
+      .for('update');
+    if (!ticket) return null;
+    // 확인코드를 재발급한 뒤에는 옛 접수 화면으로 다시 열 수 없다.
+    if (ticket.codeHash !== hashAccessCode(accessCode)) throw new AppError('FORM_EXPIRED');
+    await link(tx, ticket.id);
+    return { ticketNo: ticket.ticketNo, accessCode };
+  };
+  // 공백으로 보는 문자가 Node와 PostgreSQL이 달라서(U+00A0 등) 비교할 이름은 모두 DB에서 정리한다.
+  const nameKey = (value: unknown) => sql`lower(regexp_replace(${value}, '\\s', '', 'g'))`;
 
   try {
     return await db.transaction(async (tx) => {
+      // 같은 이름의 접수를 한 줄로 세운다. 아래의 횟수 제한과 중복 확인은 조회한 뒤 저장하므로,
+      // 세우지 않으면 창 여러 개에서 동시에 보낸 접수가 모두 통과한다.
+      await lockKey(tx, sql`'intake:' || ${nameKey(name)}`);
+      const previous = await alreadySubmitted(tx);
+      if (previous) return previous;
+
       const device = await deviceByIp(tx, req);
       // 적은 사번, 없으면 이 PC의 사용자. 본인 인증이 아니므로 적은 이름까지 같을 때만 직원 대장과 연결한다.
       // 이름이 다르다고 알려 주면 남의 이름을 맞혀 볼 수 있으므로, 연결하지 않고 적은 이름으로 접수한다.
@@ -156,11 +162,9 @@ export async function submit(
       const departmentId = await findDepartment(tx, departmentName);
 
       // 직원 대장과 연결됐는지에 따라 기준이 달라지면 이름이 맞는지 드러나므로, 항상 적은 이름으로 센다.
-      // 공백으로 보는 문자가 Node와 PostgreSQL이 달라서(U+00A0 등) 양쪽 모두 DB에서 정리한다.
-      const key = (value: unknown) => sql`lower(regexp_replace(${value}, '\\s', '', 'g'))`;
       const sameRequester = and(
         eq(tickets.channel, 'PORTAL'),
-        sql`${key(tickets.requesterName)} = ${key(name)}`,
+        sql`${nameKey(tickets.requesterName)} = ${nameKey(name)}`,
       );
       const since = (minutes: number) =>
         gt(tickets.createdAt, sql`now() - make_interval(mins => ${minutes})`);
@@ -210,9 +214,11 @@ export async function submit(
       return { ticketNo: ticket.ticketNo, accessCode };
     });
   } catch (err) {
-    // 거의 동시에 두 번 보낸 경우 먼저 저장된 쪽을 돌려준다.
+    // 이름을 고쳐 거의 동시에 다시 보낸 경우 먼저 저장된 쪽을 돌려준다.
     const winner =
-      dbError(err).constraint === 'tickets_submission_unique' ? await alreadySubmitted() : null;
+      dbError(err).constraint === 'tickets_submission_unique'
+        ? await db.transaction(alreadySubmitted)
+        : null;
     if (winner) return winner;
     throw err;
   }
@@ -242,108 +248,117 @@ export async function myTickets(db: Db, req: FastifyRequest) {
     .limit(50);
 }
 
-export async function getMyTicket(db: Db, req: FastifyRequest, ticketNo: string) {
-  const ticketId = await myTicketId(db, req, ticketNo);
-  const [ticket] = await db
-    .select({
-      ticketNo: tickets.ticketNo,
-      title: tickets.title,
-      description: tickets.description,
-      status: tickets.status,
-      categoryCode: categories.code,
-      categoryName: categories.name,
-      requesterName: tickets.requesterName,
-      assigneeName: users.name,
-      requiresIdentityCheck: categories.requiresIdentityCheck,
-      dueAt: tickets.dueAt,
-      createdAt: tickets.createdAt,
-      resolvedAt: tickets.resolvedAt,
-      resolutionSummary: tickets.resolutionSummary,
-      version: tickets.version,
-    })
-    .from(tickets)
-    .innerJoin(categories, eq(categories.id, tickets.categoryId))
-    .leftJoin(users, eq(users.id, tickets.assigneeId))
-    .where(eq(tickets.id, ticketId));
-  if (!ticket) throw new AppError('NOT_FOUND');
+export function getMyTicket(db: Db, req: FastifyRequest, ticketNo: string) {
+  // 요청을 잠그고 '봤음'을 남긴 뒤에 답변을 읽는다. 그 사이 저장 중이던 답변이
+  // 화면에는 없는데 본 것으로 처리되어 새 소식 표시가 빠지는 일을 막는다.
+  return db.transaction(async (tx) => {
+    const ticketId = await myTicketId(tx, req, ticketNo);
+    const [ticket] = await tx
+      .select({
+        ticketNo: tickets.ticketNo,
+        title: tickets.title,
+        description: tickets.description,
+        status: tickets.status,
+        categoryCode: categories.code,
+        categoryName: categories.name,
+        requesterName: tickets.requesterName,
+        assigneeName: users.name,
+        requiresIdentityCheck: categories.requiresIdentityCheck,
+        dueAt: tickets.dueAt,
+        createdAt: tickets.createdAt,
+        resolvedAt: tickets.resolvedAt,
+        resolutionSummary: tickets.resolutionSummary,
+        version: tickets.version,
+      })
+      .from(tickets)
+      .innerJoin(categories, eq(categories.id, tickets.categoryId))
+      .leftJoin(users, eq(users.id, tickets.assigneeId))
+      .where(eq(tickets.id, ticketId))
+      .for('share', { of: tickets });
+    if (!ticket) throw new AppError('NOT_FOUND');
 
-  const sessions = await db
-    .select({ id: requesterSessions.id, remember: requesterSessions.remember })
-    .from(requesterSessionTickets)
-    .innerJoin(requesterSessions, eq(requesterSessions.id, requesterSessionTickets.sessionId))
-    .where(and(inMySessions(req), eq(requesterSessionTickets.ticketId, ticketId)));
-  await db
-    .update(requesterSessionTickets)
-    .set({ seenAt: new Date() })
-    .where(
-      and(
-        eq(requesterSessionTickets.ticketId, ticketId),
-        inArray(
-          requesterSessionTickets.sessionId,
-          sessions.map((s) => s.id),
+    const sessions = await tx
+      .select({ id: requesterSessions.id, remember: requesterSessions.remember })
+      .from(requesterSessionTickets)
+      .innerJoin(requesterSessions, eq(requesterSessions.id, requesterSessionTickets.sessionId))
+      .where(and(inMySessions(req), eq(requesterSessionTickets.ticketId, ticketId)));
+    await tx
+      .update(requesterSessionTickets)
+      .set({ seenAt: new Date() })
+      .where(
+        and(
+          eq(requesterSessionTickets.ticketId, ticketId),
+          inArray(
+            requesterSessionTickets.sessionId,
+            sessions.map((s) => s.id),
+          ),
         ),
-      ),
-    );
+      );
 
-  const events = await db
-    .select({
-      id: ticketEvents.id,
-      type: ticketEvents.type,
-      toStatus: sql<typeof ticket.status>`${ticketEvents.toValue}`,
-      actorId: ticketEvents.actorId,
-      byRequester: ticketEvents.byRequester,
-      reason: ticketEvents.reason,
-      createdAt: ticketEvents.createdAt,
-    })
-    .from(ticketEvents)
-    .where(
-      and(
-        eq(ticketEvents.ticketId, ticketId),
-        inArray(ticketEvents.type, ['CREATED', 'STATUS', 'REOPEN']),
-      ),
-    )
-    .orderBy(ticketEvents.createdAt, ticketEvents.id);
+    const events = await tx
+      .select({
+        id: ticketEvents.id,
+        type: ticketEvents.type,
+        toStatus: sql<typeof ticket.status>`${ticketEvents.toValue}`,
+        actorId: ticketEvents.actorId,
+        byRequester: ticketEvents.byRequester,
+        reason: ticketEvents.reason,
+        createdAt: ticketEvents.createdAt,
+      })
+      .from(ticketEvents)
+      .where(
+        and(
+          eq(ticketEvents.ticketId, ticketId),
+          inArray(ticketEvents.type, ['CREATED', 'STATUS', 'REOPEN']),
+        ),
+      )
+      .orderBy(ticketEvents.createdAt, ticketEvents.id);
 
-  return {
-    ...ticket,
-    // 남의 사번으로 접수한 사람에게 전체 이름을 알려주지 않는다.
-    requesterName: maskName(ticket.requesterName ?? ''),
-    remembered: sessions.some((s) => s.remember),
-    assets: await db
-      .select(basicAsset)
-      .from(ticketAssets)
-      .innerJoin(assets, eq(assets.id, ticketAssets.assetId))
-      .where(eq(ticketAssets.ticketId, ticketId))
-      .orderBy(assets.assetTag),
-    comments: await db
-      .select({
-        id: ticketComments.id,
-        staffName: users.name,
-        body: ticketComments.body,
-        createdAt: ticketComments.createdAt,
-      })
-      .from(ticketComments)
-      .leftJoin(users, eq(users.id, ticketComments.authorId))
-      .where(and(eq(ticketComments.ticketId, ticketId), eq(ticketComments.isInternal, false)))
-      .orderBy(ticketComments.id),
-    events: events.map(({ type, actorId, byRequester, ...e }) => ({
-      ...e,
-      reopened: type === 'REOPEN',
-      by: byRequester ? ('REQUESTER' as const) : actorId ? ('STAFF' as const) : ('SYSTEM' as const),
-    })),
-    attachments: await db
-      .select({
-        id: attachments.id,
-        originalName: attachments.originalName,
-        sizeBytes: attachments.sizeBytes,
-        byRequester: sql<boolean>`${attachments.uploaderId} IS NULL`,
-        createdAt: attachments.createdAt,
-      })
-      .from(attachments)
-      .where(and(eq(attachments.ticketId, ticketId), publicAttachments))
-      .orderBy(attachments.id),
-    transitions: transitionsFor('REQUESTER', 'REQUEST', ticket.status),
-  };
+    return {
+      ...ticket,
+      // 남의 사번으로 접수한 사람에게 전체 이름을 알려주지 않는다.
+      requesterName: maskName(ticket.requesterName ?? ''),
+      remembered: sessions.some((s) => s.remember),
+      assets: await tx
+        .select(basicAsset)
+        .from(ticketAssets)
+        .innerJoin(assets, eq(assets.id, ticketAssets.assetId))
+        .where(eq(ticketAssets.ticketId, ticketId))
+        .orderBy(assets.assetTag),
+      comments: await tx
+        .select({
+          id: ticketComments.id,
+          staffName: users.name,
+          body: ticketComments.body,
+          createdAt: ticketComments.createdAt,
+        })
+        .from(ticketComments)
+        .leftJoin(users, eq(users.id, ticketComments.authorId))
+        .where(and(eq(ticketComments.ticketId, ticketId), eq(ticketComments.isInternal, false)))
+        .orderBy(ticketComments.id),
+      events: events.map(({ type, actorId, byRequester, ...e }) => ({
+        ...e,
+        reopened: type === 'REOPEN',
+        by: byRequester
+          ? ('REQUESTER' as const)
+          : actorId
+            ? ('STAFF' as const)
+            : ('SYSTEM' as const),
+      })),
+      attachments: await tx
+        .select({
+          id: attachments.id,
+          originalName: attachments.originalName,
+          sizeBytes: attachments.sizeBytes,
+          byRequester: sql<boolean>`${attachments.uploaderId} IS NULL`,
+          createdAt: attachments.createdAt,
+        })
+        .from(attachments)
+        .where(and(eq(attachments.ticketId, ticketId), publicAttachments))
+        .orderBy(attachments.id),
+      transitions: transitionsFor('REQUESTER', 'REQUEST', ticket.status),
+    };
+  });
 }
 
 /** 작업 증빙은 IT팀만 본다. */

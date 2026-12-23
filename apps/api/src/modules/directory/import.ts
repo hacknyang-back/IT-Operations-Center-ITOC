@@ -8,6 +8,7 @@ import {
 import { departments, locations } from '../../db/schema.ts';
 import { parseCsv, unescapeFormula } from '../../lib/csv.ts';
 import { AppError } from '../../lib/errors.ts';
+import { lockPlaces } from '../../lib/locks.ts';
 import type { Tx } from '../tickets/service.ts';
 
 type Section = 'assetColumn' | 'employeeColumn';
@@ -57,8 +58,12 @@ export const isDay = (value: string) =>
   /^\d{4}-\d{2}-\d{2}$/.test(value) &&
   new Date(`${value}T00:00:00Z`).toJSON()?.slice(0, 10) === value;
 
-/** 문제를 모으고, 없는 부서·위치는 함께 만든다. */
+/**
+ * 문제를 모으고, 없는 부서·위치는 함께 만든다. 가져오기는 한 번에 하나씩 한다.
+ * 이미 있는 값은 이 함수를 부른 뒤에 조회해야 앞선 가져오기의 결과까지 보인다.
+ */
 export async function startImport(tx: Tx) {
+  await lockPlaces(tx);
   const problems: Problem[] = [];
   const problem = (
     line: number,

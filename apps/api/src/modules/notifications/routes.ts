@@ -1,6 +1,6 @@
 import type { FastifyPluginAsyncZod } from '@fastify/type-provider-zod';
-import { notificationList } from '@itoc/shared';
-import { and, count, desc, eq, isNull } from 'drizzle-orm';
+import { notificationList, readNotificationsRequest } from '@itoc/shared';
+import { and, count, desc, eq, isNull, lte } from 'drizzle-orm';
 import { z } from 'zod';
 import { notifications, tickets } from '../../db/schema.ts';
 import { requireSession } from '../../plugins/auth.ts';
@@ -36,12 +36,15 @@ export const notificationRoutes: FastifyPluginAsyncZod = async (app) => {
 
   app.post(
     '/notifications/read',
-    { config: { access: 'ticket.readAll' }, schema: { response: { 204: z.null() } } },
+    {
+      config: { access: 'ticket.readAll' },
+      schema: { body: readNotificationsRequest, response: { 204: z.null() } },
+    },
     async (req, reply) => {
       await app.db
         .update(notifications)
         .set({ readAt: new Date() })
-        .where(unreadOf(requireSession(req).user.id));
+        .where(and(unreadOf(requireSession(req).user.id), lte(notifications.id, req.body.upTo)));
       return reply.code(204).send(null);
     },
   );

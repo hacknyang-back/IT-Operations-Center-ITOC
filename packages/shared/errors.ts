@@ -38,8 +38,8 @@ export const ERRORS = {
   },
   VERSION_CONFLICT: {
     status: 409,
-    ko: '다른 사용자가 먼저 수정했습니다. 새로고침한 뒤 다시 시도해 주세요.',
-    en: 'Someone else changed this first. Refresh and try again.',
+    ko: '다른 사용자가 먼저 수정했습니다. 최신 내용을 확인한 뒤 다시 시도해 주세요.',
+    en: 'Someone else changed this first. Check the latest version and try again.',
   },
   TOO_MANY_REQUESTS: {
     status: 429,
@@ -50,6 +50,11 @@ export const ERRORS = {
     status: 500,
     ko: '서버 오류가 발생했습니다.',
     en: 'A server error occurred.',
+  },
+  BUSY: {
+    status: 503,
+    ko: '지금 사용자가 많아 처리하지 못했습니다. 저장되지 않았으니 잠시 후 다시 시도해 주세요.',
+    en: 'The server is busy and nothing was saved. Please try again shortly.',
   },
   DB_UNAVAILABLE: {
     status: 503,

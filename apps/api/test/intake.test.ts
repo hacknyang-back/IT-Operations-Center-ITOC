@@ -425,9 +425,10 @@ describe('요청 접근', () => {
     const b = browser();
     const formToken = oldToken();
     const { ticketNo, accessCode } = await submit(b, { remember: true, formToken });
-    const { id } = await row(ticketNo);
+    const { id, version } = await row(ticketNo);
     const url = `/api/tickets/${id}/access-code`;
-    const res = await app.inject({ method: 'POST', url, headers: staff });
+    const payload = { version };
+    const res = await app.inject({ method: 'POST', url, headers: staff, payload });
     const next = res.json().accessCode;
     expect(next).not.toBe(accessCode);
     expect((await row(ticketNo)).accessCodeHash).toBe(hashAccessCode(next));

@@ -3,6 +3,7 @@ import type {
   EmployeeListQuery,
   importRequest,
   Locale,
+  renameDepartmentRequest,
   updateEmployeeRequest,
 } from '@itoc/shared';
 import { LABELS } from '@itoc/shared';
@@ -15,6 +16,7 @@ import { writeAudit } from '../../lib/audit.ts';
 import { toCsv } from '../../lib/csv.ts';
 import { AppError } from '../../lib/errors.ts';
 import { diff } from '../../lib/history.ts';
+import { lockPlaces } from '../../lib/locks.ts';
 import { likePattern } from '../tickets/filter.ts';
 import { locationLabel } from '../tickets/queries.ts';
 import type { Tx } from '../tickets/service.ts';
@@ -233,15 +235,17 @@ export async function renameDepartment(
   db: Db,
   req: FastifyRequest,
   departmentId: number,
-  name: string,
+  { name, from }: z.output<typeof renameDepartmentRequest>,
 ) {
   await db.transaction(async (tx) => {
+    await lockPlaces(tx);
     const [row] = await tx
       .select()
       .from(departments)
       .where(eq(departments.id, departmentId))
       .for('update');
     if (!row) throw new AppError('NOT_FOUND');
+    if (row.name !== from) throw new AppError('VERSION_CONFLICT');
     // code는 이름의 중복을 막는 데 쓴다. 시드의 부서는 별도 코드를 갖고 있어 이름도 확인한다.
     await assertNewDepartment(tx, name, departmentId);
     await tx
@@ -258,6 +262,7 @@ export async function renameDepartment(
   });
 }
 
+/** 부르기 전에 lockPlaces로 잠근다. */
 async function assertNewDepartment(tx: Tx, name: string, except = 0) {
   const [other] = await tx
     .select({ id: departments.id })
@@ -268,6 +273,7 @@ async function assertNewDepartment(tx: Tx, name: string, except = 0) {
 
 export function createDepartment(db: Db, req: FastifyRequest, name: string) {
   return db.transaction(async (tx) => {
+    await lockPlaces(tx);
     await assertNewDepartment(tx, name);
     const [row] = await tx.insert(departments).values({ code: name, name }).returning();
     if (!row) throw new Error('부서를 저장하지 못했습니다.');
@@ -283,6 +289,7 @@ export function createDepartment(db: Db, req: FastifyRequest, name: string) {
 
 export function createLocation(db: Db, req: FastifyRequest, values: typeof locations.$inferInsert) {
   return db.transaction(async (tx) => {
+    await lockPlaces(tx);
     const [row] = await tx.insert(locations).values(values).returning();
     if (!row) throw new Error('위치를 저장하지 못했습니다.');
     await writeAudit(tx, req, {
