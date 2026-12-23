@@ -11,7 +11,7 @@ import { diff } from '../../lib/history.ts';
 import { hashPassword } from '../../lib/password.ts';
 import { requireSession } from '../../plugins/auth.ts';
 import { isOpenTicket } from '../tickets/filter.ts';
-import type { Tx } from '../tickets/service.ts';
+import { revokeAccessCodes, type Tx } from '../tickets/service.ts';
 
 const selectUsers = (db: Pick<Db, 'select'>) =>
   db
@@ -112,6 +112,8 @@ export function updateUser(
       .set({ ...fields, version: version + 1 })
       .where(eq(users.id, userId));
     if (!fields.isActive) await tx.delete(sessions).where(eq(sessions.userId, userId));
+    if ((before.accountActive && !fields.isActive) || before.role !== fields.role)
+      await revokeAccessCodes(tx, requireSession(req).user, userId);
     const changed = diff(before, await snapshot(tx, userId));
     if (changed)
       await writeAudit(tx, req, {

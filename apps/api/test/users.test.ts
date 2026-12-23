@@ -1,4 +1,9 @@
-import type { auditListResponse, TemporaryPassword, UserListItem } from '@itoc/shared';
+import type {
+  auditListResponse,
+  TemporaryPassword,
+  TicketDetail,
+  UserListItem,
+} from '@itoc/shared';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { z } from 'zod';
@@ -77,6 +82,71 @@ describe('사용자 관리', () => {
       version: 1,
     });
     expect(code(stale)).toBe('VERSION_CONFLICT');
+  });
+
+  it('계정을 끄거나 권한을 낮추면 그 사람이 더 볼 수 없는 요청의 확인코드를 무효로 한다', async () => {
+    const [pc] = await db.select().from(categories).where(eq(categories.code, 'PC'));
+    const lead = await createUser(db, { role: 'LEAD', name: '이전 팀장' });
+    const theirs = await sessionHeaders(db, lead.id);
+    const register = async (isSensitive: boolean, as: typeof headers = theirs) => {
+      const res = await send(
+        'POST',
+        '/api/tickets',
+        {
+          title: '전화로 받은 요청',
+          categoryId: pc?.id,
+          channel: 'PHONE',
+          requesterName: '김직원',
+          isSensitive,
+        },
+        as,
+      );
+      expect(res.statusCode, res.body).toBe(201);
+      return res.json<{ id: number; ticketNo: string; accessCode: string }>();
+    };
+    const opens = async ({ ticketNo, accessCode }: { ticketNo: string; accessCode: string }) => {
+      const res = await app.inject({
+        method: 'POST',
+        url: '/api/intake/access',
+        headers: { 'x-itoc-client': 'web' },
+        payload: { ticketNo, accessCode, remember: false },
+      });
+      return res.statusCode === 204;
+    };
+    const sensitive = await register(true);
+    const normal = await register(false);
+    const others = await register(true, headers);
+    const reissue = await send(
+      'POST',
+      `/api/tickets/${others.id}/access-code`,
+      { version: 1 },
+      theirs,
+    );
+    others.accessCode = reissue.json().accessCode;
+    const worker = await createUser(db);
+    const assigned = { assigneeId: worker.id, version: 1 };
+    await send('POST', `/api/tickets/${sensitive.id}/assignee`, assigned);
+    const kept = await register(true, headers); // 이 사람이 모르는 코드
+    expect(await Promise.all([sensitive, normal, others, kept].map(opens))).toEqual([
+      true,
+      true,
+      true,
+      true,
+    ]);
+
+    const change = { name: lead.name, employeeId: null };
+    const patch = (body: object) => send('PATCH', `/api/users/${lead.id}`, { ...change, ...body });
+    expect((await patch({ role: 'AGENT', isActive: true, version: 1 })).statusCode).toBe(204);
+    expect(await Promise.all([sensitive, normal, others, kept].map(opens))).toEqual([
+      false,
+      true,
+      false,
+      true,
+    ]);
+    expect((await patch({ role: 'AGENT', isActive: false, version: 2 })).statusCode).toBe(204);
+    expect(await Promise.all([normal, kept].map(opens))).toEqual([false, true]);
+    const { events } = (await send('GET', `/api/tickets/${normal.id}`)).json<TicketDetail>();
+    expect(events.at(-1)).toMatchObject({ type: 'ACCESS_CODE', toValue: 'REVOKED' });
   });
 
   it('비밀번호를 초기화하면 잠금이 풀리고 열린 로그인이 모두 끊긴다', async () => {

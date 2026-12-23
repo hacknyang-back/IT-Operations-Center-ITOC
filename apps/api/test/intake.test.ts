@@ -1,5 +1,6 @@
+import { randomBytes } from 'node:crypto';
 import { intakeContext, maskName, myTicket, requesterTicket, splitProblem } from '@itoc/shared';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, inArray } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import {
@@ -8,12 +9,14 @@ import {
   departments,
   ipAddresses,
   requesterSessions,
+  requesterSessionTickets,
   subnets,
   ticketComments,
   tickets,
 } from '../src/db/schema.ts';
 import { hashAccessCode, newAccessCode } from '../src/lib/access-code.ts';
 import { deleteExpiredRequesterSessions, issueFormToken } from '../src/modules/intake/access.ts';
+import { hashToken } from '../src/plugins/auth.ts';
 import {
   buildTestApp,
   createEmployee,
@@ -104,8 +107,10 @@ beforeEach(() => {
 afterAll(() => app.close());
 
 const oldToken = () => issueFormToken(sessionSecret, Date.now() - 10_000);
+const retryKey = () => randomBytes(24).toString('base64url');
 const form = (values: object = {}) => ({
   formToken: oldToken(),
+  retryKey: retryKey(),
   title: '인터넷이 안 돼요',
   categoryId: category,
   name: '김 직원',
@@ -297,6 +302,19 @@ describe('접수', () => {
     expect(access.statusCode).toBe(204);
   });
 
+  it('확인코드는 접수한 화면이 똑같이 다시 보냈을 때만 다시 알려 준다', async () => {
+    const formToken = oldToken();
+    const same = { formToken, retryKey: retryKey() };
+    const created = await submit(browser(), same);
+    const other = browser();
+    const replay = await other.send('POST', '/tickets', form({ formToken }));
+    expect(code(replay)).toBe('FORM_EXPIRED');
+    expect(replay.body).not.toContain(created.accessCode);
+    expect(other.jar.size).toBe(0);
+    // 응답을 못 받은 본인이 다시 보내면 같은 답을 받는다.
+    expect(await submit(browser(), same)).toEqual(created);
+  });
+
   it('서명이 없거나 너무 빠르거나 오래된 접수는 거부한다', async () => {
     const post = async (formToken: string) =>
       code(await browser().send('POST', '/tickets', form({ formToken })));
@@ -398,6 +416,88 @@ describe('요청 접근', () => {
     expect((await mine(b)).map((t) => t.ticketNo)).toEqual([kept.ticketNo]);
   });
 
+  it.each([true, false])(
+    '쿠키 값 하나로는 그 요청만 열리고, 뒤에 접수하거나 연 요청은 열리지 않는다 (기억하기 %s)',
+    async (remember) => {
+      const shared = browser();
+      const first = await submit(shared, { remember });
+      const earlier = browser();
+      for (const [k, v] of shared.jar) earlier.jar.set(k, v);
+
+      const second = await submit(shared, { remember, title: '다음 요청' });
+      const elsewhere = await submit(browser(), { title: '코드로 연 요청' });
+      expect((await shared.send('POST', '/access', { ...elsewhere, remember })).statusCode).toBe(
+        204,
+      );
+
+      expect((await mine(earlier)).map((t) => t.ticketNo)).toEqual([first.ticketNo]);
+      for (const { ticketNo } of [second, elsewhere]) {
+        expect((await earlier.send('GET', `/tickets/${ticketNo}`)).statusCode).toBe(404);
+        const reply = await earlier.send('POST', `/tickets/${ticketNo}/comments`, {
+          body: '끼어들기',
+        });
+        expect(reply.statusCode).toBe(404);
+      }
+      expect((await mine(shared)).map((t) => t.ticketNo).sort()).toEqual(
+        [first, second, elsewhere].map((t) => t.ticketNo).sort(),
+      );
+    },
+  );
+
+  it('뒤에 접수해도 앞 요청을 기억하는 시간은 늘어나지 않는다', async () => {
+    const b = browser();
+    const first = await submit(b);
+    const { id } = await row(first.ticketNo);
+    const soon = new Date(Date.now() + 60_000);
+    const links = app.db
+      .select({ id: requesterSessionTickets.sessionId })
+      .from(requesterSessionTickets)
+      .where(eq(requesterSessionTickets.ticketId, id));
+    const ofFirst = inArray(requesterSessions.id, links);
+    await app.db.update(requesterSessions).set({ expiresAt: soon }).where(ofFirst);
+
+    const second = await submit(b, { title: '두 번째' });
+    const [session] = await app.db.select().from(requesterSessions).where(ofFirst);
+    expect(session?.expiresAt).toEqual(soon);
+
+    await app.db
+      .update(requesterSessions)
+      .set({ expiresAt: new Date(Date.now() - 1000) })
+      .where(ofFirst);
+    expect((await mine(b)).map((t) => t.ticketNo)).toEqual([second.ticketNo]);
+  });
+
+  it('서버가 만들지 않은 쿠키 값은 이어 쓰지 않고, 같은 요청을 다시 열어도 값이 쌓이지 않는다', async () => {
+    const b = browser();
+    b.jar.set('itoc_requests_tmp', 'made-up.value');
+    const created = await submit(b);
+    const cookie = b.jar.get('itoc_requests_tmp') ?? '';
+    expect(cookie).toMatch(/^[\w-]{43}$/);
+    await b.send('POST', '/access', { ...created, remember: false });
+    expect(b.jar.get('itoc_requests_tmp')).toMatch(/^[\w-]{43}$/);
+    expect(b.jar.get('itoc_requests_tmp')).not.toBe(cookie);
+    expect(await mine(b)).toHaveLength(1);
+  });
+
+  it('한 브라우저는 50건까지 기억하고, 넘으면 오래된 것부터 잊는다', async () => {
+    const b = browser();
+    const { ticketNo } = await submit(browser());
+    const { id } = await row(ticketNo);
+    const tokens = Array.from({ length: 50 }, () => randomBytes(32).toString('base64url'));
+    const expiresAt = new Date(Date.now() + 3_600_000);
+    await app.db
+      .insert(requesterSessions)
+      .values(tokens.map((t) => ({ id: hashToken(t), remember: true, expiresAt })));
+    await app.db
+      .insert(requesterSessionTickets)
+      .values(tokens.map((t) => ({ sessionId: hashToken(t), ticketId: id })));
+    b.jar.set('itoc_requests', tokens.join('.'));
+    await submit(b, { remember: true });
+    const kept = b.jar.get('itoc_requests')?.split('.') ?? [];
+    expect(kept).toHaveLength(50);
+    expect(kept.slice(0, 49)).toEqual(tokens.slice(1));
+  });
+
   it('한 건씩 또는 모두 지울 수 있고, 지운 뒤에는 쿠키를 되살려도 볼 수 없다', async () => {
     const b = browser();
     const one = await submit(b, { remember: true });
@@ -423,8 +523,8 @@ describe('요청 접근', () => {
 
   it('확인코드를 다시 발급하면 이전 코드와 기억된 브라우저를 모두 끊는다', async () => {
     const b = browser();
-    const formToken = oldToken();
-    const { ticketNo, accessCode } = await submit(b, { remember: true, formToken });
+    const same = { remember: true, formToken: oldToken(), retryKey: retryKey() };
+    const { ticketNo, accessCode } = await submit(b, same);
     const { id, version } = await row(ticketNo);
     const url = `/api/tickets/${id}/access-code`;
     const payload = { version };
@@ -437,7 +537,7 @@ describe('요청 접근', () => {
       b.send('POST', '/access', { ticketNo, accessCode: value, remember: false });
     expect(code(await access(accessCode))).toBe('INVALID_ACCESS_CODE');
     // 열려 있던 옛 접수 화면에서 같은 양식을 다시 보내도 되살아나지 않는다.
-    const replay = await b.send('POST', '/tickets', form({ formToken, remember: true }));
+    const replay = await b.send('POST', '/tickets', form(same));
     expect(code(replay)).toBe('FORM_EXPIRED');
     expect((await b.send('GET', `/tickets/${ticketNo}`)).statusCode).toBe(404);
     expect((await access(next)).statusCode).toBe(204);
@@ -495,6 +595,31 @@ describe('진행 확인', () => {
       reason: '또 끊겨요',
     });
     expect(code(await move({ to: 'CLOSED', version: t.version }))).toBe('VERSION_CONFLICT');
+  });
+
+  it('한 요청에 남길 수 있는 답글 수에는 한도가 있다', async () => {
+    const b = browser();
+    const { ticketNo } = await submit(b);
+    const { id } = await row(ticketNo);
+    const fill = (n: number, authorId: number | null) =>
+      app.db
+        .insert(ticketComments)
+        .values(Array.from({ length: n }, () => ({ ticketId: id, authorId, body: '.' })));
+    const reply = () => b.send('POST', `/tickets/${ticketNo}/comments`, { body: '한 번 더' });
+    const byStaff = () =>
+      app.inject({
+        method: 'POST',
+        url: `/api/tickets/${id}/comments`,
+        headers: staff,
+        payload: { body: '답변' },
+      });
+    await fill(99, null);
+    expect((await reply()).statusCode).toBe(204);
+    expect(code(await reply())).toBe('TOO_MANY_COMMENTS');
+    // 직원이 한도를 채워도 담당자는 답할 수 있다.
+    expect((await byStaff()).statusCode).toBe(204);
+    await fill(399, staffId);
+    expect(code(await byStaff())).toBe('TOO_MANY_COMMENTS');
   });
 
   it('요청자는 처리 단계를 건너뛰거나 처리 중인 요청을 취소할 수 없다', async () => {

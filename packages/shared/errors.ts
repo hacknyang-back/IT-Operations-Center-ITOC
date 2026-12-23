@@ -195,6 +195,11 @@ export const ERRORS = {
     ko: '한 건에 파일을 10개까지 첨부할 수 있습니다.',
     en: 'Up to 10 files can be attached.',
   },
+  TOO_MANY_COMMENTS: {
+    status: 409,
+    ko: '한 건에 남길 수 있는 답글 수를 넘었습니다. 새 요청으로 접수해 주세요.',
+    en: 'This request has reached its reply limit. Please submit a new request.',
+  },
   // 자산·직원 대장
   ASSET_TAG_TAKEN: {
     status: 409,

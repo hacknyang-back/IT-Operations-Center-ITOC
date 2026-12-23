@@ -11,9 +11,12 @@ const encode = (bytes: Buffer) =>
 
 export const newAccessCode = () => encode(randomBytes(LENGTH));
 
-/** 같은 접수를 다시 보내면 같은 코드가 나와야 원본을 저장하지 않고도 다시 알려줄 수 있다. */
-export const accessCodeFor = (submissionId: string, secret: string) =>
-  encode(createHmac('sha256', secret).update(`access-code:${submissionId}`).digest());
+/**
+ * 같은 접수를 다시 보내면 같은 코드가 나와야 원본을 저장하지 않고도 다시 알려줄 수 있다.
+ * retryKey는 접수를 보내는 순간 브라우저가 만들어, 접수한 화면만 다시 받을 수 있다.
+ */
+export const accessCodeFor = (submissionId: string, retryKey: string, secret: string) =>
+  encode(createHmac('sha256', secret).update(`access-code:${submissionId}:${retryKey}`).digest());
 
 /** 띄어쓰기·하이픈·대소문자와 헷갈리기 쉬운 글자는 구분하지 않는다. */
 const normalize = (code: string) =>

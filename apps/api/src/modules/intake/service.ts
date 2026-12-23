@@ -112,6 +112,7 @@ export async function submit(
 ) {
   const {
     formToken,
+    retryKey,
     name,
     departmentName,
     employeeNo,
@@ -120,7 +121,7 @@ export async function submit(
     ...fields
   } = body;
   const submissionId = readFormToken(formToken, secret);
-  const accessCode = accessCodeFor(submissionId, secret);
+  const accessCode = accessCodeFor(submissionId, retryKey, secret);
 
   /** 응답을 못 받아 다시 보낸 경우. 새로 만들지 않고 같은 번호와 코드를 돌려준다. */
   const alreadySubmitted = async (tx: Tx) => {
@@ -130,7 +131,7 @@ export async function submit(
       .where(eq(tickets.submissionId, submissionId))
       .for('update');
     if (!ticket) return null;
-    // 확인코드를 재발급한 뒤에는 옛 접수 화면으로 다시 열 수 없다.
+    // 확인코드를 재발급했거나, 접수한 본인이 다시 보낸 것이 아니면 이 화면으로 다시 열 수 없다.
     if (ticket.codeHash !== hashAccessCode(accessCode)) throw new AppError('FORM_EXPIRED');
     await link(tx, ticket.id);
     return { ticketNo: ticket.ticketNo, accessCode };

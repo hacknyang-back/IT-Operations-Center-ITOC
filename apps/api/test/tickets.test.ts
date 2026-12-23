@@ -29,6 +29,7 @@ const app = buildTestApp();
 type Headers = Record<string, string>;
 let employee: typeof employees.$inferSelect;
 let agentUser: typeof users.$inferSelect;
+let agent2User: typeof users.$inferSelect;
 let as: Record<'agent' | 'agent2' | 'lead', Headers>;
 let pcCategory: number;
 let accountCategory: number;
@@ -50,11 +51,11 @@ beforeAll(async () => {
   employee = await createEmployee(db, { name: '김직원', phone: '내선 1234', ...place });
   const other = await createEmployee(db);
   agentUser = await createUser(db, { name: '박담당', role: 'AGENT' });
-  const agent2 = await createUser(db, { role: 'AGENT' });
+  agent2User = await createUser(db, { role: 'AGENT' });
   const lead = await createUser(db, { role: 'LEAD' });
   as = {
     agent: await sessionHeaders(db, agentUser.id),
-    agent2: await sessionHeaders(db, agent2.id),
+    agent2: await sessionHeaders(db, agent2User.id),
     lead: await sessionHeaders(db, lead.id),
   };
   const idOf = async (code: string) => {
@@ -232,6 +233,43 @@ describe('조회 범위', () => {
     expect(list.json().items.map((t: { id: number }) => t.id)).not.toContain(id);
   });
 
+  it('민감 요청을 대신 등록한 담당자는 다른 사람이 맡을 때까지만 본다', async () => {
+    const id = await create({ isSensitive: true }, as.agent2);
+    expect((await detail(id, as.agent2)).isSensitive).toBe(true);
+    await assign(id);
+    expect((await send('GET', `/tickets/${id}`, as.agent2)).statusCode).toBe(404);
+    expect((await detail(id, as.agent)).isSensitive).toBe(true);
+  });
+
+  it('민감 요청의 담당자가 바뀌면 이전 담당자가 발급한 확인코드는 쓸 수 없다', async () => {
+    const reissueThenReassign = async (isSensitive: boolean) => {
+      const id = await create({ isSensitive });
+      await assign(id);
+      const { version, ticketNo } = await detail(id);
+      const reissued = await send('POST', `/tickets/${id}/access-code`, as.agent, { version });
+      const { accessCode } = reissued.json();
+      await assign(id, agent2User.id);
+      const access = await app.inject({
+        method: 'POST',
+        url: '/api/intake/access',
+        headers: { 'x-itoc-client': 'web' },
+        payload: { ticketNo, accessCode, remember: false },
+      });
+      const { events } = await detail(id, as.lead);
+      const codes = events.filter((e) => e.type === 'ACCESS_CODE').map((e) => e.toValue);
+      return { status: access.statusCode, codes };
+    };
+    expect(await reissueThenReassign(true)).toEqual({ status: 403, codes: [null, 'REVOKED'] });
+    expect(await reissueThenReassign(false)).toEqual({ status: 204, codes: [null] });
+  });
+
+  it('장비의 다른 요청은 최근 5건만 보인다', async () => {
+    const ids: number[] = [];
+    for (let i = 0; i < 7; i++) ids.push(await create({ assetIds: [printer] }));
+    const t = await detail(ids[6] ?? 0);
+    expect(t.assets[0]?.history.map((h) => h.id)).toEqual(ids.slice(1, 6).toReversed());
+  });
+
   it('상세에서 요청 → 장비 → IP·서브넷이 한 번에 보인다', async () => {
     const first = await create({ assetIds: [myPc] });
     const t = await detail(await create({ assetIds: [myPc] }));
@@ -326,6 +364,51 @@ describe('처리 흐름', () => {
     expect((await send('POST', `/tickets/${id}/requester`, as.agent, body)).statusCode).toBe(204);
     expect(code(await verify('CALLBACK'))).toBe('IDENTITY_NEEDS_EMPLOYEE');
     expect((await verify('IN_PERSON')).statusCode).toBe(204);
+  });
+
+  it('다시 연 계정 요청과 퇴사한 직원의 계정 요청은 본인 확인을 다시 받는다', async () => {
+    const person = await createEmployee(app.db, { name: '확인', phone: '내선 9' });
+    const admin = await createUser(app.db, { role: 'ADMIN' });
+    const verified = async () => {
+      const id = await create({ categoryId: accountCategory, employeeId: person.id });
+      await assign(id);
+      await verify(id);
+      expect((await move(id, as.agent, { to: 'IN_PROGRESS' })).statusCode).toBe(204);
+      return id;
+    };
+    const verify = async (id: number) =>
+      send('POST', `/tickets/${id}/identity`, as.agent, {
+        method: 'CALLBACK',
+        version: (await detail(id)).version,
+      });
+    const finish = (id: number) => move(id, as.agent, { to: 'RESOLVED', resolution: '초기화' });
+
+    const reopened = await verified();
+    expect((await finish(reopened)).statusCode).toBe(204);
+    await move(reopened, as.lead, { to: 'IN_PROGRESS', reason: '다른 권한도 필요하다고 함' });
+    expect(await detail(reopened)).toMatchObject({
+      identityMethod: null,
+      identityVerifiedAt: null,
+      identityVerifiedByName: null,
+    });
+    expect(code(await finish(reopened))).toBe('IDENTITY_CHECK_REQUIRED');
+    expect((await verify(reopened)).statusCode).toBe(204);
+    expect((await finish(reopened)).statusCode).toBe(204);
+
+    const open = await verified();
+    const before = (await detail(open)).version;
+    const { name, employeeNo, phone, version } = person;
+    const left = await send(
+      'PATCH',
+      `/employees/${person.id}`,
+      await sessionHeaders(app.db, admin.id),
+      { name, employeeNo, phone, departmentId: null, locationId: null, isActive: false, version },
+    );
+    await app.db.update(users).set({ isActive: false }).where(eq(users.id, admin.id));
+    expect(left.statusCode, left.body).toBe(204);
+    expect(await detail(open)).toMatchObject({ identityMethod: null, version: before + 1 });
+    expect(code(await finish(open))).toBe('IDENTITY_CHECK_REQUIRED');
+    expect(code(await verify(open))).toBe('IDENTITY_NEEDS_EMPLOYEE');
   });
 
   it('처리 중에 계정 업무로 바꿔도 본인 확인 없이는 해결할 수 없다', async () => {

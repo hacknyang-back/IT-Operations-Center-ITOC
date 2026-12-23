@@ -112,6 +112,7 @@
     "unlinked": "This request is not linked to an employee. Confirm who it is, then link it.",
     "link": "Link employee",
     "reissue": "Reissue access code",
+    "codeRevoked": "The access code was revoked because the person handling this request changed. To let the requester follow it, verify them and issue a new code.",
     "reissueConfirm": "Have you verified the person? The old code and all remembered browsers stop working.",
     "created": "Received",
     "due": "Target",
@@ -212,7 +213,8 @@
     "ATTACHMENT": "Attachment",
     "REQUESTER": "Requester linked",
     "IDENTITY": "Identity check",
-    "ACCESS_CODE": "Access code reissued"
+    "ACCESS_CODE": "Access code reissued",
+    "CODE_REVOKED": "Access code revoked"
   },
   "notifications": {
     "title": "Notifications",

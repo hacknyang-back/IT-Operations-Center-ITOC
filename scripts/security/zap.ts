@@ -99,6 +99,7 @@ test('역할별 능동 점검', async ({ browser }) => {
         headers: { 'x-itoc-client': 'web' },
         data: {
           formToken,
+          retryKey: crypto.randomUUID(),
           name: '홍길동',
           departmentName: '회계팀',
           employeeNo: 'E170',

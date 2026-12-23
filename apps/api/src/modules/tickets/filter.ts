@@ -4,7 +4,8 @@ import { ticketAssets, tickets, workLogs } from '../../db/schema.ts';
 
 /**
  * 이 IT팀 사용자가 볼 수 있는 요청. 목록·상세·첨부·집계가 모두 이 조건을 쓴다.
- * 담당자는 배정받거나 직접 등록하지 않은 민감 요청을 뺀 전부, 팀장·관리자는 전부.
+ * 담당자는 민감 요청을 배정받았을 때만(직접 등록한 것은 담당자가 정해질 때까지도) 보고 나머지는 모두 본다.
+ * 팀장·관리자는 전부.
  * 로그인하지 않은 요청자의 범위는 modules/intake/access.ts가 정한다.
  */
 export function visibleTickets(user: Pick<CurrentUser, 'id' | 'role'>): SQL | undefined {
@@ -12,7 +13,7 @@ export function visibleTickets(user: Pick<CurrentUser, 'id' | 'role'>): SQL | un
     return or(
       eq(tickets.isSensitive, false),
       eq(tickets.assigneeId, user.id),
-      eq(tickets.createdBy, user.id),
+      and(eq(tickets.createdBy, user.id), isNull(tickets.assigneeId)),
     );
   }
   return undefined;

@@ -8,7 +8,7 @@ import {
   type TicketListQuery,
   type TicketStatus,
 } from '@itoc/shared';
-import { and, asc, count, desc, eq, inArray, isNotNull, ne, sql } from 'drizzle-orm';
+import { and, asc, count, desc, eq, inArray, isNotNull, lte, ne, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import type { Db } from '../../db/client.ts';
 import {
@@ -133,7 +133,7 @@ async function linkedAssets(db: Db, user: User, ticketId: number): Promise<Ticke
 
   const ids = rows.map((r) => r.id);
   const ips = await ipsOfAssets(db, ids);
-  const history = await db
+  const recent = db
     .select({
       assetId: ticketAssets.assetId,
       id: tickets.id,
@@ -141,15 +141,19 @@ async function linkedAssets(db: Db, user: User, ticketId: number): Promise<Ticke
       title: tickets.title,
       status: tickets.status,
       createdAt: tickets.createdAt,
+      nth: sql<number>`row_number() OVER (PARTITION BY ${ticketAssets.assetId} ORDER BY ${tickets.createdAt} DESC, ${tickets.id} DESC)`.as(
+        'nth',
+      ),
     })
     .from(ticketAssets)
     .innerJoin(tickets, eq(tickets.id, ticketAssets.ticketId))
     .where(and(inArray(ticketAssets.assetId, ids), ne(tickets.id, ticketId), visibleTickets(user)))
-    .orderBy(desc(tickets.createdAt));
+    .as('recent');
+  const history = await db.select().from(recent).where(lte(recent.nth, 5)).orderBy(recent.nth);
   return rows.map((row) => ({
     ...row,
     ips: ips.filter((ip) => ip.assetId === row.id),
-    history: history.filter((h) => h.assetId === row.id).slice(0, 5),
+    history: history.filter((h) => h.assetId === row.id),
   }));
 }
 

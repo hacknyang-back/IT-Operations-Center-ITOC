@@ -31,3 +31,9 @@ export const myTicketQuery = (ticketNo: string) =>
       ),
     refetchInterval: 60_000,
   });
+
+/** 접수를 보내는 순간 만드는 임의 값. http로 여는 개발 화면에서도 되도록 randomUUID를 쓰지 않는다. */
+export const newRetryKey = () =>
+  Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) =>
+    b.toString(16).padStart(2, '0'),
+  ).join('');
