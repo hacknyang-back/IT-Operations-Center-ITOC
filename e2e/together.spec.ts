@@ -1,6 +1,6 @@
 // 두 사람이 같은 것을 함께 열어 둔 상황. 남이 바꾼 내용을 모르고 덮어쓰지 않아야 한다.
 import { type Browser, expect, type Page, test } from '@playwright/test';
-import { closeEveryone, fillLogin, newPerson, panel, signIn } from './helpers.ts';
+import { closeEveryone, fillLogin, newPerson, panel, signIn, LIVE } from './helpers.ts';
 
 test.setTimeout(60_000);
 test.use({ actionTimeout: 10_000 });
@@ -245,51 +245,54 @@ test('다른 탭에서 다시 로그인한 뒤에도 첨부를 한 번 더 고�
   await expect(attachments.getByRole('alert')).toHaveCount(0);
 });
 
-test('다른 탭에서 로그아웃하고 다시 로그인하는 동안 쓰던 내용이 남고, 한 번에 저장된다', async ({
-  browser,
-}) => {
-  const first = await newPerson(browser);
-  await first.goto('/login');
-  await fillLogin(first, 'agent01');
-  await expect(first.getByRole('heading', { level: 1, name: '대시보드' })).toBeVisible();
-  const live = () => first.waitForResponse((res) => res.url().endsWith('/api/events') && res.ok());
-  const connected = live();
-  await first.goto('/tickets/new');
-  await connected;
-  await first.getByText('자체 업무', { exact: true }).click();
-  await first.getByLabel('제목').fill('쓰던 업무');
-  await first.getByLabel('내용').fill('적던 내용');
+test(
+  '다른 탭에서 로그아웃하고 다시 로그인하는 동안 쓰던 내용이 남고, 한 번에 저장된다',
+  LIVE,
+  async ({ browser }) => {
+    const first = await newPerson(browser);
+    await first.goto('/login');
+    await fillLogin(first, 'agent01');
+    await expect(first.getByRole('heading', { level: 1, name: '대시보드' })).toBeVisible();
+    const live = () =>
+      first.waitForResponse((res) => res.url().endsWith('/api/events') && res.ok());
+    const connected = live();
+    await first.goto('/tickets/new');
+    await connected;
+    await first.getByText('자체 업무', { exact: true }).click();
+    await first.getByLabel('제목').fill('쓰던 업무');
+    await first.getByLabel('내용').fill('적던 내용');
 
-  const second = await first.context().newPage();
-  // 탭끼리 주고받는 알림 없이 실시간 연결만으로 확인한다.
-  await second.addInitScript(() => {
-    BroadcastChannel.prototype.postMessage = () => undefined;
-  });
-  await second.goto('/tickets');
-  await second.getByRole('button', { name: '로그아웃' }).click();
-  await expect(second).toHaveURL(/\/login/);
-  await second.waitForTimeout(4_000); // 끊긴 탭이 몇 번 다시 이어 보고 거부당한다.
-  await expect(first.getByLabel('제목')).toHaveValue('쓰던 업무');
-  const again = live();
-  const checked = first.waitForResponse((res) => res.url().endsWith('/api/auth/me') && res.ok());
-  await fillLogin(second, 'agent01');
-  await again;
-  await checked;
-  await expect(first.getByLabel('제목')).toHaveValue('쓰던 업무');
-  await first.getByLabel('분류').selectOption({ label: '정기 점검' });
-  await first.getByRole('button', { name: '등록', exact: true }).click();
-  await expect(first.getByRole('heading', { level: 1, name: '쓰던 업무' })).toBeVisible();
+    const second = await first.context().newPage();
+    // 탭끼리 주고받는 알림 없이 실시간 연결만으로 확인한다.
+    await second.addInitScript(() => {
+      BroadcastChannel.prototype.postMessage = () => undefined;
+    });
+    await second.goto('/tickets');
+    await second.getByRole('button', { name: '로그아웃' }).click();
+    await expect(second).toHaveURL(/\/login/);
+    await second.waitForTimeout(4_000); // 끊긴 탭이 몇 번 다시 이어 보고 거부당한다.
+    await expect(first.getByLabel('제목')).toHaveValue('쓰던 업무');
+    const again = live();
+    const checked = first.waitForResponse((res) => res.url().endsWith('/api/auth/me') && res.ok());
+    await fillLogin(second, 'agent01');
+    await again;
+    await checked;
+    await expect(first.getByLabel('제목')).toHaveValue('쓰던 업무');
+    await first.getByLabel('분류').selectOption({ label: '정기 점검' });
+    await first.getByRole('button', { name: '등록', exact: true }).click();
+    await expect(first.getByRole('heading', { level: 1, name: '쓰던 업무' })).toBeVisible();
 
-  // 다른 사람으로 바뀌면 누르지 않아도 처음부터 연다.
-  await first.goto('/tickets/new');
-  await first.getByLabel('제목').fill('앞사람이 적던 내용');
-  await second.reload();
-  await second.getByRole('button', { name: '로그아웃' }).click();
-  await expect(second).toHaveURL(/\/login/);
-  await fillLogin(second, 'agent02');
-  await expect(first.getByText('담당자 B').first()).toBeVisible({ timeout: 30_000 });
-  await expect(first.getByLabel('제목')).toHaveValue('');
-});
+    // 다른 사람으로 바뀌면 누르지 않아도 처음부터 연다.
+    await first.goto('/tickets/new');
+    await first.getByLabel('제목').fill('앞사람이 적던 내용');
+    await second.reload();
+    await second.getByRole('button', { name: '로그아웃' }).click();
+    await expect(second).toHaveURL(/\/login/);
+    await fillLogin(second, 'agent02');
+    await expect(first.getByText('담당자 B').first()).toBeVisible({ timeout: 30_000 });
+    await expect(first.getByLabel('제목')).toHaveValue('');
+  },
+);
 
 test('사용 중지된 관리 담당자는, 네트워크 장비의 다른 항목을 고쳐도 지워지지 않는다', async ({
   browser,

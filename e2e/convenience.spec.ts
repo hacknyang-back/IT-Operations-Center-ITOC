@@ -2,7 +2,7 @@
 import { readFile } from 'node:fs/promises';
 import { request as httpsRequest } from 'node:https';
 import { type Browser, expect, type Page, test } from '@playwright/test';
-import { closeEveryone, E2E_PASSWORD, newPerson, panel, signIn } from './helpers.ts';
+import { closeEveryone, E2E_PASSWORD, LIVE, newPerson, panel, signIn, testCa } from './helpers.ts';
 
 test.setTimeout(90_000);
 test.use({ actionTimeout: 10_000 });
@@ -51,123 +51,127 @@ const boxOf = async (page: Page) => {
   return box;
 };
 
-test('대화창을 옮기고 크기를 바꾸고, 쓰던 글이 남고, 상대 화면에 바로 뜬다', async ({
-  browser,
-}) => {
-  const { employee, ticketNo } = await newRequest(browser, '김하나', '모니터가 깜빡거립니다');
-  const agent = await signIn(browser, 'agent01');
-  await openTicket(agent, ticketNo);
-  await panel(agent, '처리').getByRole('button', { name: '내가 맡기' }).click();
+test(
+  '대화창을 옮기고 크기를 바꾸고, 쓰던 글이 남고, 상대 화면에 바로 뜬다',
+  LIVE,
+  async ({ browser }) => {
+    const { employee, ticketNo } = await newRequest(browser, '김하나', '모니터가 깜빡거립니다');
+    const agent = await signIn(browser, 'agent01');
+    await openTicket(agent, ticketNo);
+    await panel(agent, '처리').getByRole('button', { name: '내가 맡기' }).click();
 
-  await test.step('키보드와 끌기로 옮기고 크기를 바꾼다', async () => {
-    await agent.getByRole('button', { name: '창으로 열기' }).click();
-    const before = await boxOf(agent);
-    await agent.getByRole('button', { name: /대화창 옮기기/ }).focus();
-    await agent.keyboard.press('ArrowLeft');
-    await agent.keyboard.press('Shift+ArrowUp');
-    const moved = await boxOf(agent);
-    expect(moved.x).toBeLessThan(before.x);
-    expect(moved.height).toBeLessThan(before.height);
-    await agent.mouse.move(moved.x + 100, moved.y + 20);
-    await agent.mouse.down();
-    await agent.mouse.move(moved.x - 100, moved.y + 60, { steps: 5 });
-    await agent.mouse.up();
-    expect((await boxOf(agent)).x).toBeCloseTo(moved.x - 200, 0);
-  });
+    await test.step('키보드와 끌기로 옮기고 크기를 바꾼다', async () => {
+      await agent.getByRole('button', { name: '창으로 열기' }).click();
+      const before = await boxOf(agent);
+      await agent.getByRole('button', { name: /대화창 옮기기/ }).focus();
+      await agent.keyboard.press('ArrowLeft');
+      await agent.keyboard.press('Shift+ArrowUp');
+      const moved = await boxOf(agent);
+      expect(moved.x).toBeLessThan(before.x);
+      expect(moved.height).toBeLessThan(before.height);
+      await agent.mouse.move(moved.x + 100, moved.y + 20);
+      await agent.mouse.down();
+      await agent.mouse.move(moved.x - 100, moved.y + 60, { steps: 5 });
+      await agent.mouse.up();
+      expect((await boxOf(agent)).x).toBeCloseTo(moved.x - 200, 0);
+    });
 
-  await test.step('쓰던 글과 창 자리는 새로 고쳐도 남고, 뒤로 가기로 닫힌다', async () => {
-    await agent.getByLabel('직원에게 보내는 답변').fill('곧 올라가겠습니다.');
-    const placed = await boxOf(agent);
-    await agent.reload();
-    await expect(chatWindow(agent)).toBeVisible();
-    expect((await boxOf(agent)).x).toBeCloseTo(placed.x, 0);
-    await agent.goBack();
-    await expect(chatWindow(agent)).toHaveCount(0);
-    await expect(agent.getByLabel('직원에게 보내는 답변')).toHaveValue('곧 올라가겠습니다.');
-  });
+    await test.step('쓰던 글과 창 자리는 새로 고쳐도 남고, 뒤로 가기로 닫힌다', async () => {
+      await agent.getByLabel('직원에게 보내는 답변').fill('곧 올라가겠습니다.');
+      const placed = await boxOf(agent);
+      await agent.reload();
+      await expect(chatWindow(agent)).toBeVisible();
+      expect((await boxOf(agent)).x).toBeCloseTo(placed.x, 0);
+      await agent.goBack();
+      await expect(chatWindow(agent)).toHaveCount(0);
+      await expect(agent.getByLabel('직원에게 보내는 답변')).toHaveValue('곧 올라가겠습니다.');
+    });
 
-  await test.step('보내는 순간 로그인이 끝나 있어도 쓰던 글은 남는다', async () => {
-    const url = agent.url();
-    const cookies = await agent.context().cookies();
-    await agent.context().clearCookies();
-    await agent.getByLabel('직원에게 보내는 답변').press('Control+Enter');
-    await expect(agent).toHaveURL(/\/login/);
-    await agent.context().addCookies(cookies);
-    await agent.goto(url);
-    await expect(agent.getByLabel('직원에게 보내는 답변')).toHaveValue('곧 올라가겠습니다.');
-  });
+    await test.step('보내는 순간 로그인이 끝나 있어도 쓰던 글은 남는다', async () => {
+      const url = agent.url();
+      const cookies = await agent.context().cookies();
+      await agent.context().clearCookies();
+      await agent.getByLabel('직원에게 보내는 답변').press('Control+Enter');
+      await expect(agent).toHaveURL(/\/login/);
+      await agent.context().addCookies(cookies);
+      await agent.goto(url);
+      await expect(agent.getByLabel('직원에게 보내는 답변')).toHaveValue('곧 올라가겠습니다.');
+    });
 
-  await test.step('답변은 직원 화면에 새로 고치지 않아도 뜨고, 내부 메모는 가지 않는다', async () => {
-    await agent.getByLabel('직원에게 보내는 답변').press('Control+Enter');
-    await expect(employee.getByText('곧 올라가겠습니다.')).toBeVisible();
-    await agent.getByRole('button', { name: '내부 메모' }).click();
-    await agent.getByLabel('IT팀만 보는 메모').fill('패널 교체 예정');
-    await agent.getByRole('button', { name: '메모 저장' }).click();
-    const memo = panel(agent, '대화').getByRole('listitem').filter({ hasText: '패널 교체 예정' });
-    await expect(memo.getByText('내부 메모 · 직원에게 보이지 않음')).toBeVisible();
-    // 직원이 받는 자료 자체에 메모가 없어야 한다.
+    await test.step('답변은 직원 화면에 새로 고치지 않아도 뜨고, 내부 메모는 가지 않는다', async () => {
+      await agent.getByLabel('직원에게 보내는 답변').press('Control+Enter');
+      await expect(employee.getByText('곧 올라가겠습니다.')).toBeVisible();
+      await agent.getByRole('button', { name: '내부 메모' }).click();
+      await agent.getByLabel('IT팀만 보는 메모').fill('패널 교체 예정');
+      await agent.getByRole('button', { name: '메모 저장' }).click();
+      const memo = panel(agent, '대화').getByRole('listitem').filter({ hasText: '패널 교체 예정' });
+      await expect(memo.getByText('내부 메모 · 직원에게 보이지 않음')).toBeVisible();
+      // 직원이 받는 자료 자체에 메모가 없어야 한다.
+      const body = await employee.evaluate(
+        async (no) => (await fetch(`/api/intake/tickets/${no}`)).text(),
+        ticketNo,
+      );
+      expect(body).toContain('곧 올라가겠습니다.');
+      expect(body).not.toContain('패널 교체 예정');
+    });
+
+    await test.step('사진을 크게 보고 원본을 받는다. 지우면 빈 말풍선이 남지 않는다', async () => {
+      await employee.locator('input[type=file]').setInputFiles(PHOTO);
+      await employee.getByRole('button', { name: '답글 보내기' }).click();
+      await agent.getByRole('button', { name: '오류 화면.png 크게 보기' }).click();
+      const viewer = agent.getByRole('dialog', { name: '오류 화면.png' });
+      await viewer.getByRole('button', { name: '실제 크기' }).last().click();
+      const [file] = await Promise.all([
+        agent.waitForEvent('download'),
+        viewer.getByRole('link', { name: /원본 받기/ }).click(),
+      ]);
+      expect(await readFile(await file.path())).toEqual(PHOTO.buffer);
+      await agent.keyboard.press('Escape');
+
+      const count = await panel(agent, '대화').getByRole('listitem').count();
+      await employee.getByRole('button', { name: '지우기: 오류 화면.png' }).click();
+      await employee.getByRole('dialog').getByRole('button', { name: '지우기' }).click();
+      await expect(panel(agent, '대화').getByRole('listitem')).toHaveCount(count - 1);
+      await expect(agent.getByText('오류 화면.png')).toHaveCount(0);
+    });
+  },
+);
+
+test(
+  '동료에게 묻고 답하면 종과 할 일에 바로 뜨고, 끝난 뒤에는 이력만 남는다',
+  LIVE,
+  async ({ browser }) => {
+    const { employee, ticketNo } = await newRequest(browser, '김두리', '메일이 보내지지 않아요');
+    const agent = await signIn(browser, 'agent01');
+    const colleague = await signIn(browser, 'agent02');
+    const bell = colleague.getByRole('link', { name: /알림/ });
+    const unread = Number((await bell.innerText()).trim() || 0);
+
+    await openTicket(agent, ticketNo);
+    await panel(agent, '처리').getByRole('button', { name: '내가 맡기' }).click();
+    const ask = panel(agent, '동료에게 묻기');
+    await ask.getByLabel('물어볼 동료').selectOption({ label: '담당자 B' });
+    await ask.getByLabel('묻고 싶은 것').fill('메일 서버 점검이 있었나요?');
+    await ask.getByRole('button', { name: '부탁하기' }).click();
+
+    await expect(bell).toHaveText(String(unread + 1)); // 새로 고치지 않는다.
+    await colleague.goto('/feedback?view=todo');
+    const item = colleague.getByRole('article').filter({ hasText: '메일 서버 점검이 있었나요?' });
+    await item.getByLabel('내 답').fill('어제 저녁에 재시작했습니다.');
+    await item.getByRole('button', { name: '답하기' }).click();
+    await expect(item).toHaveCount(0);
+    await expect(ask.getByText('어제 저녁에 재시작했습니다.')).toBeVisible();
+    await colleague.getByRole('link', { name: '주고받은 이력' }).click();
+    await expect(colleague.getByText('어제 저녁에 재시작했습니다.')).toBeVisible();
+
     const body = await employee.evaluate(
       async (no) => (await fetch(`/api/intake/tickets/${no}`)).text(),
       ticketNo,
     );
-    expect(body).toContain('곧 올라가겠습니다.');
-    expect(body).not.toContain('패널 교체 예정');
-  });
-
-  await test.step('사진을 크게 보고 원본을 받는다. 지우면 빈 말풍선이 남지 않는다', async () => {
-    await employee.locator('input[type=file]').setInputFiles(PHOTO);
-    await employee.getByRole('button', { name: '답글 보내기' }).click();
-    await agent.getByRole('button', { name: '오류 화면.png 크게 보기' }).click();
-    const viewer = agent.getByRole('dialog', { name: '오류 화면.png' });
-    await viewer.getByRole('button', { name: '실제 크기' }).last().click();
-    const [file] = await Promise.all([
-      agent.waitForEvent('download'),
-      viewer.getByRole('link', { name: /원본 받기/ }).click(),
-    ]);
-    expect(await readFile(await file.path())).toEqual(PHOTO.buffer);
-    await agent.keyboard.press('Escape');
-
-    const count = await panel(agent, '대화').getByRole('listitem').count();
-    await employee.getByRole('button', { name: '지우기: 오류 화면.png' }).click();
-    await employee.getByRole('dialog').getByRole('button', { name: '지우기' }).click();
-    await expect(panel(agent, '대화').getByRole('listitem')).toHaveCount(count - 1);
-    await expect(agent.getByText('오류 화면.png')).toHaveCount(0);
-  });
-});
-
-test('동료에게 묻고 답하면 종과 할 일에 바로 뜨고, 끝난 뒤에는 이력만 남는다', async ({
-  browser,
-}) => {
-  const { employee, ticketNo } = await newRequest(browser, '김두리', '메일이 보내지지 않아요');
-  const agent = await signIn(browser, 'agent01');
-  const colleague = await signIn(browser, 'agent02');
-  const bell = colleague.getByRole('link', { name: /알림/ });
-  const unread = Number((await bell.innerText()).trim() || 0);
-
-  await openTicket(agent, ticketNo);
-  await panel(agent, '처리').getByRole('button', { name: '내가 맡기' }).click();
-  const ask = panel(agent, '동료에게 묻기');
-  await ask.getByLabel('물어볼 동료').selectOption({ label: '담당자 B' });
-  await ask.getByLabel('묻고 싶은 것').fill('메일 서버 점검이 있었나요?');
-  await ask.getByRole('button', { name: '부탁하기' }).click();
-
-  await expect(bell).toHaveText(String(unread + 1)); // 새로 고치지 않는다.
-  await colleague.goto('/feedback?view=todo');
-  const item = colleague.getByRole('article').filter({ hasText: '메일 서버 점검이 있었나요?' });
-  await item.getByLabel('내 답').fill('어제 저녁에 재시작했습니다.');
-  await item.getByRole('button', { name: '답하기' }).click();
-  await expect(item).toHaveCount(0);
-  await expect(ask.getByText('어제 저녁에 재시작했습니다.')).toBeVisible();
-  await colleague.getByRole('link', { name: '주고받은 이력' }).click();
-  await expect(colleague.getByText('어제 저녁에 재시작했습니다.')).toBeVisible();
-
-  const body = await employee.evaluate(
-    async (no) => (await fetch(`/api/intake/tickets/${no}`)).text(),
-    ticketNo,
-  );
-  expect(body).not.toContain('메일 서버 점검');
-  expect(body).not.toContain('재시작했습니다');
-});
+    expect(body).not.toContain('메일 서버 점검');
+    expect(body).not.toContain('재시작했습니다');
+  },
+);
 
 test('숫자 카드가 그 목록을 열고, 다른 조건과 함께 쓰고 한 번에 푼다', async ({ browser }) => {
   const agent = await signIn(browser, 'agent01');
@@ -239,7 +243,7 @@ test('자리를 찾고, 관리자가 키보드와 끌기로 옮기고, 요청에
 });
 
 for (const width of [320, 360, 390])
-  test(`휴대폰 ${width}px에서 접수 확인, 배정, 대화, 완료까지 한다`, async ({ browser }) => {
+  test(`휴대폰 ${width}px에서 접수 확인, 배정, 대화, 완료까지 한다`, LIVE, async ({ browser }) => {
     const { employee, ticketNo } = await newRequest(
       browser,
       `김폭${width}`,
@@ -361,7 +365,8 @@ test('nginx를 지나서도 알림이 바로 오고, 로그아웃하면 끊긴�
       port,
       path: '/api/events',
       headers: { cookie: cookies.map((c) => `${c.name}=${c.value}`).join('; ') },
-      rejectUnauthorized: false, // 시험용 사내 CA
+      servername: 'localhost',
+      ca: testCa(),
     });
     req.on('response', (res) => {
       res.setEncoding('utf8');

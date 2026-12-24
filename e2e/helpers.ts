@@ -1,7 +1,18 @@
+import { readFileSync } from 'node:fs';
 import { type Browser, type BrowserContext, expect, type Page } from '@playwright/test';
 
 /** itoc_test의 샘플 계정에만 쓰는 비밀번호. 개발·운영 계정과 무관하다. */
 export const E2E_PASSWORD = 'e2e-only-password';
+
+/**
+ * 실시간 연결(SSE)로 바로 바뀌는지 보는 시험. ZAP 프록시는 이 연결의 내용을 전달하지 않고 바로 끊으므로
+ * 보안 점검 04에서는 빼고 pnpm test:e2e로만 확인한다. 여기서 쓰는 API는 scripts/security/zap.ts가 따로 부른다.
+ */
+export const LIVE = { tag: '@live' };
+
+/** 시험용 nginx의 사내 CA (scripts/preview-nginx.sh가 만든다) */
+export const testCa = () =>
+  readFileSync(new URL('../.data/preview/opt/itoc/itoc-ca.crt', import.meta.url));
 
 export async function fillLogin(page: Page, loginId: string, password = E2E_PASSWORD) {
   await page.getByLabel('아이디').fill(loginId);

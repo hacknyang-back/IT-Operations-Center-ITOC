@@ -259,6 +259,21 @@
         "en": "IT administrator"
       },
       "reviewBy": "2027-03-31"
+    },
+    {
+      "text": {
+        "ko": "동적 점검(ZAP)은 실시간 연결(/api/events)의 내용을 전달하지 못해, 바로 바뀌는지 보는 브라우저 시험 6개를 ZAP 없이 돌린 결과로 확인함",
+        "en": "ZAP does not pass on the content of the live connection (/api/events), so the six browser tests that check live updates are verified without ZAP"
+      },
+      "reason": {
+        "ko": "같은 서버에 직접 연결하면 첫 신호가 0.1초 안에 오고, ZAP을 거치면 연결이 열리자마자 끊기기를 되풀이한다(2026-12-24 측정). 이 시험들이 쓰는 API는 점검이 따로 불러 공격 대상에 그대로 들어간다. 실시간 연결의 권한, 로그아웃과 한도는 자동 테스트가 확인한다",
+        "en": "Connected directly, the first signal arrives within 0.1 seconds; through ZAP the connection closes as soon as it opens (measured 2026-12-24). The scan calls the APIs used by these tests itself, so they are still attacked. Permissions, sign-out and limits of the live connection are covered by automated tests"
+      },
+      "owner": {
+        "ko": "IT 관리자",
+        "en": "IT administrator"
+      },
+      "reviewBy": "2027-03-31"
     }
   ],
   "notTested": [

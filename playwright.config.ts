@@ -13,6 +13,8 @@ export default defineConfig({
       testDir: './e2e',
       // 보안 점검 04는 nginx의 주소별 제한을 빼고 띄우므로, 그 제한을 확인하는 시험은 pnpm test:e2e에서만 돈다.
       testIgnore: process.env.ITOC_ZAP ? 'gateway.spec.ts' : [],
+      // ZAP은 실시간 연결을 전달하지 못한다. e2e/helpers.ts의 LIVE 참고.
+      grepInvert: process.env.ITOC_ZAP ? /@live/ : undefined,
     },
     { name: 'ui-audit', testDir: './scripts', testMatch: 'ui-audit.ts' },
     // 보안 점검 04. scripts/security/run-all.sh가 ZAP 프록시를 켜고 실행한다.
