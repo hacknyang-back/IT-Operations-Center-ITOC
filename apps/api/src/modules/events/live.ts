@@ -26,7 +26,8 @@ export interface Subscriber {
   guards(topic: string): boolean;
 }
 
-const LIMITS = { staff: { total: 150, each: 6 }, requester: { total: 300, each: 20 } };
+/** 화면 하나가 nginx의 연결을 둘(브라우저 쪽, API 쪽) 쓴다. 기본값 768개를 넘지 않게 합쳐 250개까지 연다. */
+const LIMITS = { staff: { total: 100, each: 6 }, requester: { total: 150, each: 20 } };
 
 interface Stream extends Subscriber {
   send(text: string): void;
