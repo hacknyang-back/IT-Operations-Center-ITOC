@@ -10,6 +10,8 @@ import {
   listOf,
   type Place,
   place,
+  placeableAsset,
+  seatMap,
   subnetDetail,
   subnetListItem,
   vlan,
@@ -18,6 +20,7 @@ import { keepPreviousData, queryOptions } from '@tanstack/react-query';
 import { z } from 'zod';
 import type { Option } from '@/components/search-select';
 import { apiGet } from './api';
+import { pollEvery } from './live';
 import { toQuery } from './tickets';
 
 export const assetsQuery = (search: Partial<AssetListQuery>) =>
@@ -50,6 +53,17 @@ export const employeeQuery = (id: number) =>
 export const locationsQuery = queryOptions({
   queryKey: ['locations'],
   queryFn: () => apiGet('/api/locations', z.array(place)),
+});
+
+export const seatsQuery = queryOptions({
+  queryKey: ['seats'],
+  queryFn: () => apiGet('/api/seats', seatMap),
+  refetchInterval: pollEvery(60_000),
+});
+/** 자리에 놓을 수 있는, 사람에게 지급하지 않은 장비 */
+export const placeableAssetsQuery = queryOptions({
+  queryKey: ['seat-assets'],
+  queryFn: () => apiGet('/api/seats/assets', z.array(placeableAsset)),
 });
 
 export const placeLabel = (p: Place) => [p.building, p.floor, p.room].filter(Boolean).join(' ');

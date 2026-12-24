@@ -125,7 +125,8 @@
     "warrantySoon": "Warranty ending soon",
     "ips": "IP usage",
     "ipFree": "Free IPs",
-    "ipDuplicates": "Duplicate IPs blocked"
+    "ipDuplicates": "Duplicate IPs blocked",
+    "feedbackAnswers": "Answers to colleagues"
   },
   "metricDefinition": {
     "received": "Requests and internal work created in the period.",
@@ -143,7 +144,8 @@
     "warrantySoon": "Assets not retired whose warranty ends within 90 days.",
     "ips": "Addresses in the IP ledger by status. The network itself is not scanned.",
     "ipFree": "Usable addresses in registered subnets minus the addresses in the ledger.",
-    "ipDuplicates": "IP or MAC registrations rejected as duplicates in the last 7 days. Duplicates never enter the ledger."
+    "ipDuplicates": "IP or MAC registrations rejected as duplicates in the last 7 days. Duplicates never enter the ledger.",
+    "feedbackAnswers": "Questions from colleagues answered in the period. Credited to the person who answered and never added to completed work"
   },
   "report": {
     "title": "IT work report",
@@ -186,7 +188,18 @@
     "status": "Status",
     "priority": "Priority",
     "createdAt": "Created",
-    "resolvedAt": "Resolved"
+    "resolvedAt": "Resolved",
+    "team": "Team results",
+    "work": "Work details",
+    "feedback": "Feedback details",
+    "resolution": "Resolution",
+    "feedbackAnswers": "Feedback answers",
+    "askedBy": "Asked by",
+    "answeredBy": "Answered by",
+    "question": "Question",
+    "answer": "Answer",
+    "askedAt": "Asked at",
+    "answeredAt": "Answered at"
   },
   "auditAction": {
     "LOGIN": "Sign in",
@@ -227,7 +240,15 @@
     "IP_RELEASE": "IP released",
     "IP_DUPLICATE_BLOCKED": "Duplicate IP blocked",
     "IP_EXPORT": "IPs exported",
-    "REPORT_EXPORT": "Report exported"
+    "REPORT_EXPORT": "Report exported",
+    "COMMENT_DELETE": "Message deleted",
+    "ATTACHMENT_DELETE": "Attachment deleted",
+    "FEEDBACK_WITHDRAW": "Question withdrawn",
+    "SETTINGS_UPDATE": "Settings changed",
+    "SEAT_CREATE": "Seat added",
+    "SEAT_UPDATE": "Seat changed",
+    "SEAT_DELETE": "Seat deleted",
+    "SEAT_FILL": "Seats filled in"
   },
   "auditEntity": {
     "user": "Account",
@@ -239,6 +260,8 @@
     "vlan": "VLAN",
     "subnet": "Subnet",
     "ip": "IP",
-    "report": "Report"
+    "report": "Report",
+    "seat": "Seat",
+    "settings": "Settings"
   }
 }

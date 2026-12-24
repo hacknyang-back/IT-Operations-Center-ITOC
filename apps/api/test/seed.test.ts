@@ -124,7 +124,7 @@ describe('운영 최초 설치', () => {
     } finally {
       await db.$client.end();
     }
-  });
+  }, 30_000); // 비밀번호를 36번 확인한다. 느린 PC에서는 기본 5초를 넘는다.
 
   it('빈 DB에 관리자 하나만 만들고, 다시 실행하면 거부한다', async () => {
     await resetDatabase(testOwnerUrl);

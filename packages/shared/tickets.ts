@@ -3,6 +3,7 @@ import { day, flag, id, line, optionalLine, paging, timestamp, version } from '.
 import {
   ASSET_STATUSES,
   ASSET_TYPES,
+  FEEDBACK_NOTIFICATIONS,
   IDENTITY_METHODS,
   IP_STATUSES,
   TICKET_CHANNELS,
@@ -16,6 +17,8 @@ import {
 
 /** 미완료(현재). 목록 필터와 지표가 함께 쓴다. */
 export const OPEN_STATUSES = ['NEW', 'ASSIGNED', 'IN_PROGRESS', 'ON_HOLD'] as const;
+/** 담당자가 정해져 일하는 중이거나 잠시 멈춘 것 */
+export const WORKING_STATUSES = ['ASSIGNED', 'IN_PROGRESS', 'ON_HOLD'] as const;
 export const isOpen = (status: TicketStatus) =>
   (OPEN_STATUSES as readonly TicketStatus[]).includes(status);
 
@@ -23,7 +26,7 @@ export const isOpen = (status: TicketStatus) =>
 export const ticketFilter = z.object({
   q: z.coerce.string().trim().max(100).optional(),
   kind: z.enum(TICKET_KINDS).optional(),
-  status: z.enum(['OPEN', ...TICKET_STATUSES]).optional(),
+  status: z.enum(['OPEN', 'WORKING', ...TICKET_STATUSES]).optional(),
   priority: z.enum(TICKET_PRIORITIES).optional(),
   categoryId: id.optional(),
   /** none: 부서 정보가 없는 업무 */
@@ -51,6 +54,16 @@ export const ticketListQuery = ticketFilter.extend({
   sort: z.enum(['newest', 'oldest', 'due', 'priority']).default('newest'),
 });
 export type TicketListQuery = z.infer<typeof ticketListQuery>;
+
+/** 목록 위의 숫자 카드. 상태를 뺀 나머지 조건은 목록과 같다. */
+export const ticketCounts = z.object({
+  all: z.int(),
+  NEW: z.int(),
+  WORKING: z.int(),
+  RESOLVED: z.int(),
+  CLOSED: z.int(),
+});
+export type TicketCounts = z.infer<typeof ticketCounts>;
 
 export const category = z.object({
   id: z.int(),
@@ -128,6 +141,8 @@ export const commentRequest = z.object({
   body: line(10_000),
   isInternal: z.boolean().default(false),
 });
+/** 화면에서 본 마지막 메시지의 시각까지만 읽은 것으로 한다. */
+export const readRequest = z.object({ upTo: timestamp });
 export const workLogRequest = z.object({
   startedAt: timestamp,
   endedAt: timestamp,
@@ -161,6 +176,8 @@ export const ticketListItem = z.object({
   dueAt: timestamp.nullable(),
   createdAt: timestamp,
   resolvedAt: timestamp.nullable(),
+  /** 맡았거나 열어 본 요청에 새로 온 메시지와 사진. 내가 쓴 것은 세지 않는다. */
+  unreadCount: z.int(),
 });
 export type TicketListItem = z.infer<typeof ticketListItem>;
 
@@ -208,10 +225,48 @@ export const attachment = z.object({
   originalName: z.string(),
   sizeBytes: z.int(),
   uploaderName: z.string(),
+  mine: z.boolean(),
+  byRequester: z.boolean(),
   workLogId: z.int().nullable(),
   createdAt: timestamp,
 });
 export type Attachment = z.infer<typeof attachment>;
+
+/** 동료에게 묻고 받은 답. 직원 화면의 스키마에는 아예 없다. */
+export const feedback = z.object({
+  id: z.int(),
+  askedBy: z.int(),
+  askedByName: z.string(),
+  askedTo: z.int(),
+  askedToName: z.string(),
+  question: z.string(),
+  answer: z.string().nullable(),
+  createdAt: timestamp,
+  answeredAt: timestamp.nullable(),
+});
+export type Feedback = z.infer<typeof feedback>;
+export const MAX_FEEDBACK = 50;
+export const askFeedbackRequest = z.object({ askedTo: id, question: line(2000) });
+export const answerFeedbackRequest = z.object({ answer: line(5000) });
+
+export const feedbackFilter = ticketFilter
+  .pick({ kind: true, categoryId: true, departmentId: true })
+  .extend({
+    /** todo: 내가 아직 답하지 않은 것, history: 주고받은 것 모두 */
+    view: z.enum(['todo', 'history']).default('history'),
+    answeredBy: id.optional(),
+    answeredFrom: day.optional(),
+    answeredTo: day.optional(),
+  });
+export type FeedbackFilter = z.infer<typeof feedbackFilter>;
+export const feedbackQuery = feedbackFilter.extend(paging.shape);
+export const feedbackListItem = feedback.extend({
+  ticketId: z.int(),
+  ticketNo: z.string(),
+  ticketTitle: z.string(),
+  ticketStatus: z.enum(TICKET_STATUSES),
+});
+export type FeedbackListItem = z.infer<typeof feedbackListItem>;
 
 export const ticketDetail = ticketListItem.extend({
   version: z.int(),
@@ -221,6 +276,8 @@ export const ticketDetail = ticketListItem.extend({
   requesterEmployeeNo: z.string().nullable(),
   /** 직원 대장의 번호. 본인 확인 전화는 요청에 적힌 번호가 아니라 이 번호로 한다. */
   requesterPhone: z.string().nullable(),
+  /** 자리 배치도에서 요청자가 앉은 자리 */
+  requesterSeatId: z.int().nullable(),
   /** null = 직원이 직접 접수 */
   createdByName: z.string().nullable(),
   channel: z.enum(TICKET_CHANNELS).nullable(),
@@ -234,11 +291,14 @@ export const ticketDetail = ticketListItem.extend({
   scheduledFor: z.string().nullable(),
   firstResponseAt: timestamp.nullable(),
   closedAt: timestamp.nullable(),
+  /** 요청자가 답하지 않으면 자동으로 종결되는 시각 */
+  autoCloseAt: timestamp.nullable(),
   resolutionSummary: z.string().nullable(),
   comments: z.array(
     z.object({
       id: z.int(),
       authorName: z.string(),
+      mine: z.boolean(),
       byRequester: z.boolean(),
       body: z.string(),
       isInternal: z.boolean(),
@@ -259,6 +319,7 @@ export const ticketDetail = ticketListItem.extend({
     }),
   ),
   attachments: z.array(attachment),
+  feedback: z.array(feedback),
   assets: z.array(ticketAsset),
   workLogs: z.array(
     z.object({
@@ -293,7 +354,11 @@ export const agent = z.object({
   id: z.int(),
   name: z.string(),
   role: z.enum(USER_ROLES),
+  /** 접수부터 보류까지 모두 */
   openCount: z.int(),
+  inProgressCount: z.int(),
+  onHoldCount: z.int(),
+  doneTodayCount: z.int(),
 });
 export type Agent = z.infer<typeof agent>;
 
@@ -309,6 +374,7 @@ export const NOTIFICATION_TYPES = [
   'STATUS',
   'REOPENED',
   'CANCELED',
+  ...FEEDBACK_NOTIFICATIONS,
 ] as const;
 export const notificationList = z.object({
   unread: z.int(),
@@ -327,11 +393,18 @@ export const notificationList = z.object({
 });
 
 /** 화면에서 본 가장 최근 알림까지만 읽음으로 바꾼다. 그 사이 새로 온 알림은 안 읽음으로 남는다. */
-export const readNotificationsRequest = z.object({ upTo: id });
+export const readNotificationsRequest = z.union([
+  z.strictObject({ upTo: id }),
+  /** 하나를 눌러 열었을 때 그것만 */
+  z.strictObject({ id }),
+]);
 
 export const MAX_ATTACHMENT_BYTES = 20 * 1024 * 1024;
 export const MAX_ATTACHMENTS = 10;
 /** 확장자별 저장 MIME. 서버는 내용의 첫 바이트도 확인한다. */
+const IMAGE = /\.(png|jpe?g|gif|webp)$/i;
+/** 대화에서 바로 보여 줄 수 있는 사진. 서버가 확장자와 내용이 같은지 이미 확인했다. */
+export const isPhoto = (name: string) => IMAGE.test(name);
 export const ATTACHMENT_TYPES: Record<string, string> = {
   png: 'image/png',
   jpg: 'image/jpeg',

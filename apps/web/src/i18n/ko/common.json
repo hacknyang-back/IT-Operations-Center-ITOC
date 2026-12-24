@@ -16,7 +16,9 @@
     "reports": "보고서",
     "users": "계정 관리",
     "audit": "감사 로그",
-    "security": "보안 검증"
+    "security": "보안 검증",
+    "feedback": "동료에게 묻기",
+    "seats": "자리 배치도"
   },
   "theme": {
     "toDark": "다크 모드로 전환",
@@ -25,7 +27,9 @@
   "design": {
     "label": "화면 모드",
     "ember": "Ember",
-    "classic": "클래식"
+    "classic": "클래식",
+    "arena": "아레나",
+    "dense": "한 화면"
   },
   "language": "언어",
   "sampleData": "예시 데이터",
@@ -63,5 +67,13 @@
     "continue": "확인하고 계속",
     "taken": "다른 사람이 이 주소를 먼저 등록했습니다.",
     "gone": "다른 사람이 이 주소를 먼저 반납했습니다."
+  },
+  "phone": {
+    "label": "빠른 메뉴",
+    "tickets": "요청",
+    "feedback": "부탁",
+    "seats": "자리",
+    "reports": "보고서",
+    "more": "더보기"
   }
 }

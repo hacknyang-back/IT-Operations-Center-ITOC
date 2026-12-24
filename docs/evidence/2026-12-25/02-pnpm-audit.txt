@@ -1,0 +1,4 @@
+02 운영 패키지
+PASS · pnpm audit 12.30.1 · 코드 b03804e · 2026-12-25
+
+{"info":0,"low":0,"moderate":0,"high":0,"critical":0}

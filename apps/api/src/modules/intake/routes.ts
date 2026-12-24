@@ -19,8 +19,13 @@ import { categories, departments, tickets } from '../../db/schema.ts';
 import { hashAccessCode } from '../../lib/access-code.ts';
 import { AppError } from '../../lib/errors.ts';
 import { type AuthOptions, safeEqual } from '../../plugins/auth.ts';
-import { type AttachmentOptions, saveAttachment, sendAttachment } from '../tickets/attachments.ts';
-import { addComment, transition } from '../tickets/service.ts';
+import {
+  type AttachmentOptions,
+  deleteAttachment,
+  saveAttachment,
+  sendAttachment,
+} from '../tickets/attachments.ts';
+import { addComment, deleteComment, transition } from '../tickets/service.ts';
 import { forgetAll, forgetTicket, issueFormToken, myTicketId, rememberTicket } from './access.ts';
 import {
   deviceByIp,
@@ -33,6 +38,7 @@ import {
 
 const noContent = { 204: z.null() };
 const params = z.object({ ticketNo });
+const itemParams = params.extend(idParams.shape);
 
 /** 로그인 없는 직원 접수. 사내망 전체가 부를 수 있으므로 모든 라우트에 IP당 횟수 제한을 둔다. */
 export const intakeRoutes: FastifyPluginAsyncZod<AuthOptions & AttachmentOptions> = async (
@@ -161,6 +167,30 @@ export const intakeRoutes: FastifyPluginAsyncZod<AuthOptions & AttachmentOptions
       const { ticketNo: no } = req.params;
       const comment = { body: req.body.body, isInternal: false };
       await addComment(db, 'REQUESTER', await myTicketId(db, req, no), comment, (tx) =>
+        myTicketId(tx, req, no),
+      );
+      return reply.code(204).send(null);
+    },
+  );
+  app.delete(
+    '/tickets/:ticketNo/comments/:id',
+    { config: limited(60), schema: { params: itemParams, response: noContent } },
+    async (req, reply) => {
+      const { ticketNo: no, id: commentId } = req.params;
+      const ticketId = await myTicketId(db, req, no);
+      await deleteComment(db, req, 'REQUESTER', { ticketId, commentId }, (tx) =>
+        myTicketId(tx, req, no),
+      );
+      return reply.code(204).send(null);
+    },
+  );
+  app.delete(
+    '/tickets/:ticketNo/attachments/:id',
+    { config: limited(60), schema: { params: itemParams, response: noContent } },
+    async (req, reply) => {
+      const { ticketNo: no, id: attachmentId } = req.params;
+      const target = { ticketId: await myTicketId(db, req, no), attachmentId };
+      await deleteAttachment(db, attachmentDir, req, 'REQUESTER', target, (tx) =>
         myTicketId(tx, req, no),
       );
       return reply.code(204).send(null);

@@ -1,7 +1,7 @@
 import { LOCALES, type Preferences } from '@itoc/shared';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Moon, Sun } from 'lucide-react';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { apiSend, errorText } from '@/lib/api';
 import {
@@ -13,12 +13,14 @@ import {
 } from '@/lib/preferences';
 import { sessionQuery } from '@/lib/session';
 import {
+  type Design,
+  getDesigns,
   getTheme,
+  L,
   setDesign,
 } from '../../../../packages/hacknyang-shared-foundation/dist/hn-foundation.esm.js';
 
 const LOCALE_NAMES = { ko: '한국어', en: 'English' } as const;
-const DESIGNS = ['ember', 'classic'] as const;
 
 /** 언어와 테마는 로그인 전에는 브라우저에만, 로그인 후에는 계정에도 저장한다. */
 export function PreferenceControls({
@@ -57,6 +59,10 @@ export function PreferenceControls({
     window.addEventListener('hn:theme', onTheme);
     return () => window.removeEventListener('hn:theme', onTheme);
   }, [mutate]);
+  const [designError, setDesignError] = useState('');
+  // 아레나와 한 화면은 파일을 받은 뒤에 바뀐다. 받지 못하면 쓰던 디자인이 그대로 남는다.
+  const chooseDesign = async (next: Design) =>
+    setDesignError((await setDesign(next)) ? '' : L('lookFailed'));
   const themeLabel = isDark() ? t('theme.toLight') : t('theme.toDark');
 
   return (
@@ -82,13 +88,18 @@ export function PreferenceControls({
       </fieldset>
       {look && (
         <>
+          {designError && (
+            <span role="alert" className="text-xs text-err">
+              {designError}
+            </span>
+          )}
           <fieldset className="hn-seg" aria-label={t('design.label')}>
-            {DESIGNS.map((d) => (
+            {getDesigns().map((d) => (
               <button
                 key={d}
                 type="button"
                 aria-pressed={design === d}
-                onClick={() => setDesign(d)}
+                onClick={() => void chooseDesign(d)}
               >
                 {t(`design.${d}`)}
               </button>

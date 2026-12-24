@@ -76,6 +76,7 @@ async function sourceCount(m: Metric, role: keyof typeof headers) {
     return res.json();
   };
   if (path === '/tickets') return (await json(`/tickets?${query}&pageSize=1`)).total;
+  if (path === '/feedback') return (await json(`/feedback?${query}&pageSize=1`)).total;
   if (path === '/assets') return (await json(`/assets?${query}&pageSize=1`)).total;
   if (path === '/network/ips') return (await json(`/ips?${query}&pageSize=1`)).total;
   if (path === '/network/duplicates') return (await json(`/ip-duplicates?${query}`)).length;
@@ -262,23 +263,38 @@ describe('보고서 파일', () => {
     expect(res.statusCode, res.body.slice(0, 300)).toBe(200);
     const book = new ExcelJS.Workbook();
     await book.xlsx.load(res.rawPayload as unknown as ArrayBuffer);
-    expect(book.worksheets.map((s) => s.name)).toEqual([
-      '요약',
-      '담당자별',
-      '유형별',
-      '부서별',
-      '일별',
-      '상세',
-    ]);
-    const totals = book.getWorksheet('담당자별')?.lastRow;
-    expect([2, 3, 4].map((n) => totals?.getCell(n).value)).toEqual([
+    expect(book.worksheets.map((s) => s.name)).toEqual(['팀 실적', '업무 상세', '피드백 상세']);
+    // 묶음 표 세 개(담당자·유형·부서)의 합계 줄이 모두 화면의 전체와 같다.
+    const totals: unknown[][] = [];
+    book.getWorksheet('팀 실적')?.eachRow((r) => {
+      if (r.getCell(1).value === '합계') totals.push([2, 3, 4, 5].map((n) => r.getCell(n).value));
+    });
+    const expected = [
       body.summary.received.value,
       body.summary.completed.value,
       body.summary.workMinutes.value,
-    ]);
-    const detail = book.getWorksheet('상세');
+    ];
+    expect(totals.map((r) => r.slice(0, 3))).toEqual([expected, expected, expected]);
+    expect(totals[0]?.[3]).toBe(body.summary.feedbackAnswers.value);
+    const feedbackSheet = book.getWorksheet('피드백 상세');
+    expect(body.feedbackCount).toBe(body.summary.feedbackAnswers.value);
+    expect(body.feedbackCount).toBeGreaterThan(0);
+    expect(feedbackSheet?.rowCount).toBe(body.feedbackCount + 1);
+    const detail = book.getWorksheet('업무 상세');
     expect(detail?.rowCount).toBe(body.detailCount + 1);
-    const cells = detail?.getColumn(2);
+    expect([1, 2, 3, 4, 5, 6, 7].map((n) => detail?.getRow(1).getCell(n).value)).toEqual([
+      '번호',
+      '유형',
+      '담당자',
+      '제목',
+      '조치',
+      '접수 시각',
+      '해결 시각',
+    ]);
+    // 날짜는 글자가 아니라 날짜로 들어가야 기간으로 거를 수 있다.
+    expect(detail?.getRow(2).getCell(6).type).toBe(ExcelJS.ValueType.Date);
+    expect(detail?.autoFilter).toBeTruthy();
+    const cells = detail?.getColumn(4);
     let found: ExcelJS.Cell | undefined;
     cells?.eachCell((cell) => {
       if (cell.value === title) found = cell;
@@ -291,7 +307,7 @@ describe('보고서 파일', () => {
     const res = await get(`/reports/export?${period()}&format=csv`);
     const rows = parseCsv(res.body);
     expect(rows).toHaveLength(body.detailCount + 1);
-    expect(rows.some((r) => r.cells[1] === `'${title}`)).toBe(true);
+    expect(rows.some((r) => r.cells[3] === `'${title}`)).toBe(true);
   });
 
   it('pdf를 만들고 출력 이력과 감사 기록을 남긴다', async () => {

@@ -2,6 +2,7 @@ import { intakeContext, myTicket, requesterTicket } from '@itoc/shared';
 import { queryOptions } from '@tanstack/react-query';
 import { z } from 'zod';
 import { ApiError, apiGet } from './api';
+import { pollEvery } from './live';
 
 /** 화면을 열 때마다 새 접수 토큰을 받는다. 열려 있는 동안에는 같은 토큰을 유지해야 중복 접수가 막힌다. */
 export const intakeContextQuery = queryOptions({
@@ -15,7 +16,7 @@ export const intakeContextQuery = queryOptions({
 export const myTicketsQuery = queryOptions({
   queryKey: ['my-tickets'],
   queryFn: () => apiGet('/api/intake/tickets', z.array(myTicket)),
-  refetchInterval: 60_000,
+  refetchInterval: pollEvery(60_000),
 });
 
 /** 브라우저가 기억한 요청을 지울 때 화면이 받아 둔 내용도 함께 지운다. */
@@ -32,7 +33,7 @@ export const myTicketQuery = (ticketNo: string) =>
           throw err;
         },
       ),
-    refetchInterval: 60_000,
+    refetchInterval: pollEvery(60_000),
   });
 
 /** 접수를 보내는 순간 만드는 임의 값. http로 여는 개발 화면에서도 되도록 randomUUID를 쓰지 않는다. */

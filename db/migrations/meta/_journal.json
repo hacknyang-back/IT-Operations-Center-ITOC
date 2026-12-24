@@ -57,6 +57,20 @@
       "when": 1798013134673,
       "tag": "0007_temporary_password_expiry",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1798079617900,
+      "tag": "0008_chat_feedback_seats",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1798079619694,
+      "tag": "0009_live_updates_and_backfill",
+      "breakpoints": true
     }
   ]
 }

@@ -3,6 +3,8 @@ import {
   accessCodeResponse,
   accessCodeRequest,
   agent,
+  answerFeedbackRequest,
+  askFeedbackRequest,
   assignRequest,
   category,
   commentRequest,
@@ -12,12 +14,17 @@ import {
   createTicketRequest,
   id,
   idParams,
+  feedbackListItem,
+  feedbackQuery,
   identityRequest,
   linkRequesterRequest,
   listOf,
   myAsset,
+  readRequest,
   similarTicket,
+  ticketCounts,
   ticketDetail,
+  ticketFilter,
   ticketListItem,
   ticketListQuery,
   transitionRequest,
@@ -31,6 +38,7 @@ import { requireSession } from '../../plugins/auth.ts';
 import { employeeDevices } from '../intake/service.ts';
 import {
   type AttachmentOptions,
+  deleteAttachment,
   removeFiles,
   saveAttachment,
   sendAttachment,
@@ -38,6 +46,8 @@ import {
 import { visibleTickets } from './filter.ts';
 import { getTicket, listAgents, listTickets, similarTickets } from './queries.ts';
 import * as service from './service.ts';
+import { ticketCounts as countByStatus } from '../reports/metrics.ts';
+import * as feedback from './feedback.ts';
 
 const noContent = { 204: z.null() };
 
@@ -58,8 +68,8 @@ export const ticketRoutes: FastifyPluginAsyncZod<AttachmentOptions> = async (app
         .where(eq(categories.isActive, true))
         .orderBy(categories.sortOrder),
   );
-  app.get('/agents', { config: work, schema: { response: { 200: z.array(agent) } } }, async () =>
-    listAgents(db),
+  app.get('/agents', { config: work, schema: { response: { 200: z.array(agent) } } }, async (req) =>
+    listAgents(db, requireSession(req).user),
   );
   app.get(
     '/people/:id/devices',
@@ -90,6 +100,11 @@ export const ticketRoutes: FastifyPluginAsyncZod<AttachmentOptions> = async (app
     },
     async (req, reply) =>
       reply.code(201).send(await service.createInternal(db, requireSession(req).user, req.body)),
+  );
+  app.get(
+    '/tickets/counts',
+    { config: read, schema: { querystring: ticketFilter, response: { 200: ticketCounts } } },
+    async (req) => countByStatus(db, requireSession(req).user, req.query),
   );
   app.get(
     '/tickets/:id',
@@ -130,6 +145,60 @@ export const ticketRoutes: FastifyPluginAsyncZod<AttachmentOptions> = async (app
     { config: read, schema: { params: idParams, body: commentRequest, response: noContent } },
     async (req, reply) => {
       await service.addComment(db, requireSession(req).user, req.params.id, req.body);
+      return reply.code(204).send(null);
+    },
+  );
+
+  app.delete(
+    '/comments/:id',
+    { config: read, schema: { params: idParams, response: noContent } },
+    async (req, reply) => {
+      await service.deleteComment(db, req, requireSession(req).user, { commentId: req.params.id });
+      return reply.code(204).send(null);
+    },
+  );
+  app.post(
+    '/tickets/:id/read',
+    { config: read, schema: { params: idParams, body: readRequest, response: noContent } },
+    async (req, reply) => {
+      await service.markRead(db, requireSession(req).user, req.params.id, req.body.upTo);
+      return reply.code(204).send(null);
+    },
+  );
+
+  // ── 동료에게 묻기 ──
+  app.get(
+    '/feedback',
+    {
+      config: work,
+      schema: { querystring: feedbackQuery, response: { 200: listOf(feedbackListItem) } },
+    },
+    async (req) => feedback.listFeedback(db, requireSession(req).user, req.query),
+  );
+  app.post(
+    '/tickets/:id/feedback',
+    { config: work, schema: { params: idParams, body: askFeedbackRequest, response: noContent } },
+    async (req, reply) => {
+      await feedback.ask(db, requireSession(req).user, req.params.id, req.body);
+      return reply.code(204).send(null);
+    },
+  );
+  app.post(
+    '/feedback/:id/answer',
+    {
+      config: work,
+      schema: { params: idParams, body: answerFeedbackRequest, response: noContent },
+    },
+    async (req, reply) => {
+      await feedback.answer(db, requireSession(req).user, req.params.id, req.body.answer);
+      return reply.code(204).send(null);
+    },
+  );
+  app.delete(
+    '/feedback/:id',
+    { config: work, schema: { params: idParams, response: noContent } },
+    async (req, reply) => {
+      await feedback.withdraw(db, req, requireSession(req).user, req.params.id);
       return reply.code(204).send(null);
     },
   );
@@ -231,5 +300,14 @@ export const ticketRoutes: FastifyPluginAsyncZod<AttachmentOptions> = async (app
       req.params.id,
       visibleTickets(requireSession(req).user),
     ),
+  );
+  app.delete(
+    '/attachments/:id',
+    { config: work, schema: { params: idParams, response: noContent } },
+    async (req, reply) => {
+      const { user } = requireSession(req);
+      await deleteAttachment(db, attachmentDir, req, user, { attachmentId: req.params.id });
+      return reply.code(204).send(null);
+    },
   );
 };

@@ -11,12 +11,13 @@ import { keepPreviousData, queryOptions } from '@tanstack/react-query';
 import { z } from 'zod';
 import { apiGet } from './api';
 import { formatMinutes } from './format';
+import { pollEvery } from './live';
 import { toQuery } from './tickets';
 
 export const dashboardQuery = queryOptions({
   queryKey: ['dashboard'],
   queryFn: () => apiGet('/api/dashboard', dashboard),
-  refetchInterval: 60_000,
+  refetchInterval: pollEvery(60_000),
 });
 
 export const reportPreviewQuery = (filter: ReportFilter) =>

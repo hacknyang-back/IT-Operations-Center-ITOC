@@ -56,7 +56,7 @@ const subscribe = (listener: () => void) => {
 };
 export const usePreferences = () => useSyncExternalStore(subscribe, () => current);
 
-/** 레이아웃(Ember·클래식)은 계정이 아니라 이 브라우저에만 저장한다. */
+/** 디자인(Ember·클래식·아레나·한 화면)은 계정이 아니라 이 브라우저에만 저장한다. */
 export const useDesign = () => useSyncExternalStore(subscribe, getDesign);
 
 systemDark.addEventListener('change', paint);
@@ -66,9 +66,10 @@ window.addEventListener('storage', (e) => {
   current = read();
   paint();
 });
-// 화면 모드는 공통 디자인이 적용하고, 바뀔 때마다 hn:theme로 알린다.
-window.addEventListener('hn:theme', () => {
-  for (const listener of listeners) listener();
-});
-initLook({ prefix: 'itoc' });
+// 화면 모드는 공통 디자인이 적용하고, 바뀔 때마다 알린다.
+for (const type of ['hn:theme', 'hn:design'])
+  window.addEventListener(type, () => {
+    for (const listener of listeners) listener();
+  });
+initLook({ prefix: 'itoc', skins: '/hn/skins/{}.css' }); // index.html의 hn-boot.js와 같은 값
 paint();

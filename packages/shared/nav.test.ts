@@ -12,7 +12,17 @@ it('역할마다 공통 틀이 받아들이는 메뉴를 만든다', () => {
     expect(validateAdapter(adapter), role).toEqual([]);
     return [role, adapter.nav.map((item) => item.id)];
   });
-  const work = ['dashboard', 'tickets', 'register', 'reports', 'assets', 'network', 'employees'];
+  const work = [
+    'dashboard',
+    'tickets',
+    'register',
+    'feedback',
+    'reports',
+    'assets',
+    'network',
+    'employees',
+    'seats',
+  ];
   expect(Object.fromEntries(menus)).toEqual({
     AGENT: [...work, 'portal'],
     LEAD: [...work, 'audit', 'security', 'portal'],

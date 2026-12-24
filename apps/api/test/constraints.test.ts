@@ -163,7 +163,7 @@ describe('자산·위치·요청', () => {
 describe('설정', () => {
   it('app_settings는 마이그레이션이 만든 한 행만 존재한다', async () => {
     expect(await db.select().from(s.appSettings)).toMatchObject([
-      { id: true, dataMode: 'SAMPLE', autoCloseDays: 7 },
+      { id: true, dataMode: 'SAMPLE', autoCloseDays: 7, autoCloseHours: 168 },
     ]);
     await expect(db.insert(s.appSettings).values({})).rejects.toMatchObject(violates(UNIQUE));
     await expect(db.insert(s.appSettings).values({ id: false })).rejects.toMatchObject(

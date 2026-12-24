@@ -1,9 +1,16 @@
-import type { CurrentUser, Report, ReportFilter, TicketFilter } from '@itoc/shared';
+import type {
+  CurrentUser,
+  FeedbackListItem,
+  Report,
+  ReportFilter,
+  TicketFilter,
+} from '@itoc/shared';
 import { and, eq, or, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import type { Db } from '../../db/client.ts';
 import { categories, departments, tickets, users, workLogs } from '../../db/schema.ts';
 import { AppError } from '../../lib/errors.ts';
+import { listFeedback } from '../tickets/feedback.ts';
 import { ticketConditions, visibleTickets } from '../tickets/filter.ts';
 import { requesterDepartment } from '../tickets/queries.ts';
 import { atOneMoment } from './dashboard.ts';
@@ -22,6 +29,7 @@ export interface DetailRow {
   priority: (typeof tickets.$inferSelect)['priority'];
   createdAt: Date;
   resolvedAt: Date | null;
+  resolution: string | null;
   minutes: number;
 }
 
@@ -40,13 +48,14 @@ export function buildReport(
   db: Db,
   user: User,
   requested: ReportFilter,
-): Promise<{ report: Report; details: DetailRow[] }> {
+): Promise<{ report: Report; details: DetailRow[]; feedback: FeedbackListItem[] }> {
   const filter = ownScope(user, requested);
   const { from, to, agentId, departmentId, categoryId, kind } = filter;
   const base: TicketFilter = { departmentId, categoryId, kind };
   const assigned: TicketFilter = { ...base, assignee: agentId };
   const received = { ...assigned, createdFrom: from, createdTo: to };
   const completed = { ...assigned, resolvedFrom: from, resolvedTo: to };
+  const answered = { ...base, answeredBy: agentId, answeredFrom: from, answeredTo: to };
   const worked = { ...base, workedBy: agentId, workedFrom: from, workedTo: to };
 
   return atOneMoment(db, async (tx, now) => {
@@ -112,6 +121,17 @@ export function buildReport(
     const has = (group: typeof agentGroup, id: number | null) =>
       Object.values(group).some((g) => g.get(id));
 
+    // 사람마다 따로 세고 완료 건수에는 더하지 않는다. 한 건을 두 사람의 실적으로 세지 않기 위해서다.
+    const answersBy = await m.feedbackAnswersBy(tx, user, answered);
+    const answers = (value: number, own = {}) =>
+      m.toMetric('feedbackAnswers', value, now, { ...answered, ...own }, 'feedback');
+    const { items: feedback } = await listFeedback(tx, user, {
+      ...answered,
+      view: 'history',
+      page: 1,
+      pageSize: 100_000,
+    });
+
     const daily = await m.dailyCounts(tx, user, assigned, from, to);
 
     const assignee = alias(users, 'assignee');
@@ -139,6 +159,7 @@ export function buildReport(
         priority: tickets.priority,
         createdAt: tickets.createdAt,
         resolvedAt: tickets.resolvedAt,
+        resolution: tickets.resolutionSummary,
         minutes: sql<number>`coalesce(${inPeriod.n}, 0)`.mapWith(Number),
         isReceived: sql<boolean>`${ticketConditions(received, user.id)}`,
         isCompleted: sql<boolean>`coalesce(${ticketConditions(completed, user.id)}, false)`,
@@ -212,20 +233,33 @@ export function buildReport(
           ...completed,
           reopened: true,
         }),
+        feedbackAnswers: answers(sumOf(answersBy)),
         open: m.toMetric('open', await m.countTickets(tx, user, open), now, open),
         overdue: m.toMetric('overdue', await m.countTickets(tx, user, overdue), now, overdue),
       },
       byAgent: [
         ...people
-          .filter((u) => (agentId ? u.id === agentId : u.role === 'AGENT' || has(agentGroup, u.id)))
+          .filter((u) =>
+            agentId
+              ? u.id === agentId
+              : u.role === 'AGENT' || has(agentGroup, u.id) || answersBy.has(u.id),
+          )
           .sort((a, b) => a.name.localeCompare(b.name, 'ko'))
           .map(({ id, name }) => ({
             id,
             name,
             ...cells(agentGroup, id, { assignee: id }, { workedBy: id }),
+            feedbackAnswers: answers(answersBy.get(id) ?? 0, { answeredBy: id }),
           })),
         ...(has(agentGroup, null)
-          ? [{ id: null, name: null, ...cells(agentGroup, null, { assignee: 'none' }, {}) }]
+          ? [
+              {
+                id: null,
+                name: null,
+                ...cells(agentGroup, null, { assignee: 'none' }, {}),
+                feedbackAnswers: null,
+              },
+            ]
           : []),
       ],
       byCategory: categoryRows
@@ -241,8 +275,9 @@ export function buildReport(
       ],
       daily,
       detailCount: details.length,
+      feedbackCount: feedback.length,
       checks,
     };
-    return { report, details };
+    return { report, details, feedback };
   });
 }

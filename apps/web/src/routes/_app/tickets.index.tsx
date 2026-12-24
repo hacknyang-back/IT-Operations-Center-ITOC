@@ -2,42 +2,57 @@ import {
   TICKET_KINDS,
   TICKET_PRIORITIES,
   TICKET_STATUSES,
+  type TicketCounts,
   type TicketFilter,
+  ticketFilter,
   ticketListQuery,
 } from '@itoc/shared';
 import { useQuery } from '@tanstack/react-query';
 import { createFileRoute, Link } from '@tanstack/react-router';
+import { Check, X } from 'lucide-react';
 import { useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { EmptyState } from '@/components/empty-state';
 import { FilterSelect, useRowKeys } from '@/components/filters';
 import { Field, FormError } from '@/components/form';
 import { Pager } from '@/components/pager';
-import { Due, PriorityBadge, StatusBadge, Time } from '@/components/ticket-bits';
+import { Due, PriorityBadge, StatusBadge, Time, Unread } from '@/components/ticket-bits';
 import { categoryLabel } from '@/lib/labels';
-import { agentsQuery, categoriesQuery, departmentsQuery, ticketsQuery } from '@/lib/tickets';
+import {
+  agentsQuery,
+  categoriesQuery,
+  departmentsQuery,
+  ticketCountsQuery,
+  ticketsQuery,
+} from '@/lib/tickets';
 
 export const Route = createFileRoute('/_app/tickets/')({
   validateSearch: ticketListQuery,
   component: Inbox,
 });
 
-const VIEWS = [
-  ['unassigned', { status: 'OPEN', assignee: 'none', sort: 'oldest' }],
-  ['mine', { status: 'OPEN', assignee: 'me', sort: 'due' }],
-  ['overdue', { overdue: true, sort: 'due' }],
+/** 누르면 바로 그 목록이 되는 숫자 카드. 나머지 조건은 그대로 두고 상태만 바꾼다. */
+const CARDS = [
+  ['all', undefined],
+  ['NEW', 'NEW'],
+  ['WORKING', 'WORKING'],
+  ['RESOLVED', 'RESOLVED'],
+  ['CLOSED', 'CLOSED'],
+] as const satisfies readonly (readonly [keyof TicketCounts, TicketFilter['status']])[];
+
+/** 자주 쓰는 조건. 카드나 선택 상자와 함께 켜고 끌 수 있다. */
+const TOGGLES = [
+  ['mine', { assignee: 'me' }],
   ['open', { status: 'OPEN' }],
-  ['unlinked', { status: 'OPEN', unlinked: true }],
-  ['all', {}],
-] as const satisfies readonly (readonly [string, object])[];
+  ['overdue', { overdue: true }],
+  ['unlinked', { unlinked: true }],
+] as const satisfies readonly (readonly [string, TicketFilter])[];
 
 /** 위의 선택 상자로 바꿀 수 없는 조건. 대시보드에서 넘어왔을 때 무엇이 걸려 있는지 보여 준다. */
 const EXTRA = [
   'requester',
   'assetId',
-  'overdue',
   'reopened',
-  'unlinked',
   'createdFrom',
   'createdTo',
   'resolvedFrom',
@@ -53,6 +68,7 @@ function Inbox() {
   const search = Route.useSearch();
   const navigate = Route.useNavigate();
   const list = useQuery(ticketsQuery(search));
+  const counts = useQuery(ticketCountsQuery(ticketFilter.parse(search)));
   const { data: categories = [] } = useQuery(categoriesQuery);
   const { data: agents = [] } = useQuery(agentsQuery);
   const { data: departments = [] } = useQuery(departmentsQuery);
@@ -63,10 +79,7 @@ function Inbox() {
   const set = (change: TicketFilter) =>
     void navigate({ search: { ...search, ...change, page: 1 }, replace: true });
   const extras = EXTRA.filter((key) => filter[key] !== undefined);
-  const sameView = (view: object) => {
-    const { sort: _, ...conditions } = { sort: undefined, ...view };
-    return JSON.stringify(sorted(conditions)) === JSON.stringify(sorted(filter));
-  };
+  const filtered = Object.values(filter).some((v) => v !== undefined);
 
   return (
     <>
@@ -79,19 +92,50 @@ function Inbox() {
           {t('new.title')}
         </Link>
       </div>
-      <nav className="hn-seg mb-3 max-w-full flex-wrap" aria-label={t('view.label')}>
-        {VIEWS.map(([key, view]) => (
+      <nav className="itoc-cards mb-3" aria-label={t('card.label')}>
+        {CARDS.map(([key, status]) => (
           <Link
             key={key}
             to="/tickets"
-            search={view}
+            search={{ ...search, status, page: 1 }}
+            replace
+            className="itoc-card"
             activeOptions={{ exact: true }}
-            aria-current={sameView(view) ? 'true' : undefined}
+            aria-current={filter.status === status ? 'true' : undefined}
           >
-            {t(`view.${key}`)}
+            <span>{t(`card.${key}`)}</span>
+            <b className="tabular-nums">{counts.data?.[key].toLocaleString() ?? '–'}</b>
           </Link>
         ))}
       </nav>
+      <div
+        className="mb-3 flex flex-wrap items-center gap-2"
+        role="group"
+        aria-label={t('view.label')}
+      >
+        {TOGGLES.map(([key, condition]) => {
+          const [name, value] = Object.entries(condition)[0] ?? [];
+          const on = filter[name as keyof TicketFilter] === value;
+          return (
+            <button
+              key={key}
+              type="button"
+              className="hn-btn sm itoc-toggle"
+              aria-pressed={on}
+              onClick={() => set(on ? { [name as string]: undefined } : condition)}
+            >
+              {on && <Check className="hn-i sm" aria-hidden />}
+              {t(`view.${key}`)}
+            </button>
+          );
+        })}
+        {filtered && (
+          <Link to="/tickets" search={{}} className="hn-btn ghost sm">
+            <X className="hn-i sm" aria-hidden />
+            {t('filter.reset')}
+          </Link>
+        )}
+      </div>
       <div className="hn-panel">
         <form
           className="grid grid-cols-2 items-end gap-2 border-b border-line p-3 md:grid-cols-4 xl:grid-cols-8"
@@ -122,10 +166,13 @@ function Inbox() {
             label={t('filter.status')}
             value={filter.status}
             onChange={(v) =>
-              set({ status: (['OPEN', ...TICKET_STATUSES] as const).find((s) => s === v) })
+              set({
+                status: (['OPEN', 'WORKING', ...TICKET_STATUSES] as const).find((s) => s === v),
+              })
             }
             options={[
               ['OPEN', t('filter.open')],
+              ['WORKING', t('card.WORKING')],
               ...TICKET_STATUSES.map((s) => [s, te(`status.${s}`)] as const),
             ]}
           />
@@ -173,11 +220,6 @@ function Inbox() {
               {filter[key] !== true && <span translate="no">: {String(filter[key])}</span>}
             </span>
           ))}
-          {Object.keys(sorted(filter)).length > 0 && (
-            <Link to="/tickets" search={{}} className="text-brand-text">
-              {t('filter.reset')}
-            </Link>
-          )}
           <span className="flex-1" />
           <label className="flex items-center gap-2">
             {t('sort.label')}
@@ -235,6 +277,7 @@ function Inbox() {
                     >
                       {item.title}
                     </Link>{' '}
+                    <Unread count={item.unreadCount} />{' '}
                     {item.isSensitive && <span className="hn-badge err">{t('sensitive')}</span>}{' '}
                     {item.reopenCount > 0 && (
                       <span className="hn-badge warn">
@@ -292,10 +335,3 @@ function Inbox() {
     </>
   );
 }
-
-const sorted = (o: object) =>
-  Object.fromEntries(
-    Object.entries(o)
-      .filter(([, v]) => v !== undefined)
-      .toSorted(([a], [b]) => a.localeCompare(b)),
-  );

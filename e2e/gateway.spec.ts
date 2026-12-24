@@ -1,6 +1,6 @@
 import { request as httpsRequest } from 'node:https';
 import { expect, test } from '@playwright/test';
-import { closeEveryone, fillLogin } from './helpers.ts';
+import { closeEveryone, fillLogin, testCa } from './helpers.ts';
 
 test.afterEach(closeEveryone);
 
@@ -15,7 +15,8 @@ const from = (localAddress: string, base = '', path = '/', body?: Buffer) =>
       localAddress,
       method: body ? 'POST' : 'GET',
       headers: body && { 'content-length': body.length },
-      rejectUnauthorized: false, // 시험용 사내 CA
+      servername: 'localhost',
+      ca: testCa(),
     });
     req.on('response', (res) => {
       res.resume();

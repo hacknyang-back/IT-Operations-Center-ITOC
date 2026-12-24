@@ -1,6 +1,6 @@
-import { type CurrentUser, OPEN_STATUSES, type TicketFilter } from '@itoc/shared';
+import { type CurrentUser, OPEN_STATUSES, type TicketFilter, WORKING_STATUSES } from '@itoc/shared';
 import { and, eq, gt, inArray, isNull, lt, or, type SQL, sql } from 'drizzle-orm';
-import { ticketAssets, tickets, workLogs } from '../../db/schema.ts';
+import { ticketAssets, type ticketFeedback, tickets, workLogs } from '../../db/schema.ts';
 
 /**
  * 이 IT팀 사용자가 볼 수 있는 요청. 목록·상세·첨부·집계가 모두 이 조건을 쓴다.
@@ -23,7 +23,11 @@ export const isOpenTicket = () => inArray(tickets.status, [...OPEN_STATUSES]);
 export const isOverdue = () => and(isOpenTicket(), lt(tickets.dueAt, sql`now()`));
 
 /** 서울 날짜 구간. to는 그날 끝까지 포함한다. */
-export const inDays = (column: SQL | typeof tickets.createdAt, from?: string, to?: string) =>
+export const inDays = (
+  column: SQL | typeof tickets.createdAt | typeof ticketFeedback.answeredAt,
+  from?: string,
+  to?: string,
+) =>
   and(
     from ? sql`${column} >= (${from}::date)::timestamp AT TIME ZONE 'Asia/Seoul'` : undefined,
     to ? sql`${column} < (${to}::date + 1)::timestamp AT TIME ZONE 'Asia/Seoul'` : undefined,
@@ -48,7 +52,11 @@ export function ticketConditions(f: TicketFilter, me: number): SQL | undefined {
         )
       : undefined,
     f.kind && eq(tickets.kind, f.kind),
-    f.status && (f.status === 'OPEN' ? isOpenTicket() : eq(tickets.status, f.status)),
+    f.status === 'OPEN'
+      ? isOpenTicket()
+      : f.status === 'WORKING'
+        ? inArray(tickets.status, [...WORKING_STATUSES])
+        : f.status && eq(tickets.status, f.status),
     f.priority && eq(tickets.priority, f.priority),
     f.categoryId ? eq(tickets.categoryId, f.categoryId) : undefined,
     f.departmentId === 'none'

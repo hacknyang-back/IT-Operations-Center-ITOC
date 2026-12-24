@@ -3,19 +3,28 @@ import { closeEveryone, newPerson, signIn } from './helpers.ts';
 
 test.afterEach(closeEveryone);
 
-const MODES = [
-  ['ember', 'light'],
-  ['ember', 'dark'],
-  ['classic', 'light'],
-  ['classic', 'dark'],
-] as const;
+/** 아레나는 Ember, 한 화면은 클래식 위에 파일 하나를 더 얹는다. */
+const DESIGNS = {
+  ember: { name: 'Ember', layout: 'ember', skin: null },
+  arena: { name: '아레나', layout: 'ember', skin: 'arena' },
+  dense: { name: '한 화면', layout: 'classic', skin: 'dense' },
+  classic: { name: '클래식', layout: 'classic', skin: null },
+} as const;
+type Design = keyof typeof DESIGNS;
+const MODES = (Object.keys(DESIGNS) as Design[]).flatMap((design) => [
+  [design, 'light'] as const,
+  [design, 'dark'] as const,
+]);
 
-async function expectMode(page: Page, design: string, theme: string) {
-  await expect(page.locator('html')).toHaveAttribute('data-design', design);
+async function expectMode(page: Page, design: Design, theme: string) {
+  const { layout, skin } = DESIGNS[design];
+  await expect(page.locator('html')).toHaveAttribute('data-design', layout);
+  if (skin) await expect(page.locator('html')).toHaveAttribute('data-skin', skin);
+  else await expect(page.locator('html')).not.toHaveAttribute('data-skin');
   await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
 }
 
-test('IT팀은 화면 4모드를 바꿔도 입력이 남고, 새로고침해도 유지된다', async ({ browser }) => {
+test('IT팀은 화면 8모드를 바꿔도 입력이 남고, 새로고침해도 유지된다', async ({ browser }) => {
   const page = await signIn(browser, 'agent01');
   await page.getByRole('link', { name: '업무 등록' }).click();
   await page.getByLabel('제목').fill('작성 중인 업무');
@@ -23,7 +32,7 @@ test('IT팀은 화면 4모드를 바꿔도 입력이 남고, 새로고침해도 
   for (const [design, theme] of MODES) {
     await page.getByRole('button', { name: '화면 모드' }).click();
     const picker = page.getByRole('dialog', { name: '화면 모드' });
-    await picker.getByRole('button', { name: design === 'ember' ? 'Ember' : '클래식' }).click();
+    await picker.getByRole('button', { name: DESIGNS[design].name }).click();
     await picker.getByRole('button', { name: theme === 'dark' ? '다크' : '라이트' }).click();
     await page.keyboard.press('Escape');
     await expectMode(page, design, theme);
@@ -60,25 +69,25 @@ test('메뉴로 이동해도 화면을 새로 읽지 않고, 직원 접수 화�
   await expect(page).toHaveURL(/\/assets/);
 });
 
-test('요청번호는 두 레이아웃 모두에서 보인다', async ({ browser }) => {
+test('요청번호는 네 디자인 모두에서 보인다', async ({ browser }) => {
   const page = await signIn(browser, 'lead');
   await page.goto('/tickets');
   await page.locator('tbody a').first().click();
-  for (const design of ['Ember', '클래식']) {
+  for (const { name } of Object.values(DESIGNS)) {
     await page.getByRole('button', { name: '화면 모드' }).click();
-    await page.getByRole('dialog').getByRole('button', { name: design }).click();
+    await page.getByRole('dialog').getByRole('button', { name }).click();
     await page.keyboard.press('Escape');
     await expect(page.locator('.hn-eyebrow')).toContainText(/(REQ|TSK)-\d{4}-\d+/);
     await expect(page.locator('.hn-eyebrow')).toBeVisible();
   }
 });
 
-test('직원 화면도 로그인 없이 4모드를 고르고 기억한다', async ({ browser }) => {
+test('직원 화면도 로그인 없이 8모드를 고르고 기억한다', async ({ browser }) => {
   const page = await newPerson(browser);
   await page.goto('/');
   await page.getByLabel('이름').fill('홍길동');
   for (const [design, theme] of MODES) {
-    await page.getByRole('button', { name: design === 'ember' ? 'Ember' : '클래식' }).click();
+    await page.getByRole('button', { name: DESIGNS[design].name }).click();
     const toggle = page.getByRole('button', {
       name: theme === 'dark' ? '다크 모드로 전환' : '라이트 모드로 전환',
     });
@@ -88,4 +97,19 @@ test('직원 화면도 로그인 없이 4모드를 고르고 기억한다', asyn
   }
   await page.reload();
   await expectMode(page, 'classic', 'dark');
+
+  // 파일을 따로 받는 디자인도 새로고침한 첫 화면부터 그대로다.
+  await page.getByRole('button', { name: '한 화면' }).click();
+  await expectMode(page, 'dense', 'dark');
+  await page.reload();
+  await expectMode(page, 'dense', 'dark');
+});
+
+test('디자인 파일을 받지 못하면 쓰던 디자인이 남고 까닭을 알린다', async ({ browser }) => {
+  const page = await newPerson(browser);
+  await page.route('**/hn/skins/arena.css', (route) => route.abort());
+  await page.goto('/');
+  await page.getByRole('button', { name: '아레나' }).click();
+  await expect(page.getByRole('alert')).toBeVisible();
+  await expectMode(page, 'ember', 'light');
 });

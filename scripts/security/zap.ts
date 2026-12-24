@@ -75,12 +75,52 @@ async function setHeader(name: string, value: string) {
   });
 }
 
+type Sessions = Map<string, { context: BrowserContext; cookie: string; csrf: string }>;
+
+/** ZAP을 거칠 때 빼는 실시간 시험(@live)만 쓰는 API를 부른다. 지나가지 않은 주소는 공격 대상이 되지 않는다. */
+async function visitLiveApis(sessions: Sessions) {
+  const as = async (role: string, method: string, path: string, data?: object) => {
+    const s = sessions.get(role);
+    if (!s) throw new Error(role);
+    const headers = { 'x-itoc-client': 'web', ...(s.csrf && { 'x-csrf-token': s.csrf }) };
+    const res = await s.context.request.fetch(`/api${path}`, { method, headers, data });
+    expect(res.ok(), `${role} ${method} ${path}: ${await res.text()}`).toBe(true);
+    return res.status() === 204 ? null : await res.json();
+  };
+  const [category] = await as('agent01', 'GET', '/categories');
+  const { user: lead } = await as('lead', 'GET', '/auth/me');
+  const { user: agent } = await as('agent01', 'GET', '/auth/me');
+  const { id } = await as('agent01', 'POST', '/tickets', {
+    channel: 'PHONE',
+    requesterName: '홍길동',
+    title: '보안 점검용 대화',
+    categoryId: category.id,
+  });
+  await as('lead', 'POST', `/tickets/${id}/assignee`, { assigneeId: agent.id, version: 1 });
+  for (const body of ['답변', '지울 답변'])
+    await as('agent01', 'POST', `/tickets/${id}/comments`, { body, isInternal: false });
+  for (const question of ['질문', '거둘 질문'])
+    await as('agent01', 'POST', `/tickets/${id}/feedback`, { askedTo: lead.id, question });
+  const { comments, feedback } = await as('agent01', 'GET', `/tickets/${id}`);
+  await as('agent01', 'POST', `/tickets/${id}/read`, { upTo: new Date().toISOString() });
+  await as('agent01', 'DELETE', `/comments/${comments[1].id}`);
+  await as('agent01', 'DELETE', `/feedback/${feedback[1].id}`);
+  await as('lead', 'POST', `/feedback/${feedback[0].id}/answer`, { answer: '답' });
+  for (const view of ['todo', 'history']) await as('lead', 'GET', `/feedback?view=${view}`);
+
+  const mine = await as('직원', 'GET', '/intake/tickets');
+  const url = `/intake/tickets/${(mine.items ?? mine)[0].ticketNo}`;
+  await as('직원', 'POST', `${url}/comments`, { body: '지울 답글' });
+  const own = await as('직원', 'GET', url);
+  await as('직원', 'DELETE', `${url}/comments/${own.comments.at(-1).id}`);
+}
+
 test('역할별 능동 점검', async ({ browser }) => {
   test.setTimeout(3 * 3_600_000);
   expect(ZAP, 'scripts/security/run-all.sh 04로 실행한다').toMatch(/^http:\/\/127\.0\.0\.1:/);
 
   // 공격이 계정을 잠그기 전에 모두 로그인해 둔다.
-  const sessions = new Map<string, { context: BrowserContext; cookie: string; csrf: string }>();
+  const sessions: Sessions = new Map();
   for (const role of ROLES) {
     const context = await browser.newContext({ baseURL: TARGET });
     let csrf = '';
@@ -118,6 +158,8 @@ test('역할별 능동 점검', async ({ browser }) => {
     const cookie = (await context.cookies()).map((c) => `${c.name}=${c.value}`).join('; ');
     sessions.set(role, { context, cookie, csrf });
   }
+
+  await visitLiveApis(sessions);
 
   // E2E가 쓴 로그인 횟수 제한(1분 30회)이 풀린 뒤, 계정이 잠기지 않게 아이디마다 3번씩만 틀린다.
   await new Promise((r) => setTimeout(r, 61_000));

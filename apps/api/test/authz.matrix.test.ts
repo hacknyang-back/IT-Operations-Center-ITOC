@@ -79,8 +79,11 @@ describe('등록된 모든 라우트', () => {
     expect(listOf('requester')).toEqual([
       'DELETE /api/intake/tickets',
       'DELETE /api/intake/tickets/:ticketNo',
+      'DELETE /api/intake/tickets/:ticketNo/attachments/:id',
+      'DELETE /api/intake/tickets/:ticketNo/comments/:id',
       'GET /api/intake/attachments/:id',
       'GET /api/intake/context',
+      'GET /api/intake/events',
       'GET /api/intake/tickets',
       'GET /api/intake/tickets/:ticketNo',
       'POST /api/intake/access',

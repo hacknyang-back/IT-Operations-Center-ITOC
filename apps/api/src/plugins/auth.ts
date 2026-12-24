@@ -130,6 +130,12 @@ export function setupAuth(app: FastifyInstance, { sessionSecret }: AuthOptions) 
   });
 }
 
+/** 오래 열어 둔 연결에서, 처음 확인한 로그인이 아직 그대로인지 다시 본다. */
+export const currentSession = (req: FastifyRequest, secret: string) => {
+  const token = req.server.parseCookie(req.headers.cookie ?? '')[SESSION_COOKIE];
+  return token ? findSession(req.server.db, token, secret) : Promise.resolve(null);
+};
+
 /** access가 public이 아닌 라우트의 핸들러에서 쓴다. */
 export function requireSession(req: FastifyRequest): Session {
   if (!req.session) throw new AppError('UNAUTHENTICATED');

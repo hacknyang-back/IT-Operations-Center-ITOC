@@ -34,11 +34,12 @@ PDF 보고서 머리글에도 `atlas-mark-mono.svg`와 "HackNyang ITOC"를 넣�
 - 성공·주의·위험은 마스코트 표정이 아니라 **상태 배지**(성공·주의·위험·정보 색 토큰)로 구분한다.
 - 마스코트 색·비율을 바꾸지 않는다. 다크 테마에서도 같은 자산을 쓴다(배경 대비만 확인).
 
-## 4. HackNyang Shared Foundation 1.0.0 (2026-12-17부터)
+## 4. HackNyang Shared Foundation 1.3.0 (2026-12-17에 1.0.0, 2026-12-24에 1.3.0)
 
 - 원본: `packages/hacknyang-shared-foundation/`(수정 금지). 확인: 공통 저장소의 `tools/vendor.py <폴더> --check` 또는 `pnpm test`.
 - `apps/web/src/styles/brand-itoc.css`는 공식 색 다섯 자리만, 그 밖의 ITOC 값은 `tokens-itoc.css`(밀도·차트)와 `components-itoc.css`(화면)에 둔다.
 - 브랜드 이름·마스코트·메뉴는 `apps/web/src/lib/nav.ts`의 어댑터로 공통 틀에 넘긴다.
+- 디자인은 넷(Ember·클래식·아레나·한 화면)이고 브라우저마다 고른다. 아레나와 한 화면의 파일은 번들에 넣지 않고 `/hn/skins/`로 내보낸다(`apps/web/public/hn/`의 링크가 원본을 가리킨다). 고른 사람만 받는다.
 - ITOC가 덮어쓴 Ember 규칙: 제목 위 요청번호를 항상 보이기, 여러 줄 입력의 모양, 긴 지표 값의 크기.
 
 ### 이전 방식: HackNyang Design System 1.0.0

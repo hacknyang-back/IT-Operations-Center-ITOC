@@ -17,6 +17,7 @@ import { toCsv } from '../../lib/csv.ts';
 import { AppError } from '../../lib/errors.ts';
 import { diff } from '../../lib/history.ts';
 import { lockPlaces } from '../../lib/locks.ts';
+import { leaveSeat, lockSeats } from '../seats/service.ts';
 import { likePattern } from '../tickets/filter.ts';
 import { locationLabel } from '../tickets/queries.ts';
 import { clearIdentity, type Tx } from '../tickets/service.ts';
@@ -131,8 +132,10 @@ export function updateEmployee(
   { version, ...fields }: z.output<typeof updateEmployeeRequest>,
 ) {
   return db.transaction(async (tx) => {
+    // 자리를 고칠 때와 같은 순서(배치도 → 직원)로 잠가야 서로 기다리지 않는다.
+    await lockSeats(tx);
     const [row] = await tx
-      .select({ version: employees.version })
+      .select({ version: employees.version, locationId: employees.locationId })
       .from(employees)
       .where(eq(employees.id, employeeId))
       .for('update');
@@ -144,6 +147,8 @@ export function updateEmployee(
       .set({ ...fields, version: version + 1 })
       .where(eq(employees.id, employeeId));
     if (before.isActive && !fields.isActive) await clearIdentity(tx, employeeId);
+    const { isActive, locationId = row.locationId } = fields; // 보내지 않으면 위치는 그대로다.
+    await leaveSeat(tx, req, employeeId, isActive ? locationId : null);
     const changed = diff(before, await snapshot(tx, employeeId));
     if (changed)
       await writeAudit(tx, req, {

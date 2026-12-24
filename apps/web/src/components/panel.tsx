@@ -7,6 +7,7 @@ export function Panel({
   meta,
   children,
   flush = false,
+  isName = false,
 }: {
   title: string;
   icon?: LucideIcon;
@@ -14,6 +15,8 @@ export function Panel({
   children: ReactNode;
   /** 표·목록처럼 안쪽 여백이 필요 없을 때 */
   flush?: boolean;
+  /** 제목이 사람·장소 이름이면 번역하지 않는다 */
+  isName?: boolean;
 }) {
   const id = useId();
   return (
@@ -21,7 +24,7 @@ export function Panel({
       <div className="hn-panel-head">
         <h2 id={id}>
           {Icon && <Icon className="hn-i" aria-hidden />}
-          {title}
+          {isName ? <span translate="no">{title}</span> : title}
         </h2>
         {meta && <div className="meta">{meta}</div>}
       </div>

@@ -3,11 +3,16 @@ import {
   ASSET_STATUSES,
   ASSET_TYPES,
   DATA_MODES,
+  DEFAULT_AUTO_CLOSE_HOURS,
+  FEEDBACK_NOTIFICATIONS,
   IDENTITY_METHODS,
   IP_ACTIONS,
   IP_STATUSES,
   LOCALES,
+  MAX_AUTO_CLOSE_HOURS,
   REPORT_FORMATS,
+  SEAT_COLUMNS,
+  SEAT_ROWS,
   THEMES,
   TICKET_CHANNELS,
   TICKET_EVENT_TYPES,
@@ -232,6 +237,8 @@ export const tickets = pgTable(
     firstResponseAt: tstz(),
     resolvedAt: tstz(),
     closedAt: tstz(),
+    /** 요청자가 답하지 않으면 종결할 시각. 해결로 바뀌는 순간의 설정으로 DB 트리거가 정하고, 다시 열면 비운다. */
+    autoCloseAt: tstz(),
     resolutionSummary: text(),
     reopenCount: integer().notNull().default(0),
     aiSuggestion: jsonb(),
@@ -291,6 +298,49 @@ export const ticketComments = pgTable(
     createdAt: createdAt(),
   },
   (t) => [index().on(t.ticketId, t.createdAt)],
+);
+
+/** IT팀 사람이 요청마다 어디까지 읽었는지. 안 읽은 메시지 수를 센다. */
+export const ticketReads = pgTable(
+  'ticket_reads',
+  {
+    userId: integer()
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    ticketId: ticketRef(),
+    /** 화면에서 본 마지막 메시지나 사진의 시각 */
+    readAt: tstz().notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.ticketId] }), index().on(t.ticketId)],
+);
+
+/**
+ * 담당자가 동료에게 묻고 답을 받은 기록. 직원에게 보이는 ticket_comments와 표를 나눠,
+ * 조건 하나를 빠뜨려도 직원 화면에 섞일 수 없게 한다.
+ */
+export const ticketFeedback = pgTable(
+  'ticket_feedback',
+  {
+    id: bigserial({ mode: 'number' }).primaryKey(),
+    ticketId: ticketRef(),
+    askedBy: integer()
+      .notNull()
+      .references(() => users.id),
+    askedTo: integer()
+      .notNull()
+      .references(() => users.id),
+    question: text().notNull(),
+    answer: text(),
+    answeredAt: tstz(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    check('ticket_feedback_answer', sql`(${t.answer} IS NULL) = (${t.answeredAt} IS NULL)`),
+    check('ticket_feedback_other', sql`${t.askedBy} <> ${t.askedTo}`),
+    index().on(t.ticketId),
+    index().on(t.askedTo, t.answeredAt),
+    index().on(t.askedBy),
+  ],
 );
 
 export const ticketEvents = pgTable(
@@ -382,6 +432,39 @@ export const assets = pgTable(
   (t) => [
     unique('assets_serial_unique').on(t.manufacturer, t.serialNo),
     index().on(t.currentEmployeeId),
+  ],
+);
+
+/**
+ * 자리 배치도의 한 칸. 직원과 공용 장비만 잇고, 직원이 쓰는 장비와 IP는 대장에서 찾는다.
+ * 같은 사실을 두 곳에 적지 않아야 장비를 옮겨도 배치도가 어긋나지 않는다.
+ */
+export const seats = pgTable(
+  'seats',
+  {
+    id: serial().primaryKey(),
+    locationId: integer()
+      .notNull()
+      .references(() => locations.id),
+    label: text().notNull(),
+    x: integer().notNull(),
+    y: integer().notNull(),
+    employeeId: integer()
+      .unique('seats_employee_unique')
+      .references(() => employees.id),
+    /** 프린터처럼 사람이 아니라 자리에 놓인 장비 */
+    assetId: integer()
+      .unique('seats_asset_unique')
+      .references(() => assets.id),
+    ...mutable(),
+  },
+  (t) => [
+    unique('seats_label_unique').on(t.locationId, t.label),
+    unique('seats_cell_unique').on(t.locationId, t.x, t.y),
+    check(
+      'seats_in_grid',
+      sql`${t.x} BETWEEN 0 AND ${sql.raw(String(SEAT_COLUMNS - 1))} AND ${t.y} BETWEEN 0 AND ${sql.raw(String(SEAT_ROWS - 1))}`,
+    ),
   ],
 );
 
@@ -545,6 +628,8 @@ export const notifications = pgTable(
       .references(() => users.id),
     ticketId: bigint({ mode: 'number' }).references(() => tickets.id),
     type: text().notNull(),
+    /** 1.2.0에 생긴 알림의 종류. type에는 1.1이 아는 값을 적어 두어야 되돌렸을 때도 알림 화면이 열린다. */
+    detail: text({ enum: FEEDBACK_NOTIFICATIONS }),
     message: text().notNull(),
     readAt: tstz(),
     createdAt: createdAt(),
@@ -574,7 +659,9 @@ export const appSettings = pgTable(
   {
     id: boolean().primaryKey().default(true),
     dataMode: text({ enum: DATA_MODES }).notNull().default('SAMPLE'),
+    /** 1.1로 되돌렸을 때만 읽는다. autoCloseHours를 바꿀 때 날짜로 올려 함께 적는다. */
     autoCloseDays: integer().notNull().default(7),
+    autoCloseHours: integer().notNull().default(DEFAULT_AUTO_CLOSE_HOURS),
     updatedBy: integer().references(() => users.id),
     updatedAt: tstz()
       .notNull()
@@ -585,6 +672,10 @@ export const appSettings = pgTable(
     check('app_settings_single_row', sql`${t.id}`),
     check('app_settings_data_mode', sql`${t.dataMode} IN ('SAMPLE','LIVE')`),
     check('app_settings_auto_close_days', sql`${t.autoCloseDays} > 0`),
+    check(
+      'app_settings_auto_close_hours',
+      sql`${t.autoCloseHours} BETWEEN 1 AND ${sql.raw(String(MAX_AUTO_CLOSE_HOURS))}`,
+    ),
   ],
 );
 

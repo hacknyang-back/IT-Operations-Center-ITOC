@@ -119,9 +119,9 @@ test('①② 직원이 접수하고 담당자가 처리하고, 재오픈을 거�
     await work.getByRole('button', { name: '내가 맡기' }).click();
     await work.getByRole('button', { name: '처리 시작' }).click();
     await logWork(agent, '무선 AP 채널 간섭 확인');
-    await agent.getByLabel('내부 메모').check();
-    await agent.getByLabel('답변 또는 메모').fill('AP-3F 교체 검토 필요');
-    await panel(agent, '대화').getByRole('button', { name: '등록' }).click();
+    await agent.getByRole('button', { name: '내부 메모' }).click();
+    await agent.getByLabel('IT팀만 보는 메모').fill('AP-3F 교체 검토 필요');
+    await panel(agent, '대화').getByRole('button', { name: '메모 저장' }).click();
     await expect(panel(agent, '대화').getByText('AP-3F 교체 검토 필요')).toBeVisible();
     await resolve(agent, 'AP 채널을 변경했습니다.');
   });
@@ -130,7 +130,7 @@ test('①② 직원이 접수하고 담당자가 처리하고, 재오픈을 거�
     await reload(employee);
     await expect(employee.getByText('AP 채널을 변경했습니다.').first()).toBeVisible();
     await expect(employee.getByText('AP-3F 교체 검토 필요')).toHaveCount(0);
-    await employee.getByRole('button', { name: '아직 안 돼요' }).click();
+    await employee.getByRole('button', { name: '더 봐 주세요' }).click();
     const dialog = employee.getByRole('dialog');
     await dialog.getByLabel('어떤 점이 안 되나요?').fill('회의실에서는 여전히 끊깁니다.');
     await dialog.getByRole('button', { name: '다시 열기' }).click();

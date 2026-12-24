@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { day, id, line, listOf, paging, timestamp, version } from './common.ts';
-import { AUDIT_ACTIONS, AUDIT_ENTITIES, USER_ROLES } from './enums.ts';
+import { AUDIT_ACTIONS, AUDIT_ENTITIES, MAX_AUTO_CLOSE_HOURS, USER_ROLES } from './enums.ts';
 
 export const userListItem = z.object({
   id: z.int(),
@@ -42,6 +42,10 @@ export const temporaryPasswordResponse = z.object({
   temporaryPassword: z.string(),
 });
 export type TemporaryPassword = z.infer<typeof temporaryPasswordResponse>;
+
+export const settings = z.object({ autoCloseHours: z.int().min(1).max(MAX_AUTO_CLOSE_HOURS) });
+/** from은 화면에서 본 지금 값. 그 사이 다른 관리자가 바꿨으면 409로 거부한다. */
+export const updateSettingsRequest = settings.extend({ from: z.int() });
 
 export const auditListQuery = paging.extend({
   from: day.optional(),

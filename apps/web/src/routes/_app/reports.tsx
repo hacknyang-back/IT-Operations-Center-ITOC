@@ -193,6 +193,7 @@ function Preview({ report }: { report: Report }) {
           title={te('report.byAgent')}
           icon={Users}
           column={te('report.agent')}
+          feedback
           rows={report.byAgent.map((r) => ({
             ...r,
             label: r.name ? <span translate="no">{r.name}</span> : te('report.unassigned'),
@@ -224,7 +225,8 @@ function Preview({ report }: { report: Report }) {
   );
 }
 
-type Cells = Pick<Report['byAgent'][number], 'received' | 'completed' | 'workMinutes'>;
+type Cells = Pick<Report['byAgent'][number], 'received' | 'completed' | 'workMinutes'> &
+  Partial<Pick<Report['byAgent'][number], 'feedbackAnswers'>>;
 const COLUMNS = ['received', 'completed', 'workMinutes'] as const;
 
 function Breakdown({
@@ -232,15 +234,19 @@ function Breakdown({
   icon,
   column,
   rows,
+  feedback = false,
 }: {
   title: string;
   icon: typeof Users;
   column: string;
   rows: (Cells & { id: number | null; label: ReactNode })[];
+  /** 동료의 부탁에 답한 수도 보인다(담당자별 표). */
+  feedback?: boolean;
 }) {
   const { t } = useTranslation('enums');
-  const total = (key: (typeof COLUMNS)[number]) =>
-    rows.reduce((n, r) => n + (r[key].value ?? 0), 0);
+  const columns = feedback ? ([...COLUMNS, 'feedbackAnswers'] as const) : COLUMNS;
+  const total = (key: (typeof columns)[number]) =>
+    rows.reduce((n, r) => n + (r[key]?.value ?? 0), 0);
   return (
     <Panel title={title} icon={icon} flush>
       <div className="hn-table-wrap">
@@ -248,7 +254,7 @@ function Breakdown({
           <thead>
             <tr>
               <th scope="col">{column}</th>
-              {COLUMNS.map((c) => (
+              {columns.map((c) => (
                 <th key={c} scope="col" className="text-right">
                   {t(`metric.${c}`)}
                 </th>
@@ -259,20 +265,25 @@ function Breakdown({
             {rows.map((r) => (
               <tr key={r.id ?? 'none'}>
                 <td>{r.label}</td>
-                {COLUMNS.map((c) => (
-                  <td key={c} className="text-right tabular-nums">
-                    <MetricValue metric={r[c]} />
-                  </td>
-                ))}
+                {columns.map((c) => {
+                  const metric = r[c];
+                  return (
+                    <td key={c} className="text-right tabular-nums">
+                      {metric ? <MetricValue metric={metric} /> : '-'}
+                    </td>
+                  );
+                })}
               </tr>
             ))}
           </tbody>
           <tfoot>
             <tr className="font-semibold">
               <td>{t('report.total')}</td>
-              <td className="text-right tabular-nums">{total('received').toLocaleString()}</td>
-              <td className="text-right tabular-nums">{total('completed').toLocaleString()}</td>
-              <td className="text-right tabular-nums">{formatMinutes(total('workMinutes'))}</td>
+              {columns.map((c) => (
+                <td key={c} className="text-right tabular-nums">
+                  {c === 'workMinutes' ? formatMinutes(total(c)) : total(c).toLocaleString()}
+                </td>
+              ))}
             </tr>
           </tfoot>
         </table>

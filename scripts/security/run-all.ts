@@ -74,6 +74,8 @@ const register = z
       z.object({
         tool: z.literal('zap'),
         rule: z.string(),
+        /** 확인한 곳("POST /api/… [항목]"). 있으면 다른 곳에서 나온 같은 경보는 판단하지 않은 것이다. */
+        only: z.array(z.string()).optional(),
         verdict: z.enum(['PASS', 'ACCEPTED_RISK']),
         reason: z.string(),
       }),
@@ -291,7 +293,7 @@ async function zapScan(): Promise<Result> {
   const zap: ChildProcess = spawn(
     join(dir, 'zap.sh'),
     [
-      '-Xmx1g',
+      '-Xmx2g', // 1g에서는 세 번째 역할에서 메모리 98%가 되어 ZAP이 스스로 꺼졌다.
       '-daemon',
       '-silent',
       '-dir',
@@ -355,7 +357,12 @@ function gradeZap(
     kinds.set(a.pluginId, kind);
   }
   const of = (risk: string) => [...kinds].filter(([, k]) => k.risk === risk);
-  const judged = (id: string) => register.judgements.find((j) => j.rule === id);
+  const judged = (id: string) =>
+    register.judgements.find(
+      (j) =>
+        j.rule === id &&
+        (!j.only || [...(kinds.get(id)?.urls ?? [])].every((url) => j.only?.includes(url))),
+    );
   const serious = [...of('High'), ...of('Medium')];
   const open = serious.filter(([id]) => !judged(id));
   // 세션이 끊겼거나(401) 대부분 속도 제한에 막혔으면 그 역할은 점검한 것이 아니다.

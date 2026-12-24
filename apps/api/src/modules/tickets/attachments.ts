@@ -6,7 +6,8 @@ import { ATTACHMENT_TYPES, MAX_ATTACHMENT_BYTES, MAX_ATTACHMENTS } from '@itoc/s
 import { and, count, eq, gt, isNull, type SQL, sql, sum } from 'drizzle-orm';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import type { Db } from '../../db/client.ts';
-import { attachments, tickets, workLogs } from '../../db/schema.ts';
+import { attachments, ticketEvents, tickets, workLogs } from '../../db/schema.ts';
+import { writeAudit } from '../../lib/audit.ts';
 import { AppError } from '../../lib/errors.ts';
 import { createGate } from '../../lib/gate.ts';
 import { lockKey } from '../../lib/locks.ts';
@@ -167,6 +168,8 @@ async function store(
         mimeType,
         sizeBytes: content.length,
         sha256: createHash('sha256').update(content).digest('hex'),
+        // DB 기본값은 트랜잭션을 시작한 시각이라, 먼저 쓴 메시지보다 앞에 놓일 수 있다.
+        createdAt: new Date(),
       });
       // 증빙 파일 이름이 요청자의 이력에 보이지 않게 한다.
       if (workLogId === undefined)
@@ -179,6 +182,51 @@ async function store(
     if (written) await unlink(path).catch(() => undefined);
     throw err;
   }
+}
+
+/**
+ * 자기가 올린 첨부만 지운다. 작업 증빙은 작업 기록과 함께 지우므로 여기서는 다루지 않는다.
+ * 감사 로그에는 파일 이름도 남기지 않고, 이력에 적혀 있던 이름도 지운다.
+ */
+export async function deleteAttachment(
+  db: Db,
+  dir: string,
+  req: FastifyRequest,
+  actor: Actor,
+  target: { ticketId?: number; attachmentId: number },
+  recheck?: Recheck,
+) {
+  const own = and(
+    eq(attachments.id, target.attachmentId),
+    target.ticketId === undefined ? undefined : eq(attachments.ticketId, target.ticketId),
+    isNull(attachments.workLogId),
+    actor === 'REQUESTER' ? isNull(attachments.uploaderId) : eq(attachments.uploaderId, actor.id),
+  );
+  const key = await db.transaction(async (tx) => {
+    const [found] = await tx
+      .select({ ticketId: attachments.ticketId })
+      .from(attachments)
+      .where(own);
+    if (!found) throw new AppError('NOT_FOUND');
+    const ticket = await lockTicket(tx, actor, found.ticketId);
+    await recheck?.(tx);
+    assertEditable(ticket);
+    const [deleted] = await tx.delete(attachments).where(own).returning();
+    if (!deleted) throw new AppError('NOT_FOUND');
+    await tx.execute(sql`UPDATE ${ticketEvents} SET to_value = NULL WHERE id = (
+      SELECT e.id FROM ${ticketEvents} e
+      WHERE e.ticket_id = ${found.ticketId} AND e.type = 'ATTACHMENT' AND e.to_value = ${deleted.originalName}
+        AND e.actor_id IS NOT DISTINCT FROM ${deleted.uploaderId}
+      ORDER BY abs(extract(epoch FROM e.created_at - ${deleted.createdAt.toISOString()}::timestamptz)) LIMIT 1)`);
+    await writeAudit(tx, req, {
+      action: 'ATTACHMENT_DELETE',
+      entityType: 'ticket',
+      entityId: found.ticketId,
+      after: { attachmentId: target.attachmentId },
+    });
+    return deleted.storageKey;
+  });
+  await removeFiles(dir, [key]);
 }
 
 export async function removeFiles(dir: string, keys: string[]) {

@@ -268,6 +268,7 @@ export function getMyTicket(db: Db, req: FastifyRequest, ticketNo: string) {
         dueAt: tickets.dueAt,
         createdAt: tickets.createdAt,
         resolvedAt: tickets.resolvedAt,
+        autoCloseAt: tickets.autoCloseAt,
         resolutionSummary: tickets.resolutionSummary,
         version: tickets.version,
       })
@@ -364,8 +365,9 @@ export function getMyTicket(db: Db, req: FastifyRequest, ticketNo: string) {
   });
 }
 
-/** 작업 증빙은 IT팀만 본다. */
-const publicAttachments = sql`${attachments.workLogId} IS NULL`;
+/** 작업 증빙과 내부 메모에 딸린 파일은 IT팀만 본다. */
+const publicAttachments = sql`${attachments.workLogId} IS NULL AND NOT EXISTS (
+  SELECT 1 FROM ${ticketComments} c WHERE c.id = ${attachments.commentId} AND c.is_internal)`;
 
 /** 첨부 다운로드 조건: 이 브라우저가 볼 수 있는 요청의 공개 첨부 */
 export const myAttachments = (db: Db, req: FastifyRequest) =>

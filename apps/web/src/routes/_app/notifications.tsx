@@ -16,6 +16,10 @@ function Notifications() {
   const readAll = useMutation({
     mutationFn: () => apiSend('POST', '/api/notifications/read', { upTo }),
   });
+  /** 눌러서 연 것만 읽음으로 한다. */
+  const readOne = useMutation({
+    mutationFn: (id: number) => apiSend('POST', '/api/notifications/read', { id }),
+  });
   return (
     <>
       <div className="hn-page-head">
@@ -35,14 +39,16 @@ function Notifications() {
       <div className="hn-panel">
         {data?.items.length === 0 && <EmptyState>{t('notifications.empty')}</EmptyState>}
         {data?.items.map((n) => (
-          <div key={n.id} className="hn-row">
-            <span className={`hn-dot ${n.readAt ? 'invisible' : 'err'}`} aria-hidden />
+          <div key={n.id} className="hn-row" data-unread={n.readAt === null}>
+            <span className={`hn-dot ${n.readAt ? 'invisible' : 'warn'}`} aria-hidden />
             <div className="grow">
               <span className={n.readAt ? '' : 'font-semibold'}>{t(`notification.${n.type}`)}</span>{' '}
+              {n.readAt === null && <span className="hn-badge warn">{t('notifications.new')}</span>}{' '}
               {n.ticketId !== null && (
                 <Link
                   to="/tickets/$id"
                   params={{ id: n.ticketId }}
+                  onClick={() => n.readAt === null && readOne.mutate(n.id)}
                   className="text-brand-text"
                   translate="no"
                 >

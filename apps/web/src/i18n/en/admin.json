@@ -46,5 +46,13 @@
     "noActor": "Not signed in",
     "onlyThis": "Show only this target",
     "empty": "No entries match these filters."
+  },
+  "settings": {
+    "title": "Automatic closing",
+    "lead": "If the requester does not answer after a request is resolved, it closes after this time. Choose from 1 hour to 30 days. Requests already waiting keep their closing time.",
+    "every": "Wait",
+    "unit": "Unit",
+    "HOUR": "Hours",
+    "DAY": "Days"
   }
 }

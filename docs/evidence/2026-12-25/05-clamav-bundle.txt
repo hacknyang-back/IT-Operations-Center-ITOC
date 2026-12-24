@@ -1,0 +1,14 @@
+05 설치 묶음
+PASS · ClamAV 1.5.5 · 코드 b03804e · 2026-12-25
+
+----------- SCAN SUMMARY -----------
+Known viruses: 3628216
+Engine version: 1.5.5
+Scanned directories: 1312
+Scanned files: 9502
+Infected files: 0
+Data scanned: 548.33 MiB
+Data read: 376.46 MiB (ratio 1.46:1)
+Time: 119.730 sec (1 m 59 s)
+Start Date: 2026:12:25 05:58:19
+End Date:   2026:12:25 06:00:19

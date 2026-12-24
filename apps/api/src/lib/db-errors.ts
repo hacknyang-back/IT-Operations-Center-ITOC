@@ -36,4 +36,6 @@ export const CONSTRAINT_ERRORS: Record<string, ErrorCode> = {
   ip_addresses_address_unique: 'IP_TAKEN',
   ip_mac_unique: 'MAC_TAKEN',
   ip_in_subnet: 'IP_NOT_USABLE',
+  seats_label_unique: 'SEAT_LABEL_TAKEN',
+  seats_cell_unique: 'SEAT_CELL_TAKEN',
 };

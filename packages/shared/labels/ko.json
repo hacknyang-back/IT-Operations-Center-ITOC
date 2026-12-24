@@ -125,7 +125,8 @@
     "warrantySoon": "보증 만료 임박",
     "ips": "IP 사용 현황",
     "ipFree": "미할당 IP",
-    "ipDuplicates": "중복 IP 차단"
+    "ipDuplicates": "중복 IP 차단",
+    "feedbackAnswers": "동료 피드백 답변"
   },
   "metricDefinition": {
     "received": "기간 안에 접수된 요청과 자체 업무(접수 시각 기준)",
@@ -143,7 +144,8 @@
     "warrantySoon": "폐기하지 않은 장비 중 90일 안에 보증이 끝나는 장비",
     "ips": "IP 대장에 등록된 상태별 주소 수. 실제 네트워크를 탐지한 값이 아니다",
     "ipFree": "등록된 서브넷의 사용 가능한 주소 수에서 대장에 등록된 주소 수를 뺀 값",
-    "ipDuplicates": "최근 7일에 중복이라 거부된 IP·MAC 등록 시도. 대장에는 중복이 저장되지 않는다"
+    "ipDuplicates": "최근 7일에 중복이라 거부된 IP·MAC 등록 시도. 대장에는 중복이 저장되지 않는다",
+    "feedbackAnswers": "기간 안에 동료의 부탁에 답한 수. 답한 사람의 몫으로 세고 완료 건수와 더하지 않는다"
   },
   "report": {
     "title": "IT 업무 보고서",
@@ -186,7 +188,18 @@
     "status": "상태",
     "priority": "우선순위",
     "createdAt": "접수 시각",
-    "resolvedAt": "해결 시각"
+    "resolvedAt": "해결 시각",
+    "team": "팀 실적",
+    "work": "업무 상세",
+    "feedback": "피드백 상세",
+    "resolution": "조치",
+    "feedbackAnswers": "피드백 답변",
+    "askedBy": "부탁한 사람",
+    "answeredBy": "답한 사람",
+    "question": "부탁 내용",
+    "answer": "답",
+    "askedAt": "부탁 일시",
+    "answeredAt": "답한 일시"
   },
   "auditAction": {
     "LOGIN": "로그인",
@@ -227,7 +240,15 @@
     "IP_RELEASE": "IP 반납",
     "IP_DUPLICATE_BLOCKED": "중복 IP 차단",
     "IP_EXPORT": "IP 내보내기",
-    "REPORT_EXPORT": "보고서 내보내기"
+    "REPORT_EXPORT": "보고서 내보내기",
+    "COMMENT_DELETE": "메시지 삭제",
+    "ATTACHMENT_DELETE": "첨부 삭제",
+    "FEEDBACK_WITHDRAW": "동료 부탁 취소",
+    "SETTINGS_UPDATE": "설정 변경",
+    "SEAT_CREATE": "자리 추가",
+    "SEAT_UPDATE": "자리 수정",
+    "SEAT_DELETE": "자리 삭제",
+    "SEAT_FILL": "자리 한꺼번에 놓기"
   },
   "auditEntity": {
     "user": "계정",
@@ -239,6 +260,8 @@
     "vlan": "VLAN",
     "subnet": "서브넷",
     "ip": "IP",
-    "report": "보고서"
+    "report": "보고서",
+    "seat": "자리",
+    "settings": "설정"
   }
 }

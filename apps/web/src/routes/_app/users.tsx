@@ -1,4 +1,5 @@
 import {
+  MAX_AUTO_CLOSE_HOURS,
   TEMPORARY_PASSWORD_HOURS,
   temporaryPasswordResponse,
   USER_ROLES,
@@ -6,15 +7,16 @@ import {
 } from '@itoc/shared';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { createFileRoute, Link } from '@tanstack/react-router';
+import { Timer } from 'lucide-react';
 import { useState } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 import { Dialog } from '@/components/dialog';
 import { Field, FormError } from '@/components/form';
-import { Facts, NAME } from '@/components/panel';
+import { Facts, NAME, Panel } from '@/components/panel';
 import { type Option, SearchSelect } from '@/components/search-select';
 import { isStale, StaleNotice, usePinned } from '@/components/stale-notice';
 import { Time } from '@/components/ticket-bits';
-import { usersQuery } from '@/lib/admin';
+import { settingsQuery, usersQuery } from '@/lib/admin';
 import { apiSend } from '@/lib/api';
 import { requirePermission } from '@/lib/session';
 import { searchPeople } from '@/lib/tickets';
@@ -123,6 +125,7 @@ function Users() {
           </table>
         </div>
       </div>
+      <AutoClose />
       <Dialog open={open !== null} title={t(`users.${open?.mode ?? 'new'}`)} onClose={close}>
         {open?.mode === 'new' && <CreateForm />}
         {open?.mode === 'edit' && latest && isStale(open.target, latest) && (
@@ -386,6 +389,73 @@ function ResetForm({ user: latest }: { user: UserListItem }) {
       >
         {t('users.resetConfirm')}
       </button>
+    </div>
+  );
+}
+
+/** 해결한 뒤 자동으로 종결하기까지의 시간 */
+function AutoClose() {
+  const { data } = useQuery(settingsQuery);
+  return data ? <AutoCloseForm key={data.autoCloseHours} hours={data.autoCloseHours} /> : null;
+}
+
+function AutoCloseForm({ hours }: { hours: number }) {
+  const { t } = useTranslation('admin');
+  const days = hours % 24 === 0;
+  const [unit, setUnit] = useState(days ? 24 : 1);
+  const [value, setValue] = useState(days ? hours / 24 : hours);
+  const save = useMutation({
+    // 그 사이 다른 관리자가 바꿨으면 서버가 거부하고, 화면은 새 값으로 바뀐다.
+    mutationFn: () =>
+      apiSend('PATCH', '/api/settings', { autoCloseHours: value * unit, from: hours }),
+  });
+  return (
+    <div className="mt-4">
+      <Panel title={t('settings.title')} icon={Timer}>
+        <form
+          className="grid gap-3"
+          onSubmit={(e) => {
+            e.preventDefault();
+            save.mutate();
+          }}
+        >
+          <p className="text-sm">{t('settings.lead')}</p>
+          <div className="flex flex-wrap items-end gap-2">
+            <Field
+              label={t('settings.every')}
+              type="number"
+              min={1}
+              max={MAX_AUTO_CLOSE_HOURS / unit}
+              step={1}
+              value={value || ''}
+              onChange={(e) => setValue(e.currentTarget.valueAsNumber || 0)}
+              className="w-32"
+              required
+            />
+            <Field label={t('settings.unit')} className="w-28">
+              {(control) => (
+                <select
+                  {...control}
+                  className="hn-input"
+                  value={unit}
+                  onChange={(e) => setUnit(Number(e.currentTarget.value))}
+                >
+                  <option value={1}>{t('settings.HOUR')}</option>
+                  <option value={24}>{t('settings.DAY')}</option>
+                </select>
+              )}
+            </Field>
+            <button
+              type="submit"
+              className="hn-btn"
+              disabled={save.isPending || value * unit === hours}
+            >
+              {t('save', { ns: 'common' })}
+            </button>
+          </div>
+          <FormError error={save.error} />
+        </form>
+      </Panel>
     </div>
   );
 }

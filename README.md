@@ -6,7 +6,7 @@
   <p><em>A self-hosted IT operations center for a 200-person company: login-free help requests for employees,<br>
   and one workspace for tickets, assets, IP addresses and reports for the IT team.</em></p>
   <p>
-    <a href="https://github.com/hacknyang-back/IT-Operations-Center-ITOC/releases/tag/v1.1.1"><img src="https://img.shields.io/badge/version-1.1.1-5B5FEF" alt="버전 1.1.1"></a>
+    <a href="https://github.com/hacknyang-back/IT-Operations-Center-ITOC/releases/tag/v1.2.0"><img src="https://img.shields.io/badge/version-1.2.0-5B5FEF" alt="버전 1.2.0"></a>
     <img src="https://img.shields.io/badge/Ubuntu-22.04_LTS-E95420?logo=ubuntu&logoColor=white" alt="Ubuntu 22.04 LTS">
     <img src="https://img.shields.io/badge/Node.js-26-5FA04E?logo=nodedotjs&logoColor=white" alt="Node.js 26">
     <img src="https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black" alt="React 19">
@@ -25,13 +25,17 @@
 | | |
 |---|---|
 | **직원 간편 접수** | 계정 없이 위치·부서·이름·내선·문제 내용만 적어 접수합니다. 요청번호와 확인코드로 진행 상황을 보고, 답글·완료 확인·재오픈을 합니다. |
-| **요청·업무 처리** | 배정, 처리, 보류, 해결과 작업 시간을 기록합니다. 내부 메모는 직원에게 보이지 않습니다. 전화 요청과 IT팀 자체 업무도 함께 관리합니다. |
+| **요청·업무 처리** | 배정, 처리, 보류, 해결과 작업 시간을 기록합니다. 전화 요청과 IT팀 자체 업무도 함께 관리합니다. 목록 위의 숫자를 누르면 바로 그 목록이 됩니다. |
+| **대화창** | 요청을 떠나지 않고 직원과 대화합니다. 사진을 바로 보고, 쓰던 글이 남고, 새 말이 바로 뜹니다. 내부 메모는 모양부터 다르고 직원에게는 서버가 보내지 않습니다. |
+| **동료에게 묻기** | 막히면 요청 안에서 동료에게 묻습니다. 답은 답한 사람의 실적으로 셉니다. |
+| **자리 배치도** | 층마다 누가 어떤 장비와 IP로 앉아 있는지 보고, 이름·부서·IP·장비로 자리를 찾습니다. |
+| **휴대폰** | IT팀이 자리를 비워도 접수 확인, 배정, 대화, 완료까지 한 손으로 합니다. |
 | **장비 대장** | PC·노트북·프린터·서버·네트워크 장비의 지급, 회수, 이력을 남기고 CSV로 한꺼번에 등록합니다. |
 | **IP·VLAN·서브넷 대장** | 주소 맵과 빈 IP 추천을 제공합니다. 중복 IP와 서브넷 겹침은 데이터베이스가 막습니다. 대장에 등록된 데이터 기준이며 실제 네트워크를 탐지하지 않습니다. |
 | **대시보드와 보고서** | 모든 숫자에서 근거 목록을 열 수 있고, 같은 계산으로 Excel·CSV·PDF를 만듭니다. |
 | **함께 쓰기** | 같은 장비·IP·요청을 여러 명이 고치면 먼저 저장된 내용을 알려 주고, 모르고 덮어쓰지 않게 합니다. |
 | **권한과 감사 로그** | IT 담당자·팀장·관리자의 권한을 서버에서 검사합니다. 감사 로그는 수정하거나 지울 수 없습니다. |
-| **화면 4모드와 한국어/English** | Ember와 클래식 레이아웃을 라이트·다크로 바꿔 씁니다. |
+| **디자인 네 가지와 한국어/English** | Ember, 클래식, 아레나, 한 화면을 밝게·어둡게 바꿔 씁니다. |
 | **운영 도구** | 설치, 실패하면 되돌아가는 업그레이드, 매일 백업, 복원 시험, 점검 명령 `itoc doctor`를 제공합니다. |
 
 ## 요청이 처리되는 흐름
@@ -44,7 +48,7 @@ flowchart LR
   D -->|부품·외부 대기| H["보류"]
   H --> D
   D --> E["해결<br>처리 결과 기록"]
-  E -->|직원 확인 또는 7일 경과| F["종결"]
+  E -->|직원 확인 또는 7일 경과(바꿀 수 있음)| F["종결"]
   E -->|다시 발생| D
   F --> G["대시보드·보고서"]
 ```
@@ -56,7 +60,11 @@ flowchart LR
 <table>
   <tr>
     <td width="50%" align="center"><img src="docs/images/intake.webp" alt="직원이 로그인 없이 쓰는 IT 지원 요청 양식"><br><b>직원 접수</b> — 로그인 없이 다섯 항목</td>
-    <td width="50%" align="center"><img src="docs/images/requests.webp" alt="상태·우선순위·담당자로 거르는 요청·업무 목록"><br><b>요청·업무 목록</b> — 빠른 보기와 필터</td>
+    <td width="50%" align="center"><img src="docs/images/requests.webp" alt="상태·우선순위·담당자로 거르는 요청·업무 목록"><br><b>요청·업무 목록</b> — 숫자를 누르면 그 목록</td>
+  </tr>
+  <tr>
+    <td width="50%" align="center"><img src="docs/images/chat.webp" alt="요청 위에 떠 있는 대화창. 직원에게 보낸 말은 둥근 말풍선, 내부 메모는 점선 쪽지"><br><b>대화창</b> — 옮기고 크기를 바꾸고, 메모는 모양부터 다르게</td>
+    <td width="50%" align="center"><img src="docs/images/seats.webp" alt="한 층의 자리마다 직원과 IP가 적힌 배치도와 고른 자리의 장비"><br><b>자리 배치도</b> — 이름·부서·IP·장비로 찾기</td>
   </tr>
   <tr>
     <td width="50%" align="center"><img src="docs/images/request-detail.webp" alt="처리 상태, 내부 메모, 작업 시간, 요청자 정보가 있는 요청 상세"><br><b>요청 상세</b> — 처리·대화·작업 시간</td>
@@ -70,9 +78,20 @@ flowchart LR
     <td width="50%" align="center"><img src="docs/images/dashboard-ember-dark.webp" alt="Ember 다크 모드의 관리자 대시보드"><br><b>Ember 다크</b></td>
     <td width="50%" align="center"><img src="docs/images/dashboard-classic-light.webp" alt="클래식 라이트 모드의 관리자 대시보드"><br><b>클래식 라이트</b></td>
   </tr>
+  <tr>
+    <td width="50%" align="center"><img src="docs/images/dashboard-arena-dark.webp" alt="아레나 다크 모드의 관리자 대시보드"><br><b>아레나 다크</b></td>
+    <td width="50%" align="center"><img src="docs/images/dashboard-dense-light.webp" alt="한 화면 라이트 모드의 관리자 대시보드"><br><b>한 화면 라이트</b> — 한눈에 더 많이</td>
+  </tr>
 </table>
 
-예시 데이터로 실행해 찍은 실제 화면입니다(v1.0.0에서 촬영, v1.1.1에서도 배치는 같습니다). IP는 예시용 사설 대역입니다.
+<p align="center">
+  <img src="docs/images/phone-list.webp" width="30%" alt="휴대폰의 요청 목록과 아래쪽 메뉴">
+  <img src="docs/images/phone-detail.webp" width="30%" alt="휴대폰의 요청 상세. 대화창, 보류, 해결 버튼이 아래에 모여 있음">
+  <img src="docs/images/phone-chat.webp" width="30%" alt="휴대폰에서 화면 전체를 쓰는 대화창"><br>
+  <b>휴대폰</b> — 접수 확인, 배정, 대화, 완료까지 한 손으로
+</p>
+
+예시 데이터로 실행해 찍은 v1.2.0의 실제 화면입니다. IP는 예시용 사설 대역입니다.
 
 ## 시스템 구조
 
@@ -114,13 +133,13 @@ docs              설계·운영·학습 문서
 
 ```bash
 sudo apt update && sudo apt install -y git
-git clone --branch v1.1.1 https://github.com/hacknyang-back/IT-Operations-Center-ITOC.git ~/itoc
+git clone --branch v1.2.0 https://github.com/hacknyang-back/IT-Operations-Center-ITOC.git ~/itoc
 cd ~/itoc
 sudo bash scripts/setup-dev.sh                 # Node.js, PostgreSQL, nginx 등 준비. 방화벽(ufw)을 켠다
 pnpm install
 pnpm exec playwright install chromium          # PDF 보고서용
-scripts/release/build.sh                       # dist/itoc-1.1.1.tar.gz 생성
-sudo bash deploy/install.sh dist/itoc-1.1.1.tar.gz   # 예시 데이터로 시작. 빈 상태는 끝에 --empty
+scripts/release/build.sh                       # dist/itoc-1.2.0.tar.gz 생성
+sudo bash deploy/install.sh dist/itoc-1.2.0.tar.gz   # 예시 데이터로 시작. 빈 상태는 끝에 --empty
 ```
 
 설치가 끝나면 `https://<서버 IP>`로 접속합니다. 처음 로그인할 아이디는 `admin`이고, 비밀번호는 설치할 때 무작위로 만들어집니다.
@@ -165,12 +184,13 @@ Claude CLI로 이어서 개발하기: `cd ~/itoc && claude`를 실행하고 "PRO
 
 | 검사 | 판정 | 확인한 코드 |
 |---|---|---|
-| 타입 검사, 단위·API 테스트 278개, 브라우저 시험 36개(두 사람이 동시에 쓰는 시험 포함) | PASS | v1.1.1 (2026-12-23) |
-| 설치·업그레이드·롤백·백업·복원 예행(임시 환경) | PASS | v1.1.1 (2026-12-23) |
-| 전체 화면 감사(접근성·폭·언어, 876회 방문) | PASS | v1.1.1 (2026-12-23) |
-| 동시 사용자 부하 시험: 10명 10분, 30명 5분 | PASS | v1.1.0 (2026-12-23) |
-| 보안 점검 15개 분야 중 9개(패키지, 비밀정보, ZAP, 권한, 입력, 세션 등) | PASS | v1.1.1 (2026-12-23) |
-| 나머지 6개 분야(정적 분석, 악성코드, 운영 서버의 포트·격리·설치 파일·HTTPS·백업) | BLOCKED | 시험 환경에서 실행할 수 없음. 마지막 PASS는 `6392710` (2026-12-17) |
+| 타입 검사, 단위·API 테스트 320개, 브라우저 시험 48개(두 사람이 동시에 쓰는 시험 포함) | PASS | v1.2.0 (2026-12-25) |
+| 설치·업그레이드·롤백·백업·복원 예행(임시 환경) | PASS | v1.2.0 (2026-12-25) |
+| 전체 화면 감사(접근성·폭·언어, 1,020회 방문) | PASS | v1.2.0 (2026-12-25) |
+| 동시 사용자 부하 시험: 10명 10분 | PASS | v1.2.0 (2026-12-25) |
+| 동시 사용자 부하 시험: 30명 5분 | PASS | v1.1.0 (2026-12-23) |
+| 보안 점검 15개 분야 중 10개(정적 분석, 패키지, 비밀정보, ZAP, 권한, 입력, 세션 등) | PASS | v1.2.0 (2026-12-25) |
+| 나머지 5개 분야(운영 서버의 첨부 악성코드·포트·격리·설치 파일·HTTPS·백업) | BLOCKED, NOT TESTED | ITOC가 설치된 운영 서버와 root 권한이 있어야 함. 마지막 PASS는 `6392710` (2026-12-17) |
 
 앱의 보안 검증 화면(`/trust`)에도 같은 결과가 그대로 나옵니다. 사람이 직접 확인할 것은 [docs/TO_VERIFY.md](docs/TO_VERIFY.md)에 모았습니다.
 
@@ -178,7 +198,7 @@ Claude CLI로 이어서 개발하기: `cd ~/itoc && claude`를 실행하고 "PRO
 
 ## 다운로드와 라이선스
 
-- **받기**: [v1.1.1 Release](https://github.com/hacknyang-back/IT-Operations-Center-ITOC/releases/tag/v1.1.1) — 소스 묶음과 SHA-256 체크섬. 설치는 위의 `git clone` 방법을 씁니다.
+- **받기**: [v1.2.0 Release](https://github.com/hacknyang-back/IT-Operations-Center-ITOC/releases/tag/v1.2.0) — 소스 묶음과 SHA-256 체크섬. 설치는 위의 `git clone` 방법을 씁니다.
 - **라이선스**: [Apache License 2.0](LICENSE). 포함된 공통 디자인과 글꼴의 라이선스는 [NOTICE](NOTICE)에 있습니다.
 - **저작권**: Copyright 2026 HackNyang
 
@@ -188,5 +208,5 @@ Claude CLI로 이어서 개발하기: `cd ~/itoc && claude`를 실행하고 "PRO
 | [학생 프로젝트 안내서](docs/STUDENT_PROJECT_GUIDE.md) | 학습 순서, 포트폴리오, 면접 |
 | [설계](docs/DESIGN.md) · [결정 기록](docs/DECISIONS.md) | 데이터 구조, 권한, 지표와 그렇게 정한 이유 |
 | [직접 확인할 것](docs/TO_VERIFY.md) | 자동 시험으로 확인하지 못한 것과 알려진 한계 |
-| [기능 목록](docs/FEATURE_INVENTORY.md) | 기능별 화면·API·테스트 |
+| [기능 목록](docs/FEATURE_INVENTORY.md) · [편의 기능 표](docs/CONVENIENCE.md) | 기능별 화면·API·테스트, 편의 기능을 넣거나 넣지 않은 까닭 |
 | [변경 기록](CHANGELOG.md) · [프로젝트 상태](PROJECT_STATUS.md) · [개발 기록](DEV_LOG.md) | 릴리스 내용과 개발 과정 |
