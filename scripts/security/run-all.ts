@@ -291,7 +291,7 @@ async function zapScan(): Promise<Result> {
   const zap: ChildProcess = spawn(
     join(dir, 'zap.sh'),
     [
-      '-Xmx1g',
+      '-Xmx2g', // 1g에서는 세 번째 역할에서 메모리 98%가 되어 ZAP이 스스로 꺼졌다.
       '-daemon',
       '-silent',
       '-dir',
