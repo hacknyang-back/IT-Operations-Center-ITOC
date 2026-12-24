@@ -1,12 +1,17 @@
-# 프로젝트 상태 — 2026-12-23 · 버전 1.1.1
+# 프로젝트 상태 — 2026-12-24 · 버전 1.2.0
+
+## v1.2.0 릴리스
+
+매일 쓰는 사람이 편하도록 대화창, 동료에게 묻기, 실시간 알림, 자리 배치도, 휴대폰 메뉴, 디자인 네 가지를 더했다. DB에는 테이블 3개와 빈 칸이 추가되고 지우는 것은 없다. 기능 표는 [docs/CONVENIENCE.md](docs/CONVENIENCE.md), 내용은 [CHANGELOG.md](CHANGELOG.md), 결과는 [VERIFICATION.md](VERIFICATION.md)의 v1.2.0 기록.
+
+- **다음에 할 일**: 운영 서버를 v1.2.0으로 바로 올린다. 방법과 사람이 직접 확인할 것은 [docs/TO_VERIFY.md](docs/TO_VERIFY.md)에 있다(2027년 2~3월 실사용 시험 때).
+- 예정된 개발은 없다.
 
 ## v1.1.1 릴리스
 
 v1.1.0까지의 코드를 공개된 보안 점검 도구로 다시 살펴보고, 확인된 약점 20건(중간 2, 낮음 18)을 모두 고쳤다. DB에는 빈 칸(NULL 허용) 하나가 추가된다. 내용은 [CHANGELOG.md](CHANGELOG.md), 결과는 [VERIFICATION.md](VERIFICATION.md)의 v1.1.1 기록.
 
-- **다음에 할 일**: 사람이 직접 확인할 것은 [docs/TO_VERIFY.md](docs/TO_VERIFY.md)에 모았다(2027년 2~3월 실사용 시험 때). 운영 서버는 아직 v1.0.0이며 v1.1.1로 바로 올린다. 방법도 거기에 있다.
 - 약점마다 무엇이 문제였고 어떻게 고쳤는지는 [보안 점검 기록](docs/security/2026-12-23-cloudflare-security-audit.md)에 있다.
-- 예정된 개발은 없다.
 
 ## v1.1.0 릴리스
 
@@ -37,6 +42,7 @@ HackNyang ITOC v1.0.0 — Atlas. 리눅스·네트워크·데이터베이스를 
 - [x] 7. 릴리스 v1.0.0 — 2026-12-17. 부하 시험과 기능 전수 실측은 하지 않음(NOT TESTED)
 - [x] 릴리스 v1.1.0 — 2026-12-23. 동시 작업 결함 수정, 부하 시험, 화면 감사와 보안 점검 다시 실행
 - [x] 릴리스 v1.1.1 — 2026-12-23. 보안 점검 도구로 찾은 약점 20건 수정
+- [x] 릴리스 v1.2.0 — 2026-12-24. 편의 기능(대화창, 동료에게 묻기, 실시간 알림, 자리 배치도, 휴대폰, 디자인 네 가지)
 
 각 Phase의 내용과 종료 조건은 `docs/MASTER_PROMPT.md` 6절, 검증 결과는 `VERIFICATION.md`.
 
@@ -58,7 +64,10 @@ HackNyang ITOC v1.0.0 — Atlas. 리눅스·네트워크·데이터베이스를 
 예정된 작업은 없다. 새 화면은 `apps/web/src/lib/nav.ts`의 `NAV`, i18n 파일 두 개(ko·en), `scripts/ui-audit.ts`의 `ROUTES`에 함께 등록한다.
 
 ### 개발 메모
-- 다음에 코드를 바꿀 때 `scripts/security/trust.test.ts`의 내부 IP 검사도 고친다. 세 자리 버전 번호(`10.28.0`)를 10.x 대역의 IP로 잘못 본다. v1.1.1에서는 점검한 코드 커밋을 그대로 두려고 결과 파일의 도구 이름만 `pnpm audit 10.28`로 줄였다
+- 실시간 알림(`modules/events`, 화면은 `lib/live.ts`)은 DB 트리거가 커밋된 뒤 보내는 신호를 받아 "바뀌었다"만 전한다. 새 테이블의 변경을 바로 보이게 하려면 마이그레이션에 트리거를 더한다. 직원에게 가는 신호는 직원이 볼 수 있는 변경에만 건다(내부 메모와 피드백은 신호도 보내지 않는다).
+- 두 사람 시험에서 "늦게 알게 되는" 상황이 필요하면 `e2e/together.spec.ts`의 `withoutLive(page)`로 그 탭의 실시간 연결을 막는다. 그러지 않으면 화면이 먼저 새로 고쳐진다.
+- E2E에서 직원으로 접수할 때는 시험마다 다른 이름을 쓴다. 한 이름과 한 주소에서 잇달아 접수하는 수에 한도가 있다.
+- 자리를 바꾸는 저장은 `lockSeats`를 가장 먼저 부른다. 숫자를 보여 주는 조회도 `visibleTickets`를 건다. 숨긴 요청은 건수로도 드러나면 안 된다.
 - 직원 세션(`intake/access.ts`)은 토큰 하나가 요청 하나만 연다. 시험은 `apps/api/test/intake.test.ts`에 있다. 담당자·역할·사용 여부를 바꾸는 기능을 더하면 `revokeAccessCodes`를, 직원을 퇴사 처리하는 기능을 더하면 `clearIdentity`를 함께 부른다.
 - 오류를 로그에 남길 때는 `req.log.error(err, '설명')`처럼 오류를 첫 인자로 준다. `lib/logger.ts`가 DB 오류의 값을 뺀다.
 - 부하 시험과 ZAP은 한 주소에서 보내므로 `RATE_LIMIT_OFF=true`로 nginx의 주소별 한도까지 끈다(`scripts/preview-nginx.sh`). E2E와 화면 감사는 한도를 켠 채 돈다.

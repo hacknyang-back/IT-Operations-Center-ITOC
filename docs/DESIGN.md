@@ -29,7 +29,7 @@
 | 인증 | 자체 계정 + **DB 세션 테이블** (랜덤 토큰, DB엔 SHA-256 해시 저장), **argon2id** 비밀번호 | 계정 비활성화 시 즉시 세션 폐기 가능. AD 연동은 `AuthProvider` 인터페이스로 확장 지점만 둔다. |
 | 프론트엔드 | **React 19 + Vite + TypeScript** | SPA로 충분(SEO 불필요). 빌드 산출물을 nginx가 정적 서빙. |
 | 라우팅/데이터 | **TanStack Router + TanStack Query** | 타입 안전 라우팅, 캐시. 표의 정렬·필터·페이지는 서버가 처리하므로 표 라이브러리는 쓰지 않는다. |
-| UI | **HackNyang Shared Foundation 1.0.0**(토큰·컴포넌트·공통 틀, HADS 1.0.0 포함) + Tailwind(토큰 매핑). Ember·클래식 × 라이트·다크 4모드. IT팀 화면은 공통 틀 `createShell`, 직원 화면은 상단 바만 ITOC가 그린다. 대화상자는 네이티브 `<dialog>`. 부족하면 shadcn/ui를 토큰에 연결해 추가 | 제품군 통일감, 라이트/다크·교육형 컴포넌트 기본 제공. 폰트는 Pretendard·JetBrains Mono **자체 호스팅**. |
+| UI | **HackNyang Shared Foundation 1.3.0**(토큰·컴포넌트·공통 틀, HADS 1.0.0 포함) + Tailwind(토큰 매핑). Ember·클래식·아레나·한 화면 × 라이트·다크 8모드. IT팀 화면은 공통 틀 `createShell`, 직원 화면은 상단 바만 ITOC가 그린다. 대화상자는 네이티브 `<dialog>`. 부족하면 shadcn/ui를 토큰에 연결해 추가 | 제품군 통일감, 라이트/다크·교육형 컴포넌트 기본 제공. 폰트는 Pretendard·JetBrains Mono **자체 호스팅**. |
 | i18n | **react-i18next** (ko/en) | 서버 오류는 코드 + 두 언어 메시지(`packages/shared/errors.ts`). |
 | 보안 점검 | Semgrep, eslint-plugin-security, pnpm audit, OSV-Scanner, Gitleaks, OWASP ZAP, ClamAV, systemd-analyze security, sslscan | 세부 기준은 `QUALITY_GATES.md` 3절. Phase 6. |
 | UI 감사 | **Playwright + axe-core** | 1440/768/390 × 라이트/다크 × ko/en. Phase 1.5부터. |
@@ -98,6 +98,10 @@ API 모듈(도메인): `auth`, `intake`(로그인 없는 직원 접수), `ticket
 | 다른 요청 조회 | ❌(404) | ✅ (민감 요청은 배정자·팀장·관리자만. 대신 등록한 담당자는 배정되기 전까지) | ✅ | ✅ |
 | 배정·상태변경·작업시간 기록 | ❌ | ✅ | ✅ | ✅ |
 | 내부 메모(비공개 댓글) 열람 | ❌ | ✅ | ✅ | ✅ |
+| 동료에게 묻기 | ❌ | 담당 요청에서 묻기, 자기가 주고받은 것만 보기 | 같음 + 모두 보기 | 같음 + 모두 보기 |
+| 내가 쓴 말·메모·첨부 지우기 | 자기 것 | 자기 것 | 자기 것 | 자기 것 |
+| 자리 배치도 보기 | ❌ | ✅ | ✅ | ✅ |
+| 자리 배치도 고치기, 자동 종결 시간 정하기 | ❌ | ❌ | ❌ | ✅ |
 | 자체 업무 등록 | ❌ | ✅ | ✅ | ✅ |
 | 본인 확인 기록·확인코드 재발급 | ❌ | ✅ | ✅ | ✅ |
 | 직원 대장 | ❌ | ✅ (조회) | ✅ (조회) | ✅ CRUD |
@@ -140,7 +144,7 @@ NEW ─배정─▶ ASSIGNED ─착수─▶ IN_PROGRESS ⇄ ON_HOLD(사유 필�
                                   │
                                 해결(조치내용 필수)
                                   ▼
-                              RESOLVED ─요청자 확인 / 7일 무응답 자동─▶ CLOSED
+                              RESOLVED ─요청자 확인 / 무응답 자동(기본 7일)─▶ CLOSED
                                   │
                          재오픈(사유 필수, reopen_count+1) ─▶ IN_PROGRESS
 ```
@@ -518,6 +522,35 @@ ALTER TABLE users ADD COLUMN theme  text NOT NULL DEFAULT 'system' CHECK (theme 
 ```
 목표시간은 `sla_targets`가 유일한 원천이므로 `app_settings`에 두지 않는다. 시드를 실행하면 `data_mode`가 `SAMPLE`이 된다.
 
+#### 대화·동료에게 묻기·자리·자동 종결 (마이그레이션 0008, 0009)
+
+더하기만 하고 지우는 것은 없다. v1.1.1로 되돌려도 옛 코드가 그대로 돈다.
+
+```sql
+CREATE TABLE ticket_feedback (         -- 담당자가 동료에게 묻고 답을 받는다. 직원 API는 이 표를 읽지 않는다
+  id bigserial PRIMARY KEY, ticket_id bigint NOT NULL REFERENCES tickets(id) ON DELETE CASCADE,
+  asked_by int NOT NULL REFERENCES users(id), asked_to int NOT NULL REFERENCES users(id),
+  question text NOT NULL, answer text, answered_at timestamptz,   -- 둘 다 있거나 둘 다 없다
+  created_at timestamptz NOT NULL DEFAULT now(), CHECK (asked_by <> asked_to)
+);
+CREATE TABLE ticket_reads (            -- 이 사람이 이 요청의 대화를 어디까지 보았는지
+  user_id int REFERENCES users(id) ON DELETE CASCADE, ticket_id bigint REFERENCES tickets(id) ON DELETE CASCADE,
+  read_at timestamptz NOT NULL, PRIMARY KEY (user_id, ticket_id)
+);
+CREATE TABLE seats (                   -- 구역(locations) 안의 12×10칸. 부서·장비·IP는 대장에서 읽는다
+  id serial PRIMARY KEY, location_id int NOT NULL REFERENCES locations(id), label text NOT NULL,
+  x int NOT NULL, y int NOT NULL,      -- 한 칸에 하나
+  employee_id int UNIQUE REFERENCES employees(id),   -- 한 사람은 한 자리
+  asset_id int UNIQUE REFERENCES assets(id),         -- 사람에게 지급하지 않은 장비(프린터 등)
+  version int NOT NULL DEFAULT 1, UNIQUE (location_id, label), UNIQUE (location_id, x, y)
+);
+ALTER TABLE app_settings  ADD COLUMN auto_close_hours int NOT NULL DEFAULT 168 CHECK (auto_close_hours BETWEEN 1 AND 720);
+ALTER TABLE tickets       ADD COLUMN auto_close_at timestamptz;  -- 해결한 순간 트리거가 정한다. 설정을 바꿔도 그대로다
+ALTER TABLE notifications ADD COLUMN detail text;                -- 새 알림 종류. 옛 코드는 type만 읽는다
+```
+
+바뀐 것을 알리는 트리거는 커밋될 때 `pg_notify('itoc_changes', …)`로 표와 번호만 보낸다(9절).
+
 ### 6.7 관계 요약 (통합 시나리오 경로)
 
 ```
@@ -582,7 +615,7 @@ employees(직원) ─requester─▶ tickets ◀─ticket_assets─▶ assets �
 | 역할 | 화면 |
 |---|---|
 | 직원(로그인 없음) | 요청 접수 `/`(위치·부서·이름·내선·문제 내용, 나머지는 추가 정보, 같은 화면에 이 브라우저가 기억하는 요청) · 진행 조회 `/lookup`(요청번호 + 확인코드) · 요청 상세(단계 표시, 답글, 완료 확인/재오픈) |
-| 담당자 | 운영 콘솔: 접수함(미배정·내 업무·지연 탭, 키보드 단축키), 요청 상세 우측 패널에 연결 자산·IP·과거 장애 이력, 작업 시간 입력, 전화·구두 요청 대리 등록, 자체 업무 등록 |
+| 담당자 | 운영 콘솔: 접수함(상태별 숫자 카드, 내 담당만·지연, 키보드 단축키), 떠 있는 대화창, 동료에게 묻기 `/feedback`, 자리 배치도 `/seats`, 요청 상세 우측 패널에 연결 자산·IP·과거 장애 이력, 작업 시간 입력, 전화·구두 요청 대리 등록, 자체 업무 등록 |
 | 팀장 | 대시보드(오늘/주간 KPI, 담당자 4명 레인, 지연 목록, 유형 분포, 반복 장애, 자산·IP 요약, 중복 IP 경고) · 보고서 빌더(기간/담당자/부서/유형 → 미리보기 → xlsx/csv/pdf) |
 | 관리자 | 자산 대장(필터·일괄 가져오기 CSV·지급/반납·이력 탭) · 네트워크(서브넷 트리 → IP 그리드 맵, 빈 IP 추천, 할당 폼) · 사용자/권한 · 감사 로그 · 보안 검증(Security & Trust) |
 | 공개(로그인 전) | 직원 접수 화면 · IT팀 로그인 · `/trust`(Security & Trust 요약, 민감 정보 없음) |
@@ -597,6 +630,7 @@ employees(직원) ─requester─▶ tickets ◀─ticket_assets─▶ assets �
 - 수정 요청은 `version`을 함께 보내고 불일치 시 **409 CONFLICT** (다른 사용자가 먼저 수정). 화면은 창을 열 때 본 `version`을 붙들고, 그 사이 바뀌면 저장하기 전에 알린다. 자동으로 합치지 않는다.
 - 교착(40P01)·직렬화 실패(40001)는 `db.transaction`이 다시 실행한다. 잠금을 5초 넘게 기다리거나 DB 연결이 모자라면 **503 BUSY**.
 - 조회한 뒤 저장하는 규칙(같은 이름의 접수 제한, 부서 이름)은 `pg_advisory_xact_lock`으로 같은 이름끼리 줄을 세운다. 권한과 확인코드는 행 잠금을 얻은 뒤 다시 확인한다.
+- **바뀐 것 알리기(SSE)**: `GET /api/events`(IT팀), `GET /api/intake/events`(직원, 이 브라우저가 연 요청이 있을 때만). API 하나가 PostgreSQL `LISTEN` 연결 하나로 듣고 화면마다 나눠 준다. 신호에는 `event: change`만 있고 내용은 없다. 화면은 권한을 검사하는 API로 다시 읽는다. 내부 메모와 동료에게 묻기는 직원 화면에 신호도 보내지 않는다. 로그아웃, 역할 변경, 사용 중지, 확인코드 재발급이면 곧바로 끊고, 25초마다 로그인이 그대로인지 다시 본다. 한도는 IT팀 100개(한 로그인에 6개), 직원 150개(브라우저 하나에 20개), nginx는 주소 하나에 60개. 넘거나 끊기면 화면이 예전처럼 정해진 간격으로 묻는다.
 - 오류 형식: `{ error: { code, message, details? } }`. 서버의 message는 한국어이고, 화면은 같은 표(`packages/shared/errors.ts`)에서 코드로 현재 언어 문구를 고른다.
 - `GET /api/health` 응답에 `version`, `commit`, `dataMode` 포함(Security & Trust 빌드 불일치 경고, 예시 데이터 배지용).
 - 로그인 없이 열리는 API는 `POST /api/auth/login`, `GET /api/health`와 직원 접수 `/api/intake/*`(`config.access: 'requester'`)뿐이다. Security & Trust는 API가 아니라 정적 파일 `/security-trust.json`이다(아래 Security & Trust 항목). 접수 API 중 요청 내용을 주는 것은 확인코드로 연 세션이 있어야 하며, 없으면 404다. `authz.matrix.test.ts`가 이 목록을 고정한다. 로그아웃과 `GET /api/auth/me`(세션 조회)는 로그인이 필요하며 세션이 없으면 401이다.
@@ -653,7 +687,8 @@ employees(직원) ─requester─▶ tickets ◀─ticket_assets─▶ assets �
 ---
 
 ## 변경 기록
-- v1.9 (2026-12-23): 보안 점검 결과 반영(v1.1.1). 요청마다 다른 직원 세션, 임시 비밀번호 기한, 첨부·답글·nginx 한도, 확인코드 무효화, 복원 규칙. 마이그레이션 0007은 빈 칸(NULL 허용) 하나만 추가
+
+- v2.0 (2026-12-24): 대화창·동료에게 묻기·자리 배치도·실시간 알림(SSE)·자동 종결 시간 설정, 공통 디자인 1.3.0. 마이그레이션 0008·0009는 더하기만 한다. 기능별 까닭은 `docs/CONVENIENCE.md`- v1.9 (2026-12-23): 보안 점검 결과 반영(v1.1.1). 요청마다 다른 직원 세션, 임시 비밀번호 기한, 첨부·답글·nginx 한도, 확인코드 무효화, 복원 규칙. 마이그레이션 0007은 빈 칸(NULL 허용) 하나만 추가
 - v1.8 (2026-12-23): 여러 명이 동시에 쓸 때의 규칙(다시 실행, 503 BUSY, 줄 세우기, 저장 전 알림) 추가. DB 구조는 바뀌지 않음
 - v1.7 (2026-12-17): HackNyang Shared Foundation 1.0.0 적용, 화면 4모드(사용자 지시). 레이아웃 선택은 브라우저에만 저장해 DB·API는 바뀌지 않음
 - v1.6 (2026-12-17): 직원 접수를 위치·부서·이름·내선·문제 내용 5개 항목으로 확정(사용자 지시). 사번은 선택. 마이그레이션 0006은 빈 칸(NULL 허용) 하나만 추가

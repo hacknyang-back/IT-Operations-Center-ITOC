@@ -2,7 +2,7 @@
 
 구현된 기능만 등록한다. 실측은 실제 앱을 브라우저로 직접 조작해 확인한 것으로, 자동 테스트와 따로 센다. 지금까지의 실측은 시험 DB(`itoc_test`)의 예시 데이터로 했고, 적힌 커밋 시점의 결과다. Phase 7에서 최종 커밋으로 전수 실측한다.
 
-요약(2026-12-23): 기능 48개 중 27개 실측 PASS, 21개 NOT TESTED. 자동 테스트는 화면·API 기능 41개에 모두 있고, 운영 기능 4개는 예행 스크립트로 확인한다.
+요약(2026-12-24): 기능 54개 중 27개 실측 PASS, 27개 NOT TESTED. 자동 테스트는 화면·API 기능 47개에 모두 있고, 운영 기능 4개는 예행 스크립트로 확인한다.
 
 | ID | 기능 | 역할 | 화면 경로 | API | 자동 테스트 | 실측 판정 | 날짜·커밋 | 비고 |
 |---|---|---|---|---|---|---|---|---|
@@ -12,13 +12,13 @@
 | F-AUTH-04 | 첫 로그인 비밀번호 변경 강제 | IT팀 | /change-password | 다른 API는 403 | authz.matrix.test.ts, e2e/auth.spec.ts | NOT TESTED |  |  |
 | F-AUTH-05 | 5회 실패 시 10분 잠금, IP당 시도 제한 | IT팀 | /login | POST /api/auth/login | auth.test.ts | NOT TESTED |  |  |
 | F-UI-01 | 한국어/English, 라이트/다크 (계정에 저장) | 전체 | 상단바 | PATCH /api/auth/me | auth.test.ts, UI 감사 | PASS | 2026-12-16 · 596a26b |  |
-| F-UI-02 | 화면 레이아웃 Ember·클래식 (브라우저에 저장) | 전체 | 상단바 | 없음 | e2e/look.spec.ts | PASS | 2026-12-17 · ee345b0 | 개발 DB의 예시 데이터 |
+| F-UI-02 | 디자인 네 가지 Ember·클래식·아레나·한 화면 (브라우저에 저장) | 전체 | 상단바 | 없음 | e2e/look.spec.ts | PASS | 2026-12-17 · ee345b0 | 개발 DB의 예시 데이터 |
 | F-REQ-01 | 간편 접수 (위치·부서·이름·내선·문제 내용. 선택: 사번 조회, 장비, 유형, 첨부) | 직원 | / | GET /api/intake/context, POST /api/intake/{employee,tickets} | intake.test.ts, e2e/scenarios.spec.ts | PASS | 2026-12-17 | 개발 DB에서 접수부터 종결까지 조작 |
 | F-REQ-02 | 요청번호 + 확인코드로 조회 | 직원 | /lookup, /requests/:no | POST /api/intake/access | intake.test.ts, e2e/scenarios.spec.ts | PASS | 2026-12-16 · 23e6b2d | D-1 |
 | F-REQ-03 | 같은 브라우저에서 내 요청 보기·지우기 | 직원 | / | GET·DELETE /api/intake/tickets | intake.test.ts, e2e/scenarios.spec.ts | PASS | 2026-12-16 · 23e6b2d |  |
 | F-REQ-04 | 답글·완료 확인·재오픈·취소 | 직원 | /requests/:no | POST …/comments, …/transitions | intake.test.ts, e2e/scenarios.spec.ts | PASS | 2026-12-16 · 23e6b2d |  |
 | F-REQ-05 | 중복·대량 접수 방지 | 시스템 | / | POST /api/intake/tickets | intake.test.ts | NOT TESTED |  |  |
-| F-TKT-01 | 접수함 (빠른 보기·필터·검색·정렬·키보드 이동) | IT팀 | /tickets | GET /api/tickets | tickets.test.ts, e2e/scenarios.spec.ts | PASS | 2026-12-16 · 23e6b2d |  |
+| F-TKT-01 | 접수함 (상태별 숫자 카드·필터·검색·정렬·키보드 이동) | IT팀 | /tickets | GET /api/tickets | tickets.test.ts, e2e/scenarios.spec.ts | PASS | 2026-12-16 · 23e6b2d |  |
 | F-TKT-02 | 배정·처리·보류·해결·취소 | IT팀 | /tickets/:id | POST …/assignee, …/transitions | tickets.test.ts, e2e/scenarios.spec.ts | PASS | 2026-12-16 · 23e6b2d |  |
 | F-TKT-03 | 답변·내부 메모 | IT팀 | /tickets/:id | POST …/comments | tickets.test.ts, e2e/scenarios.spec.ts | PASS | 2026-12-16 · 23e6b2d |  |
 | F-TKT-04 | 작업 시간과 증빙 파일 | IT팀 | /tickets/:id | POST …/work-logs, …/attachments | tickets.test.ts, e2e/scenarios.spec.ts | PASS | 2026-12-16 · 23e6b2d |  |
@@ -27,7 +27,13 @@
 | F-TKT-07 | 계정·권한 요청의 본인 확인 기록 | IT팀 | /tickets/:id | POST …/identity | tickets.test.ts, e2e/scenarios.spec.ts | NOT TESTED |  |  |
 | F-TKT-08 | 요청 → 장비 → IP·서브넷·VLAN, 과거 이력 | IT팀 | /tickets/:id | GET /api/tickets/:id | tickets.test.ts, e2e/scenarios.spec.ts | PASS | 2026-12-16 · 8a1c9d4 |  |
 | F-TKT-09 | 비슷한 해결 사례 제안 | IT팀 | /tickets/:id | GET …/similar | tickets.test.ts | NOT TESTED |  |  |
-| F-TKT-10 | 7일 무응답 자동 종결 | 시스템 | 없음 | 없음 | tickets.test.ts | NOT TESTED |  |  |
+| F-TKT-10 | 무응답 자동 종결 (기본 7일, 관리자가 1시간~30일로 바꿈) | 시스템·관리자 | /users | GET·PATCH /api/settings | tickets.test.ts, e2e/convenience.spec.ts | NOT TESTED |  |  |
+| F-TKT-11 | 떠 있는 대화창, 사진 확대·원본, 쓰던 글 보존, 안 읽은 수, 내 말 지우기 | IT팀 | /tickets/:id | POST …/read, DELETE /api/{comments,attachments}/:id | chat.test.ts, e2e/convenience.spec.ts | NOT TESTED |  | 화면은 2026-12-24에 브라우저로 확인 |
+| F-TKT-12 | 동료에게 묻기, 내게 온 부탁, 주고받은 이력 | IT팀 | /feedback, /tickets/:id | GET /api/feedback, POST …/feedback, …/answer | chat.test.ts, e2e/convenience.spec.ts | NOT TESTED |  |  |
+| F-SEAT-01 | 자리 배치도 (찾기, 요청에서 이동, 끌기·키보드로 고치기) | IT팀·관리자 | /seats | /api/seats | seats.test.ts, e2e/convenience.spec.ts | NOT TESTED |  | 대장에 등록된 자료 기준 |
+| F-SYS-04 | 바뀐 것을 바로 알림 (SSE, 끊기면 다시 잇기) | 전체 | 모든 화면 | GET /api/events, /api/intake/events | events.test.ts, e2e/convenience.spec.ts | NOT TESTED |  |  |
+| F-UI-03 | 휴대폰 아래쪽 메뉴와 처리 버튼 (320·360·390px) | IT팀 | 모든 화면 | 없음 | e2e/convenience.spec.ts | NOT TESTED |  | 실제 휴대폰은 TO_VERIFY |
+| F-REQ-06 | 공용 PC에서 조회 끝내기 | 직원 | 직원 화면 위쪽 | DELETE /api/intake/tickets | intake.test.ts, e2e/convenience.spec.ts | NOT TESTED |  |  |
 | F-NTF-01 | 앱 내 알림 | IT팀 | /notifications | GET /api/notifications | tickets.test.ts | NOT TESTED |  |  |
 | F-AST-01 | 장비 목록·검색·필터·CSV 내려받기 | IT팀 | /assets | GET /api/assets, …/export | assets.test.ts | PASS | 2026-12-16 · 69f3afe |  |
 | F-AST-02 | 장비 등록·수정 | 관리자 | /assets/new, /assets/:id | POST·PATCH /api/assets | assets.test.ts, e2e/scenarios.spec.ts | PASS | 2026-12-16 · 69f3afe |  |
@@ -71,3 +77,10 @@
 | D-10 | 낮음 | 다른 탭에서 권한이 다른 사람으로 로그인하면 열어 둔 탭이 "권한 없음"만 되풀이하고, 요청 첨부는 계속 실패함 | 독립 검토 | `9cf7f48` |
 | D-11 | 낮음 | 잘리거나 깨진 첨부 요청에 500 오류로 답함 | 보안 점검 04(ZAP) | `fd813a0` |
 | D-12 | 중간 | v1.1.0까지의 코드에서 찾은 보안 약점 20건(중간 2, 낮음 18). 내용은 [점검 기록](security/2026-12-23-cloudflare-security-audit.md) | Cloudflare security-audit 스킬 | `d5310fb`..`69da8d8` |
+| D-13 | 중간 | 다른 탭에서 로그아웃하면 열어 둔 탭이 곧바로 로그인 화면으로 가 쓰던 내용이 사라짐(v1.2.0 개발 중, 공개 전) | 두 탭 E2E | `7e04379` |
+| D-14 | 낮음 | 로그인이 끝난 뒤 큰 첨부를 올리면 까닭(401) 대신 502가 나감(nginx 1.18) | E2E | `feff162` |
+| D-15 | 중간 | 담당자가 바뀐 뒤 동료가 답하면, 더는 볼 수 없는 옛 담당자에게 알림이 가고 새 담당자에게는 가지 않음(v1.2.0 개발 중, 공개 전) | 독립 검토 | `72ac830` |
+| D-16 | 낮음 | 직원의 답글 한도가 내부 메모까지 세어, 한도에 걸린 때로 메모가 몇 개인지 짐작할 수 있음(v1.1.1) | 독립 검토 | `72ac830` |
+| D-17 | 낮음 | 담당자가 보는 동료의 업무량에, 자기는 볼 수 없는 민감 요청이 섞여 셈 | 독립 검토 | `72ac830` |
+| D-18 | 낮음 | v1.1.1에서 올린 첨부가 마지막 메시지면 보아도 안 읽음으로 남음, 직원과 자리를 동시에 고치면 1초 안팎 기다림(공개 전) | 독립 검토 | `72ac830` |
+| D-19 | 낮음 | 자리 배치도의 자리 버튼에서 화면 낭독기가 읽는 이름에 IP가 빠지고, 영어 화면에서 구역 이름이 번역될 수 있음(공개 전) | 전체 화면 감사 | `762d38b` |

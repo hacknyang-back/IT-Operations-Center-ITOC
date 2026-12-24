@@ -134,6 +134,24 @@
       },
       "commit": "69da8d8",
       "retest": "PASS"
+    },
+    {
+      "severity": "LOW",
+      "text": {
+        "ko": "직원의 답글 한도가 내부 메모까지 합쳐 세어 메모의 수를 짐작할 수 있음. 내용은 보이지 않음. v1.2.0 독립 검토에서 발견",
+        "en": "The requester’s reply limit also counted internal memos, so their number could be inferred. No text was shown. Found by the independent review of v1.2.0"
+      },
+      "commit": "72ac830",
+      "retest": "PASS"
+    },
+    {
+      "severity": "LOW",
+      "text": {
+        "ko": "담당자가 보는 동료별 업무량에, 자기는 볼 수 없는 민감 요청의 건수가 섞임. 제목과 내용은 보이지 않음. v1.2.0 독립 검토에서 발견",
+        "en": "The workload an agent saw for each colleague included sensitive requests the agent may not open. No title or text was shown. Found by the independent review of v1.2.0"
+      },
+      "commit": "72ac830",
+      "retest": "PASS"
     }
   ],
   "risks": [
@@ -276,8 +294,8 @@
     },
     {
       "text": {
-        "ko": "v1.1.1을 설치한 운영 서버의 포트·프로세스 권한·HTTPS·백업·설치 파일",
-        "en": "Ports, process privileges, HTTPS, backups and installed files on a production server running v1.1.1"
+        "ko": "v1.2.0을 설치한 운영 서버의 포트·프로세스 권한·HTTPS·백업·설치 파일",
+        "en": "Ports, process privileges, HTTPS, backups and installed files on a production server running v1.2.0"
       },
       "plan": {
         "ko": "운영 서버를 올린 뒤 `scripts/security/run-all.sh 06 07 08 15`",

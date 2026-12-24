@@ -11,7 +11,7 @@ Ubuntu 22.04 VM 한 대(`guru`, `~/itoc`)가 개발 서버이자 운영 서버. 
 
 ## 고정된 기술 결정 (변경 시 DESIGN.md·DECISIONS.md 먼저 수정)
 - Node 26 LTS, pnpm workspaces: `apps/api`(Fastify 5 + Zod), `apps/web`(React 19 + Vite + TanStack Router/Query), `packages/shared`(enum·Zod·상태전이표·권한매트릭스), `packages/hacknyang-shared-foundation`(공통 디자인 원본 그대로, 수정 금지), `packages/hacknyang-design-system`(서버 PDF 글꼴용으로만 남김, 수정 금지)
-- UI: HackNyang Shared Foundation 1.0.0의 공통 틀·`.hn-*` 클래스 + Tailwind(색·글자 크기는 `--hn-*` 토큰만 연결), 브랜드 인디고 `#5B5FEF`, Ember·클래식 × 라이트·다크 4모드, 한국어/English(react-i18next), 밀도 comfortable(직원)/compact(IT)
+- UI: HackNyang Shared Foundation 1.3.0의 공통 틀·`.hn-*` 클래스 + Tailwind(색·글자 크기는 `--hn-*` 토큰만 연결), 브랜드 인디고 `#5B5FEF`, 디자인 네 가지(Ember·클래식·아레나·한 화면) × 라이트·다크 8모드, 한국어/English(react-i18next), 밀도 comfortable(직원)/compact(IT)
 - PostgreSQL 18 + Drizzle ORM. EXCLUDE·트리거·확장은 `db/migrations`의 커스텀 SQL
 - 인증: IT팀만 DB 세션 테이블 + argon2id. 직원은 요청번호 + 확인코드(`apps/api/src/modules/intake`). 사번·접속 IP는 본인 인증이 아니다. 이메일 기능 없음. 보고서: ExcelJS, PDF는 Playwright HTML→PDF
 - 테스트: Vitest(실제 PG `itoc_test`), Playwright E2E·UI 감사, k6 부하
