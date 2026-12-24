@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { LABELS, type Locale, type Metric, type Report } from '@itoc/shared';
+import { type FeedbackListItem, LABELS, type Locale, type Metric, type Report } from '@itoc/shared';
 import ExcelJS from 'exceljs';
 import { chromium } from 'playwright-core';
 import { type CsvValue, toCsv } from '../../lib/csv.ts';
@@ -9,6 +9,7 @@ import type { DetailRow } from './report.ts';
 export interface ReportFileInput {
   report: Report;
   details: DetailRow[];
+  feedback: FeedbackListItem[];
   locale: Locale;
   isSample: boolean;
 }
@@ -18,19 +19,34 @@ const seoul = (date: Date) => new Date(date.getTime() + KST);
 const stamp = (date: Date | null) =>
   date ? seoul(date).toISOString().slice(0, 16).replace('T', ' ') : '';
 
+/** 먼저 보는 것(무엇을, 누가, 어떻게, 언제)을 앞에 둔다. */
 const DETAIL_COLUMNS = [
   ['ticketNo', 16],
-  ['ticketTitle', 44],
-  ['kind', 12],
   ['category', 18],
-  ['department', 14],
-  ['requester', 12],
   ['agent', 12],
-  ['status', 12],
-  ['priority', 10],
+  ['ticketTitle', 44],
+  ['resolution', 50],
   ['createdAt', 17],
   ['resolvedAt', 17],
   ['workMinutes', 13],
+  ['status', 12],
+  ['priority', 10],
+  ['kind', 12],
+  ['department', 14],
+  ['requester', 12],
+] as const;
+/** PDF는 종이 폭이 좁아 조치 내용을 뺀다. */
+const RESOLUTION = DETAIL_COLUMNS.findIndex(([key]) => key === 'resolution');
+
+const FEEDBACK_COLUMNS = [
+  ['ticketNo', 16],
+  ['ticketTitle', 44],
+  ['askedBy', 12],
+  ['answeredBy', 12],
+  ['question', 50],
+  ['answer', 50],
+  ['askedAt', 17],
+  ['answeredAt', 17],
 ] as const;
 
 function labelsFor(locale: Locale) {
@@ -45,17 +61,18 @@ function detailCells(d: DetailRow, locale: Locale) {
   const label = labelsFor(locale);
   return [
     d.ticketNo,
-    d.title,
-    label.kind[d.kind],
     label.categoryOf(d.categoryCode, d.categoryName),
-    d.departmentName,
-    d.requesterName,
     d.assigneeName,
-    label.status[d.status],
-    label.priority[d.priority],
+    d.title,
+    d.resolution,
     d.createdAt,
     d.resolvedAt,
     d.minutes,
+    label.status[d.status],
+    label.priority[d.priority],
+    label.kind[d.kind],
+    d.departmentName,
+    d.requesterName,
   ] as const;
 }
 
@@ -140,8 +157,9 @@ const checkNames = (locale: Locale) => {
 
 // ── Excel ──
 
+/** 세 장으로 나눈다: 팀 실적(숫자), 업무 상세, 피드백 상세. */
 export async function toReportXlsx(input: ReportFileInput): Promise<Buffer> {
-  const { report, details, locale } = input;
+  const { report, details, feedback, locale } = input;
   const label = labelsFor(locale);
   const t = label.report;
   const book = new ExcelJS.Workbook();
@@ -153,27 +171,41 @@ export async function toReportXlsx(input: ReportFileInput): Promise<Buffer> {
   };
 
   // 문자열은 ExcelJS가 항상 문자열 셀로 저장하므로 '='로 시작해도 수식이 되지 않는다.
-  const summary = book.addWorksheet(t.summary);
-  summary.columns = [{ width: 26 }, { width: 26 }, { width: 14 }, { width: 12 }, { width: 70 }];
-  summary.addRow([t.title]).font = { bold: true, size: 16 };
-  for (const row of conditions(input)) summary.addRow(row);
-  for (const note of notes(input)) summary.addRow([note]);
-  summary.addRow([]);
-  bold(summary.addRow([t.metric, t.value, '', '', t.definition]));
+  const team = book.addWorksheet(t.team, { pageSetup: { orientation: 'landscape' } });
+  team.columns = [26, 14, 14, 16, 14, 60].map((width) => ({ width }));
+  team.addRow([t.title]).font = { bold: true, size: 16 };
+  for (const row of conditions(input)) team.addRow(row);
+  for (const note of notes(input)) team.addRow([note]);
+  const [agents, ...others] = breakdowns(input);
+  if (agents) {
+    const answers = report.byAgent.map((r) => r.feedbackAnswers?.value ?? 0);
+    team.addRow([]);
+    bold(team.addRow([agents.column, t.received, t.completed, t.workMinutes, t.feedbackAnswers]));
+    agents.rows.forEach((r, i) => team.addRow([r.name, ...r.values, answers[i]]));
+    team.addRow([t.total, ...agents.total, answers.reduce((n, v) => n + v, 0)]).font = {
+      bold: true,
+    };
+  }
+  team.addRow([]);
+  bold(team.addRow([t.metric, t.value, '', '', '', t.definition]));
   for (const m of Object.values(report.summary)) {
     const unit = MINUTES.includes(m.metric) ? t.minutesUnit : m.metric === 'reopenRate' ? '%' : '';
-    summary.addRow([
-      label.metric[m.metric],
-      m.value ?? '-',
-      unit,
-      '',
-      label.metricDefinition[m.metric],
-    ]);
+    const definition = label.metricDefinition[m.metric];
+    team.addRow([label.metric[m.metric], m.value ?? '-', unit, '', '', definition]);
   }
-  summary.addRow([]);
-  bold(summary.addRow([t.checks, t.metric, t.checkSum, t.checkTotal, '']));
+  for (const table of others) {
+    team.addRow([]);
+    bold(team.addRow([table.column, t.received, t.completed, t.workMinutes]));
+    for (const r of table.rows) team.addRow([r.name, ...r.values]);
+    team.addRow([t.total, ...table.total]).font = { bold: true };
+  }
+  team.addRow([]);
+  bold(team.addRow([t.day, t.received, t.completed]));
+  for (const d of report.daily) team.addRow([d.day, d.received, d.completed]);
+  team.addRow([]);
+  bold(team.addRow([t.checks, t.metric, t.checkSum, t.checkTotal]));
   for (const c of report.checks)
-    summary.addRow([
+    team.addRow([
       checkNames(locale)[c.by],
       label.metric[c.metric],
       c.sum,
@@ -181,30 +213,44 @@ export async function toReportXlsx(input: ReportFileInput): Promise<Buffer> {
       c.ok ? t.checkOk : t.checkFail,
     ]);
 
-  for (const table of breakdowns(input)) {
-    const sheet = book.addWorksheet(table.title, { views: [{ state: 'frozen', ySplit: 1 }] });
-    sheet.columns = [{ width: 26 }, { width: 12 }, { width: 12 }, { width: 14 }];
-    bold(sheet.addRow([table.column, t.received, t.completed, t.workMinutes]));
-    for (const r of table.rows) sheet.addRow([r.name, ...r.values]);
-    sheet.addRow([t.total, ...table.total]).font = { bold: true };
-  }
-
-  const daily = book.addWorksheet(t.daily, { views: [{ state: 'frozen', ySplit: 1 }] });
-  daily.columns = [{ width: 14 }, { width: 12 }, { width: 12 }];
-  bold(daily.addRow([t.day, t.received, t.completed]));
-  for (const d of report.daily) daily.addRow([d.day, d.received, d.completed]);
-
-  const detail = book.addWorksheet(t.detail, { views: [{ state: 'frozen', ySplit: 1 }] });
-  detail.columns = DETAIL_COLUMNS.map(([, width]) => ({ width }));
-  bold(detail.addRow(headers(locale)));
-  for (const d of details)
+  /** 첫 줄을 고정하고 열마다 거를 수 있는 목록 한 장 */
+  const list = (
+    name: string,
+    columns: readonly (readonly [keyof typeof t, number])[],
+    rows: (readonly (string | number | Date | null)[])[],
+  ) => {
+    const sheet = book.addWorksheet(name, {
+      views: [{ state: 'frozen', xSplit: 1, ySplit: 1 }],
+      pageSetup: { orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0 },
+    });
+    sheet.columns = columns.map(([key, width]) => ({
+      width,
+      ...(key.endsWith('At') && { style: { numFmt: 'yyyy-mm-dd hh:mm' } }),
+    }));
+    bold(sheet.addRow(columns.map(([key]) => t[key])));
     // Excel 날짜에는 시간대가 없으므로 서울 시각을 그대로 넣는다.
-    detail.addRow(detailCells(d, locale).map((v) => (v instanceof Date ? seoul(v) : v)));
-  for (const n of [10, 11]) detail.getColumn(n).numFmt = 'yyyy-mm-dd hh:mm';
-  detail.autoFilter = {
-    from: { row: 1, column: 1 },
-    to: { row: 1, column: DETAIL_COLUMNS.length },
+    for (const row of rows) sheet.addRow(row.map((v) => (v instanceof Date ? seoul(v) : v)));
+    sheet.autoFilter = { from: { row: 1, column: 1 }, to: { row: 1, column: columns.length } };
   };
+  list(
+    t.work,
+    DETAIL_COLUMNS,
+    details.map((d) => detailCells(d, locale)),
+  );
+  list(
+    t.feedback,
+    FEEDBACK_COLUMNS,
+    feedback.map((f) => [
+      f.ticketNo,
+      f.ticketTitle,
+      f.askedByName,
+      f.askedToName,
+      f.question,
+      f.answer,
+      f.createdAt,
+      f.answeredAt,
+    ]),
+  );
 
   return Buffer.from(await book.xlsx.writeBuffer());
 }
@@ -334,11 +380,13 @@ ${section(
         )}</p>`
       : ''
   }<div class="detail">${table(
-    headers(locale).map(escape),
+    headers(locale).toSpliced(RESOLUTION, 1).map(escape),
     shown.map((d) =>
-      detailCells(d, locale).map((v) => escape(v instanceof Date ? stamp(v) : (v ?? ''))),
+      detailCells(d, locale)
+        .toSpliced(RESOLUTION, 1)
+        .map((v) => escape(v instanceof Date ? stamp(v) : (v ?? ''))),
     ),
-    11,
+    Infinity,
   )}</div>`,
 )}
 </body></html>`;

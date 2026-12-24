@@ -21,6 +21,7 @@ export const METRICS = [
   'ips',
   'ipFree',
   'ipDuplicates',
+  'feedbackAnswers',
 ] as const;
 export type MetricName = (typeof METRICS)[number];
 
@@ -128,12 +129,21 @@ export const report = z.object({
     leadTimeP90: metric,
     firstResponse: metric,
     reopenRate: metric,
+    feedbackAnswers: metric,
     /** 기간과 상관없는 지금 값. 기간 지표와 더하지 않는다. */
     open: metric,
     overdue: metric,
   }),
   /** id가 null이면 미배정 */
-  byAgent: z.array(z.object({ id: z.int().nullable(), name: z.string().nullable(), ...breakdown })),
+  byAgent: z.array(
+    z.object({
+      id: z.int().nullable(),
+      name: z.string().nullable(),
+      ...breakdown,
+      /** 동료의 부탁에 답한 수. 완료 건수와 더하지 않는다. 미배정 줄에는 없다. */
+      feedbackAnswers: metric.nullable(),
+    }),
+  ),
   byCategory: z.array(z.object({ ...categoryRef, ...breakdown })),
   /** id가 null이면 부서 정보가 없는 업무(자체 업무 등) */
   byDepartment: z.array(
@@ -142,6 +152,7 @@ export const report = z.object({
   daily: z.array(dailyCount),
   /** 기간에 접수·완료·작업한 업무 수(파일의 상세 행 수) */
   detailCount: z.int(),
+  feedbackCount: z.int(),
   /** 나눠 센 합계가 따로 구한 전체와 같은지 */
   checks: z.array(
     z.object({

@@ -17,6 +17,7 @@ import { toCsv } from '../../lib/csv.ts';
 import { AppError } from '../../lib/errors.ts';
 import { diff } from '../../lib/history.ts';
 import { lockPlaces } from '../../lib/locks.ts';
+import { leaveSeat } from '../seats/service.ts';
 import { likePattern } from '../tickets/filter.ts';
 import { locationLabel } from '../tickets/queries.ts';
 import { clearIdentity, type Tx } from '../tickets/service.ts';
@@ -144,6 +145,7 @@ export function updateEmployee(
       .set({ ...fields, version: version + 1 })
       .where(eq(employees.id, employeeId));
     if (before.isActive && !fields.isActive) await clearIdentity(tx, employeeId);
+    await leaveSeat(tx, req, employeeId, fields.isActive ? (fields.locationId ?? null) : null);
     const changed = diff(before, await snapshot(tx, employeeId));
     if (changed)
       await writeAudit(tx, req, {

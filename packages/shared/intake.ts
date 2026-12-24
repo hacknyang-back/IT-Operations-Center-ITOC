@@ -110,6 +110,7 @@ export const requesterTicket = z.object({
   dueAt: timestamp.nullable(),
   createdAt: timestamp,
   resolvedAt: timestamp.nullable(),
+  autoCloseAt: timestamp.nullable(),
   resolutionSummary: z.string().nullable(),
   version: z.int(),
   remembered: z.boolean(),

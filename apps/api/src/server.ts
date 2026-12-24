@@ -19,8 +19,9 @@ for (const signal of ['SIGINT', 'SIGTERM'] as const) {
   process.once(signal, () => void app.close());
 }
 
-const HOUR = 3_600_000;
-const hourly = async () => {
+/** 자동 종결을 1시간까지 줄일 수 있으므로, 정한 시각에서 크게 늦지 않게 자주 본다. */
+const FIVE_MINUTES = 300_000;
+const housekeeping = async () => {
   try {
     const n = await autoCloseTickets(app.db);
     if (n > 0) app.log.info(`요청자 무응답으로 ${n}건을 종결했습니다.`);
@@ -29,7 +30,7 @@ const hourly = async () => {
     app.log.error(err, '정기 작업 실패');
   }
 };
-const timer = setInterval(() => void hourly(), HOUR);
+const timer = setInterval(() => void housekeeping(), FIVE_MINUTES);
 app.addHook('onClose', async () => clearInterval(timer));
 
 try {

@@ -217,6 +217,42 @@ export const ERRORS = {
     ko: '한 건에 남길 수 있는 답글 수를 넘었습니다. 새 요청으로 접수해 주세요.',
     en: 'This request has reached its reply limit. Please submit a new request.',
   },
+  NOT_ASSIGNEE: {
+    status: 409,
+    ko: '이 요청의 담당자만 동료에게 물을 수 있습니다.',
+    en: 'Only the assignee can ask a colleague about this request.',
+  },
+  FEEDBACK_NOT_VISIBLE: {
+    status: 409,
+    ko: '이 동료는 이 요청을 볼 수 없어 부탁할 수 없습니다.',
+    en: 'This colleague cannot see this request, so they cannot be asked.',
+  },
+  FEEDBACK_ANSWERED: {
+    status: 409,
+    ko: '이미 답이 달린 부탁입니다.',
+    en: 'This question already has an answer.',
+  },
+  TOO_MANY_FEEDBACK: {
+    status: 409,
+    ko: '한 건에서 동료에게 물을 수 있는 횟수를 넘었습니다.',
+    en: 'This request has reached its limit of questions to colleagues.',
+  },
+  // 자리 배치도
+  SEAT_LABEL_TAKEN: {
+    status: 409,
+    ko: '이 구역에 같은 이름의 자리가 있습니다.',
+    en: 'This area already has a seat with that name.',
+  },
+  SEAT_CELL_TAKEN: {
+    status: 409,
+    ko: '이미 다른 자리가 있는 칸입니다.',
+    en: 'Another seat is already in that spot.',
+  },
+  SEAT_AREA_FULL: {
+    status: 409,
+    ko: '이 구역에 남은 칸이 없습니다.',
+    en: 'This area has no free spots left.',
+  },
   // 자산·직원 대장
   ASSET_TAG_TAKEN: {
     status: 409,

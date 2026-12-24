@@ -19,16 +19,19 @@ import {
   employees,
   ipAddresses,
   locations,
+  seats,
   subnets,
   ticketAssets,
   ticketComments,
   ticketEvents,
+  ticketReads,
   tickets,
   users,
   vlans,
   workLogs,
 } from '../../db/schema.ts';
 import { AppError } from '../../lib/errors.ts';
+import { feedbackOf } from './feedback.ts';
 import { ticketConditions, visibleTickets } from './filter.ts';
 
 type User = Pick<CurrentUser, 'id' | 'role'>;
@@ -41,6 +44,20 @@ const verifier = alias(users, 'verifier');
 export const requesterDepartment = sql<
   string | null
 >`coalesce(${departments.name}, ${tickets.requesterDepartmentName})`;
+
+/**
+ * 이 사람이 읽지 않은 메시지와 사진 수. 맡았거나 한 번이라도 열어 본 요청만 센다.
+ * 모든 요청을 세면 남이 맡은 일까지 안 읽음이 붙어 정작 내게 온 말이 묻힌다.
+ */
+const unreadCount = (me: number) =>
+  sql<number>`(
+  SELECT CASE WHEN r.read_at IS NULL AND ${tickets.assigneeId} IS DISTINCT FROM ${me} THEN 0 ELSE
+    (SELECT count(*) FROM ${ticketComments} c WHERE c.ticket_id = ${tickets.id}
+      AND c.author_id IS DISTINCT FROM ${me} AND c.created_at > coalesce(r.read_at, '-infinity'))
+    + (SELECT count(*) FROM ${attachments} a WHERE a.ticket_id = ${tickets.id} AND a.work_log_id IS NULL
+      AND a.uploader_id IS DISTINCT FROM ${me} AND a.created_at > coalesce(r.read_at, '-infinity')) END
+  FROM (SELECT 1) one LEFT JOIN ${ticketReads} r ON r.user_id = ${me} AND r.ticket_id = ${tickets.id}
+)`.mapWith(Number);
 
 const listColumns = {
   id: tickets.id,
@@ -72,7 +89,7 @@ export async function listTickets(db: Pick<Db, 'select'>, user: User, query: Tic
   }[query.sort];
   const [total] = await db.select({ n: count() }).from(tickets).where(where);
   const items = await db
-    .select(listColumns)
+    .select({ ...listColumns, unreadCount: unreadCount(user.id) })
     .from(tickets)
     .innerJoin(categories, eq(categories.id, tickets.categoryId))
     .leftJoin(assignee, eq(assignee.id, tickets.assigneeId))
@@ -161,12 +178,14 @@ export async function getTicket(db: Db, user: User, ticketId: number) {
   const [ticket] = await db
     .select({
       ...listColumns,
+      unreadCount: unreadCount(user.id),
       version: tickets.version,
       description: tickets.description,
       categoryId: tickets.categoryId,
       requesterId: tickets.requesterId,
       requesterEmployeeNo: employees.employeeNo,
       requesterPhone: employees.phone,
+      requesterSeatId: seats.id,
       createdByName: creator.name,
       channel: tickets.channel,
       clientIp: sql<string | null>`host(${tickets.clientIp})`,
@@ -179,6 +198,7 @@ export async function getTicket(db: Db, user: User, ticketId: number) {
       scheduledFor: tickets.scheduledFor,
       firstResponseAt: tickets.firstResponseAt,
       closedAt: tickets.closedAt,
+      autoCloseAt: tickets.autoCloseAt,
       resolutionSummary: tickets.resolutionSummary,
     })
     .from(tickets)
@@ -186,6 +206,7 @@ export async function getTicket(db: Db, user: User, ticketId: number) {
     .leftJoin(creator, eq(creator.id, tickets.createdBy))
     .leftJoin(verifier, eq(verifier.id, tickets.identityVerifiedBy))
     .leftJoin(employees, eq(employees.id, tickets.requesterId))
+    .leftJoin(seats, eq(seats.employeeId, tickets.requesterId))
     .leftJoin(assignee, eq(assignee.id, tickets.assigneeId))
     .leftJoin(departments, eq(departments.id, tickets.requesterDepartmentId))
     .where(and(eq(tickets.id, ticketId), visibleTickets(user)));
@@ -196,6 +217,7 @@ export async function getTicket(db: Db, user: User, ticketId: number) {
       id: ticketComments.id,
       authorName: sql<string>`coalesce(${users.name}, ${ticket.requesterName}, '')`,
       byRequester: sql<boolean>`${ticketComments.authorId} IS NULL`,
+      mine: sql<boolean>`${ticketComments.authorId} IS NOT DISTINCT FROM ${user.id}`,
       body: ticketComments.body,
       isInternal: ticketComments.isInternal,
       createdAt: ticketComments.createdAt,
@@ -252,6 +274,8 @@ export async function getTicket(db: Db, user: User, ticketId: number) {
         originalName: attachments.originalName,
         sizeBytes: attachments.sizeBytes,
         uploaderName: sql<string>`coalesce(${users.name}, ${ticket.requesterName}, '')`,
+        byRequester: sql<boolean>`${attachments.uploaderId} IS NULL`,
+        mine: sql<boolean>`${attachments.uploaderId} IS NOT DISTINCT FROM ${user.id}`,
         workLogId: attachments.workLogId,
         createdAt: attachments.createdAt,
       })
@@ -259,6 +283,7 @@ export async function getTicket(db: Db, user: User, ticketId: number) {
       .leftJoin(users, eq(users.id, attachments.uploaderId))
       .where(eq(attachments.ticketId, ticketId))
       .orderBy(attachments.id),
+    feedback: await feedbackOf(db, ticketId),
     assets: await linkedAssets(db, user, ticketId),
     workLogs: (
       await db
@@ -310,6 +335,8 @@ export async function similarTickets(db: Db, user: User, ticketId: number) {
     .limit(5);
 }
 
+const withStatus = (status: TicketStatus) => count(sql`${tickets.status} = ${status} OR NULL`);
+
 /** 배정할 수 있는 사람과 지금 맡고 있는 미완료 건수 */
 export const listAgents = (db: Db) =>
   db
@@ -317,7 +344,14 @@ export const listAgents = (db: Db) =>
       id: users.id,
       name: users.name,
       role: users.role,
-      openCount: count(tickets.id),
+      openCount: count(tickets.id).as('open_count'),
+      inProgressCount: withStatus('IN_PROGRESS'),
+      onHoldCount: withStatus('ON_HOLD'),
+      doneTodayCount:
+        sql<number>`(SELECT count(*) FROM ${tickets} d WHERE d.assignee_id = ${users.id}
+        AND (d.resolved_at AT TIME ZONE 'Asia/Seoul')::date = (now() AT TIME ZONE 'Asia/Seoul')::date)`.mapWith(
+          Number,
+        ),
     })
     .from(users)
     .leftJoin(

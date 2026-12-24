@@ -17,12 +17,11 @@ import {
   type updateTicketRequest,
   type workLogRequest,
 } from '@itoc/shared';
-import { and, count, eq, inArray, isNotNull, lt, or, type SQL, sql } from 'drizzle-orm';
+import { and, count, eq, inArray, isNotNull, isNull, lte, or, type SQL, sql } from 'drizzle-orm';
 import type { FastifyRequest } from 'fastify';
 import type { z } from 'zod';
 import type { Db } from '../../db/client.ts';
 import {
-  appSettings,
   assets,
   attachments,
   categories,
@@ -33,6 +32,7 @@ import {
   ticketComments,
   ticketCounters,
   ticketEvents,
+  ticketReads,
   tickets,
   users,
   workLogs,
@@ -560,6 +560,65 @@ export function addComment(
   });
 }
 
+/**
+ * 자기가 쓴 메시지만 지운다. 빈 말풍선이 남지 않게 행을 지우고, 감사 로그에는 내용 없이 지운 사실만 남긴다.
+ * 요청자의 메시지는 author_id가 비어 있다.
+ */
+export function deleteComment(
+  db: Db,
+  req: FastifyRequest,
+  actor: Actor,
+  target: { ticketId?: number; commentId: number },
+  recheck?: Recheck,
+) {
+  const own = and(
+    eq(ticketComments.id, target.commentId),
+    target.ticketId === undefined ? undefined : eq(ticketComments.ticketId, target.ticketId),
+    actor === 'REQUESTER'
+      ? and(isNull(ticketComments.authorId), eq(ticketComments.isInternal, false))
+      : eq(ticketComments.authorId, actor.id),
+  );
+  return db.transaction(async (tx) => {
+    const [found] = await tx
+      .select({ ticketId: ticketComments.ticketId })
+      .from(ticketComments)
+      .where(own);
+    if (!found) throw new AppError('NOT_FOUND');
+    const ticket = await lockTicket(tx, actor, found.ticketId);
+    await recheck?.(tx);
+    assertEditable(ticket);
+    // 잠금을 기다리는 사이에 이미 지워졌으면 감사 로그를 한 번 더 남기지 않는다.
+    const [deleted] = await tx
+      .delete(ticketComments)
+      .where(own)
+      .returning({ isInternal: ticketComments.isInternal });
+    if (!deleted) throw new AppError('NOT_FOUND');
+    await writeAudit(tx, req, {
+      action: 'COMMENT_DELETE',
+      entityType: 'ticket',
+      entityId: found.ticketId,
+      after: { commentId: target.commentId, isInternal: deleted.isInternal },
+    });
+  });
+}
+
+/** 본 데까지만 읽은 것으로 한다. 다른 창에서 더 나중까지 읽었으면 되돌리지 않는다. */
+export async function markRead(db: Db, user: User, ticketId: number, upTo: Date) {
+  const [ticket] = await db
+    .select({ id: tickets.id })
+    .from(tickets)
+    .where(and(eq(tickets.id, ticketId), visibleTickets(user)));
+  if (!ticket) throw new AppError('NOT_FOUND');
+  const readAt = new Date(Math.min(upTo.getTime(), Date.now()));
+  await db
+    .insert(ticketReads)
+    .values({ userId: user.id, ticketId, readAt })
+    .onConflictDoUpdate({
+      target: [ticketReads.userId, ticketReads.ticketId],
+      set: { readAt: sql`greatest(${ticketReads.readAt}, excluded.read_at)` },
+    });
+}
+
 export function setAssetLink(
   db: Db,
   user: User,
@@ -646,11 +705,9 @@ export function deleteWorkLog(db: Db, req: FastifyRequest, user: User, workLogId
   });
 }
 
-/** 요청자가 정해진 기간 동안 확인하지 않은 해결 건을 시스템이 종결한다. */
+/** 요청자가 정해진 기간 동안 확인하지 않은 해결 건을 시스템이 종결한다. 시각은 해결할 때 정해진다. */
 export function autoCloseTickets(db: Db) {
   return db.transaction(async (tx) => {
-    const [settings] = await tx.select({ days: appSettings.autoCloseDays }).from(appSettings);
-    if (!settings) return 0;
     const closed = await tx
       .update(tickets)
       .set({ status: 'CLOSED', closedAt: new Date(), version: sql`${tickets.version} + 1` })
@@ -658,7 +715,7 @@ export function autoCloseTickets(db: Db) {
         and(
           eq(tickets.kind, 'REQUEST'),
           eq(tickets.status, 'RESOLVED'),
-          lt(tickets.resolvedAt, sql`now() - make_interval(days => ${settings.days})`),
+          lte(tickets.autoCloseAt, sql`now()`),
         ),
       )
       .returning({ id: tickets.id });

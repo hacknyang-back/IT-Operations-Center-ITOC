@@ -16,11 +16,15 @@ import { assetRoutes } from './modules/assets/routes.ts';
 import { auditRoutes } from './modules/audit/routes.ts';
 import { authRoutes } from './modules/auth/routes.ts';
 import { directoryRoutes } from './modules/directory/routes.ts';
+import { createLive } from './modules/events/live.ts';
+import { eventRoutes } from './modules/events/routes.ts';
 import { healthRoutes } from './modules/health/routes.ts';
 import { intakeRoutes } from './modules/intake/routes.ts';
 import { networkRoutes } from './modules/network/routes.ts';
 import { notificationRoutes } from './modules/notifications/routes.ts';
 import { reportRoutes } from './modules/reports/routes.ts';
+import { seatRoutes } from './modules/seats/routes.ts';
+import { settingsRoutes } from './modules/settings/routes.ts';
 import type { AttachmentOptions } from './modules/tickets/attachments.ts';
 import { ticketRoutes } from './modules/tickets/routes.ts';
 import { userRoutes } from './modules/users/routes.ts';
@@ -68,6 +72,8 @@ export function buildApp(
   const db = createDb(databaseUrl, (err) => app.log.error(err, '유휴 DB 연결 오류'));
   app.decorate('db', db);
   app.addHook('onClose', () => db.$client.end());
+  const live = createLive(databaseUrl, app.log);
+  app.addHook('preClose', () => live.close());
 
   app.setErrorHandler((err: FastifyError, req, reply) => {
     const send = (code: ErrorCode, details?: unknown) =>
@@ -120,6 +126,9 @@ export function buildApp(
   app.register(networkRoutes, { prefix: '/api' });
   app.register(reportRoutes, { prefix: '/api' });
   app.register(notificationRoutes, { prefix: '/api' });
+  app.register(seatRoutes, { prefix: '/api' });
+  app.register(settingsRoutes, { prefix: '/api' });
+  app.register(eventRoutes, { prefix: '/api', live, ...auth });
   app.register(userRoutes, { prefix: '/api' });
   app.register(auditRoutes, { prefix: '/api' });
   return app;

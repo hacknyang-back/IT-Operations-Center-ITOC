@@ -93,6 +93,16 @@ export async function myTicketId(db: Pick<Db, 'select'>, req: FastifyRequest, ti
   return row.id;
 }
 
+/** 이 브라우저가 볼 수 있는 모든 요청의 id */
+export async function mySessionTickets(db: Db, req: FastifyRequest) {
+  const rows = await db
+    .selectDistinct({ id: requesterSessionTickets.ticketId })
+    .from(requesterSessionTickets)
+    .innerJoin(requesterSessions, eq(requesterSessions.id, requesterSessionTickets.sessionId))
+    .where(inMySessions(req));
+  return rows.map((r) => r.id);
+}
+
 export async function forgetTicket(db: Db, req: FastifyRequest, ticketNo: string) {
   const ticketId = await myTicketId(db, req, ticketNo);
   const sessions = db.select({ id: requesterSessions.id }).from(requesterSessions);

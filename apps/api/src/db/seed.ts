@@ -605,6 +605,53 @@ export function generateSeed({ seed, now, passwordHash, categories, slaMinutes }
     else move(slot.end + 7 * DAY, 'SYSTEM', 'CLOSED');
   }
 
+  // ── 자리 배치도 ── 책상 세 개마다 통로를 둔다. 프린터는 구역의 오른쪽 끝에 놓는다.
+  const seats: Row<typeof s.seats>[] = [];
+  const DESKS = [0, 1, 2, 4, 5, 6, 8, 9, 10];
+  const seatedAt = new Map<number, number>();
+  const label = (x: number, y: number) => `${String.fromCharCode(65 + y)}-${x + 1}`;
+  for (const { id: employeeId, locationId } of employees) {
+    if (!locationId) continue;
+    const n = seatedAt.get(locationId) ?? 0;
+    seatedAt.set(locationId, n + 1);
+    const x = DESKS[n % DESKS.length] ?? 0;
+    const y = Math.floor(n / DESKS.length);
+    seats.push({ id: seats.length + 1, locationId, label: label(x, y), x, y, employeeId });
+  }
+  for (const [locationId, assetId] of printerByLocation)
+    seats.push({ id: seats.length + 1, locationId, label: label(11, 0), x: 11, y: 0, assetId });
+
+  // ── 동료에게 묻기 ── 처리한 요청 일부에서 다른 담당자나 팀장에게 묻고 답을 받았다.
+  const ticketFeedback: Row<typeof s.ticketFeedback>[] = [];
+  for (const { id: ticketId, assigneeId, isSensitive, firstResponseAt, status } of tickets) {
+    if (!assigneeId || !firstResponseAt || isSensitive || status === 'CANCELED') continue;
+    if (!rng.chance(0.06)) continue;
+    const askedTo = rng.pick([...agentIds, leadId].filter((id) => id !== assigneeId));
+    const asked = firstResponseAt.getTime() + rng.int(5, 60) * MINUTE;
+    const answered = asked + rng.int(10, 240) * MINUTE;
+    if (asked > nowMs) continue;
+    const [question, answer] = rng.pick(data.FEEDBACK);
+    ticketFeedback.push({
+      id: ticketFeedback.length + 1,
+      ticketId,
+      askedBy: assigneeId,
+      askedTo,
+      question,
+      createdAt: at(asked),
+      ...(answered <= nowMs && rng.chance(0.9) && { answer, answeredAt: at(answered) }),
+    });
+  }
+
+  // 담당자는 맡은 요청의 메시지를 읽었다. 직원이 마지막으로 쓴 진행 중인 요청만 안 읽음으로 남긴다.
+  const lastComment = new Map(ticketComments.map((c) => [c.ticketId, c]));
+  const ticketReads: Row<typeof s.ticketReads>[] = tickets.flatMap((t) => {
+    if (!t.assigneeId) return [];
+    const last = lastComment.get(t.id);
+    const waiting = last?.authorId === null && t.status !== 'CLOSED' && last.createdAt;
+    const readAt = waiting ? at(waiting.getTime() - 1) : now;
+    return [{ userId: t.assigneeId, ticketId: t.id, readAt }];
+  });
+
   return {
     departments,
     locations,
@@ -623,6 +670,9 @@ export function generateSeed({ seed, now, passwordHash, categories, slaMinutes }
     workLogs,
     ticketAssets,
     ipEvents,
+    seats,
+    ticketFeedback,
+    ticketReads,
   };
 }
 

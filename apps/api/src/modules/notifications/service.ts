@@ -1,4 +1,4 @@
-import type { NOTIFICATION_TYPES } from '@itoc/shared';
+import { FEEDBACK_NOTIFICATIONS, type NOTIFICATION_TYPES } from '@itoc/shared';
 import type { Db } from '../../db/client.ts';
 import { notifications } from '../../db/schema.ts';
 
@@ -13,10 +13,13 @@ export async function notify(
   },
 ) {
   if (entry.to === null || entry.to === entry.actorId) return;
+  const detail = FEEDBACK_NOTIFICATIONS.find((t) => t === entry.type);
   await db.insert(notifications).values({
     userId: entry.to,
     ticketId: entry.ticket.id,
-    type: entry.type,
+    // 1.1로 되돌려도 알림 화면이 열리도록, 새 종류는 detail에 적는다.
+    type: detail ? 'COMMENT' : entry.type,
+    detail,
     message: entry.ticket.title,
   });
 }

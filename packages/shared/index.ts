@@ -12,4 +12,5 @@ export * from './employees.ts';
 export * from './network.ts';
 export * from './reports.ts';
 export * from './users.ts';
+export * from './seats.ts';
 export * from './trust.ts';

@@ -2,11 +2,14 @@ import {
   type AssetFilter,
   type CurrentUser,
   type DailyCount,
+  type FeedbackFilter,
   IP_STATUSES,
   type Metric,
   type MetricName,
   RECURRING_MIN,
   type TicketFilter,
+  type TicketStatus,
+  WORKING_STATUSES,
 } from '@itoc/shared';
 import { and, count, desc, eq, isNotNull, type SQL, sql } from 'drizzle-orm';
 import type { Db } from '../../db/client.ts';
@@ -16,11 +19,13 @@ import {
   categories,
   departments,
   ticketAssets,
+  ticketFeedback,
   tickets,
   workLogs,
 } from '../../db/schema.ts';
 import { assetConditions } from '../assets/service.ts';
 import { listSubnets } from '../network/service.ts';
+import { feedbackConditions } from '../tickets/feedback.ts';
 import { inDays, ticketConditions, visibleTickets } from '../tickets/filter.ts';
 
 /**
@@ -37,6 +42,7 @@ const LIST_PATH = {
   ips: '/network/ips',
   subnets: '/network',
   ipDuplicates: '/network/duplicates',
+  feedback: '/feedback',
 } as const;
 
 export function toMetric(
@@ -87,6 +93,24 @@ export async function countTicketsBy(
     .where(ticketWhere(user, filter))
     .groupBy(TICKET_GROUP[by]);
   return new Map(rows.map((r) => [r.id, r.n]));
+}
+
+/** 목록 위의 숫자 카드. 상태만 빼고 목록과 같은 조건으로 센다. */
+export async function ticketCounts(db: Reader, user: Viewer, filter: TicketFilter) {
+  const rows = await db
+    .select({ status: tickets.status, n: count() })
+    .from(tickets)
+    .where(ticketWhere(user, { ...filter, status: undefined }))
+    .groupBy(tickets.status);
+  const sum = (statuses?: readonly TicketStatus[]) =>
+    rows.reduce((n, r) => (!statuses || statuses.includes(r.status) ? n + r.n : n), 0);
+  return {
+    all: sum(),
+    NEW: sum(['NEW']),
+    WORKING: sum(WORKING_STATUSES),
+    RESOLVED: sum(['RESOLVED']),
+    CLOSED: sum(['CLOSED']),
+  };
 }
 
 /** 서울 날짜별 접수·완료. 없는 날은 0으로 채운다. */
@@ -160,6 +184,23 @@ export async function workMinutesBy(
     .innerJoin(tickets, eq(tickets.id, workLogs.ticketId))
     .where(and(ticketWhere(user, filter), workConditions(filter)))
     .groupBy(WORK_GROUP[by]);
+  return new Map(rows.map((r) => [r.id, r.n]));
+}
+
+// ── 동료 피드백 ──
+
+/** 답한 사람별 수. 근거 목록(/feedback)과 같은 조건을 쓴다. */
+export async function feedbackAnswersBy(
+  db: Reader,
+  user: Viewer,
+  filter: Omit<FeedbackFilter, 'view'>,
+): Promise<Grouped> {
+  const rows = await db
+    .select({ id: ticketFeedback.askedTo, n: count() })
+    .from(ticketFeedback)
+    .innerJoin(tickets, eq(tickets.id, ticketFeedback.ticketId))
+    .where(feedbackConditions(user, { ...filter, view: 'history' }))
+    .groupBy(ticketFeedback.askedTo);
   return new Map(rows.map((r) => [r.id, r.n]));
 }
 
