@@ -192,7 +192,7 @@ test('자리를 찾고, 관리자가 키보드와 끌기로 옮기고, 요청에
   await admin.goto('/seats');
   await expect(admin.getByText('실제 네트워크를 찾은 결과가 아닙니다')).toBeVisible();
   const map = admin.getByRole('group', { name: '배치도' });
-  const seat = map.getByRole('button', { name: /^B-1 자리/ });
+  const seat = map.getByRole('button', { name: /^B-1 / });
   await admin.getByRole('button', { name: '배치 고치기' }).click();
   await seat.click();
   await admin.keyboard.press('ArrowDown');

@@ -11,7 +11,7 @@
   "empty": "No seats are registered in this area.",
   "pick": "Pick a seat on the map, or search above.",
   "detail": "Selected seat",
-  "seatName": "Seat {{label}}, {{who}}, column {{x}}, row {{y}}",
+  "seatCell": "column {{x}}, row {{y}}",
   "vacant": "Empty seat",
   "place": "Location",
   "employee": "Employee",

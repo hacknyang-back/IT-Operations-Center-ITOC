@@ -548,6 +548,7 @@ dialog.itoc-dialog.wide {
     linear-gradient(to bottom, var(--hn-line-soft) 1px, transparent 1px) 0 0 / 100% 68px;
 }
 .itoc-seat {
+  position: relative; /* 안의 sr-only 글자가 스크롤 영역 밖으로 나가지 않는다 */
   display: grid;
   align-content: center;
   min-width: 0;

@@ -213,6 +213,7 @@ function Seats({ map }: { map: SeatMap }) {
       <div className="hn-grid main-side">
         <Panel
           title={area ? placeLabel(area) : t('title')}
+          isName={area !== undefined}
           icon={MapPinned}
           meta={t('count', {
             seats: seats.length,
@@ -391,12 +392,6 @@ function Grid({
               data-found={found ? found(s) : undefined}
               data-dragging={drag?.id === s.id}
               aria-pressed={s.id === selected}
-              aria-label={t('seatName', {
-                label: s.label,
-                who: s.employee?.name ?? s.devices[0]?.assetTag ?? t('vacant'),
-                x: s.x + 1,
-                y: s.y + 1,
-              })}
               style={{ gridColumn: s.x + 1, gridRow: s.y + 1 }}
               onClick={() => onSelect(s)}
               onKeyDown={(e) => {
@@ -423,6 +418,7 @@ function Grid({
               <span className="truncate" translate="no">
                 {ip ?? s.employee?.departmentName ?? ''}
               </span>
+              <span className="sr-only">{t('seatCell', { x: s.x + 1, y: s.y + 1 })}</span>
             </button>
           );
         })}
