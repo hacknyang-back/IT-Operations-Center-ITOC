@@ -4,6 +4,7 @@
 
 매일 쓰는 사람이 편하도록 대화창, 동료에게 묻기, 실시간 알림, 자리 배치도, 휴대폰 메뉴, 디자인 네 가지를 더했다. DB에는 테이블 3개와 빈 칸이 추가되고 지우는 것은 없다. 기능 표는 [docs/CONVENIENCE.md](docs/CONVENIENCE.md), 내용은 [CHANGELOG.md](CHANGELOG.md), 결과는 [VERIFICATION.md](VERIFICATION.md)의 v1.2.0 기록.
 
+- 2026-12-25에 [Release](https://github.com/hacknyang-back/IT-Operations-Center-ITOC/releases/tag/v1.2.0)로 발행했다. 태그 `v1.2.0`은 `11f8c90`이고, 공개된 파일을 새로 받아 체크섬과 빌드를 확인했다.
 - 코드가 마지막으로 바뀐 커밋은 `b03804e`이고 그 뒤로는 문서와 점검 결과만 바뀌었다(`scripts/code-commit.sh`로 확인).
 - 보안 점검 15개 분야 중 10개가 PASS다. 나머지 5개(05 일부, 06 일부, 07, 08 일부, 15)는 ITOC가 설치된 운영 서버와 root 권한이 있어야 해서 `BLOCKED`나 `NOT TESTED`로 남았다. 통과로 세지 않는다.
 - 운영 서버에는 아직 올리지 않았다. 방법과 사람이 직접 확인할 것은 [docs/TO_VERIFY.md](docs/TO_VERIFY.md)에 있다(2027년 2~3월 실사용 시험 때).
