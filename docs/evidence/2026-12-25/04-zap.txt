@@ -1,0 +1,24 @@
+04 역할별 능동 점검 (시험 서버)
+PASS · OWASP ZAP 2.17.1 · 코드 b03804e · 2026-12-25
+
+직원: 요청 10284, 응답 {"200":311,"201":3470,"204":28,"400":3882,"401":830,"403":140,"404":1597,"405":26}, 세션 유지 true
+agent01: 요청 47061, 응답 {"200":1971,"201":1788,"204":380,"301":46,"400":18943,"401":373,"403":20207,"404":1579,"405":13,"409":1751,"429":10}, 세션 유지 true
+lead: 요청 47116, 응답 {"200":2216,"201":1788,"204":322,"301":46,"400":19996,"401":373,"403":18961,"404":1364,"405":13,"409":2027,"429":10}, 세션 유지 true
+admin: 요청 47100, 응답 {"200":2282,"201":1937,"204":167,"301":46,"400":30727,"401":373,"404":2638,"405":13,"409":8907,"429":10}, 세션 유지 true
+
+
+High 10062 PII Disclosure — 1곳, 예: GET /api/assets
+    판단: ZAP이 13자리 숫자 하나를 카드 번호(Maestro 형식)로 오인했다. 장비 목록(GET /api/assets) 응답에 있었고, 예시 데이터의 시리얼 번호가 SN + 9자리 + 4자리 일련번호(총 숫자 13자리)로 만들어지는 형식과 같다. 이 시스템은 카드 번호를 저장하지 않는다. 해당 장비를 다시 찾아 대조하지는 못했다(점검 뒤 시험 DB가 초기화됨)
+High 6 Path Traversal — 1곳, 예: POST /api/intake/tickets [employeeNo]
+    판단: 신뢰도 Low이고 근거 응답이 없는 경보다. 새 접수에 직원 번호 'tickets'를 넣으면 없는 사번과 똑같이 404(EMPLOYEE_NOT_FOUND)이고, 이미 접수된 화면(formToken)을 다시 보내면 접수한 화면이 만든 값(retryKey)까지 같을 때만 처음 접수된 결과를 돌려주고 아니면 거절한다(자동 테스트가 확인). ZAP은 '직원 번호가 달라도 응답이 같음'을 경로 조작으로 오인한 것으로 보인다. 직원 번호는 파라미터로 묶인 SQL 비교에만 쓰이고 접수 모듈에는 파일 경로에 쓰는 코드가 없다
+High 40018 SQL Injection — 1곳, 예: POST /api/tickets/:id/comments [body]
+    판단: 답글 수 한도를 SQL 주입으로 오인했다(2026-12-25). 점검이 한 요청에 답글을 계속 달다가 "OR '1'='1'"을 보낸 바로 그때 500개 한도가 차서, 그 요청만 204가 아니라 409(TOO_MANY_COMMENTS)를 받았다. ZAP이 저장한 요청과 응답을 차례대로 읽어 확인했다. 답글은 파라미터로 묶어 저장하며, 같은 글이 글자 그대로 남고 한도가 차면 어떤 글이든 409인 것을 자동 테스트(chat.test.ts)가 확인한다. 이 주소의 답글 내용에만 적용한다
+Low 10035 Strict-Transport-Security Header Not Set — 198곳, 예: GET /login, GET /hn/hn-boot.js, GET /theme-init.js
+Low 2 Private IP Disclosure — 10곳, 예: GET /static/index-99P_9PRs.js, GET /api/tickets/:id, GET /api/seats
+Low 40014 Cross Site Scripting Weakness (Persistent in JSON Response) — 7곳, 예: GET /api/feedback [question], GET /api/tickets/:id [body], GET /api/tickets/:id [activity]
+Informational 10015 Re-examine Cache-control Directives — 62곳, 예: GET /login [cache-control], GET /static/PretendardVariable-CJuje-Rk.woff2 [cache-control], GET /api/health [cache-control]
+Informational 10109 Modern Web Application — 22곳, 예: GET /login, GET /change-password, GET /users
+Informational 10027 Information Disclosure - Suspicious Comments — 1곳, 예: GET /hn/hn-boot.js
+Informational 10111 Authentication Request Identified — 1곳, 예: POST /api/auth/login [loginId]
+Informational 10112 Session Management Response Identified — 4곳, 예: POST /api/auth/login [itoc_session], POST /api/intake/tickets [itoc_requests_tmp], POST /api/intake/access [itoc_requests_tmp]
+Informational 10104 User Agent Fuzzer — 66곳, 예: DELETE /api/intake/tickets/REQ-2026-01188 [Header User-Agent], POST /api/intake/tickets/REQ-2026-01188/transitions [Header User-Agent], POST /api/intake/tickets/REQ-2026-01188/attachments [Header User-Agent]

@@ -293,8 +293,8 @@
         "en": "Load with concurrent users on the production server (2 vCPU)"
       },
       "plan": {
-        "ko": "시험 컨테이너에서만 측정함(VERIFICATION.md). 운영 서버 밖의 시험 환경에서 `scripts/perf.sh`로 잴 수 있음",
-        "en": "Measured only in a test container (VERIFICATION.md). Can be repeated with `scripts/perf.sh` outside production"
+        "ko": "운영 서버 밖의 시험 환경에서만 측정함(VERIFICATION.md). 같은 방법으로 `scripts/perf.sh`로 잴 수 있음",
+        "en": "Measured only in test environments outside production (VERIFICATION.md). Can be repeated there with `scripts/perf.sh`"
       }
     },
     {
