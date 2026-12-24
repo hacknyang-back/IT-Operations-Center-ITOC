@@ -26,7 +26,7 @@ it('점검 결과 파일이 형식에 맞고, 문서가 같은 내용이며, 공
     Array.from({ length: 15 }, (_, i) => String(i + 1).padStart(2, '0')),
   );
   expect(read('docs/SECURITY_AND_TRUST.md')).toBe(renderDoc(report));
-  expect(raw).not.toMatch(/\/home\/|\b(10|192\.168|172\.(1[6-9]|2\d|3[01]))\.\d+\.\d+/);
+  expect(raw).not.toMatch(/\/home\/|\b(10\.\d+|192\.168|172\.(1[6-9]|2\d|3[01]))\.\d+\.\d+/);
 });
 
 it('분야의 판정은 가장 나쁜 세부 판정이고, 없으면 통과가 아니다', () => {

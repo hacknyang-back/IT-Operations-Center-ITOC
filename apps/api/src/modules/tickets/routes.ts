@@ -68,8 +68,8 @@ export const ticketRoutes: FastifyPluginAsyncZod<AttachmentOptions> = async (app
         .where(eq(categories.isActive, true))
         .orderBy(categories.sortOrder),
   );
-  app.get('/agents', { config: work, schema: { response: { 200: z.array(agent) } } }, async () =>
-    listAgents(db),
+  app.get('/agents', { config: work, schema: { response: { 200: z.array(agent) } } }, async (req) =>
+    listAgents(db, requireSession(req).user),
   );
   app.get(
     '/people/:id/devices',

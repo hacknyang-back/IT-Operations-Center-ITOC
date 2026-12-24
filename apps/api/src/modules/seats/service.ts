@@ -136,7 +136,7 @@ async function audited(
 }
 
 /** 배치도를 고치는 일을 한 줄로 세운다. 서로의 자리로 옮기는 두 저장이 교착하지 않는다. */
-const lockSeats = (tx: Tx) => lockKey(tx, 'seats');
+export const lockSeats = (tx: Tx) => lockKey(tx, 'seats');
 
 async function lockSeat(tx: Tx, seatId: number, version: number) {
   await lockSeats(tx);
@@ -265,7 +265,6 @@ export async function leaveSeat(
   employeeId: number,
   stayAt: number | null,
 ) {
-  await lockSeats(tx);
   const [seat] = await tx.select().from(seats).where(eq(seats.employeeId, employeeId));
   if (!seat || seat.locationId === stayAt) return;
   await audited(tx, req, seat.id, () =>

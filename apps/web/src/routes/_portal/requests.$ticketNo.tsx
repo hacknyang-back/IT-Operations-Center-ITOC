@@ -38,7 +38,7 @@ function RequestPage() {
   return (
     <>
       <FormError error={error} />
-      {data && <Detail ticket={data} />}
+      {data && <Detail key={data.ticketNo} ticket={data} />}
     </>
   );
 }

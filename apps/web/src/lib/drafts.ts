@@ -1,6 +1,6 @@
 import { useState } from 'react';
 
-/** 쓰던 글. 다른 화면에 다녀오거나 새로고침해도 이 탭에 남고, 로그아웃하면 지운다. */
+/** 쓰던 글. 다른 화면에 다녀오거나 새로고침해도 이 탭에 남고, 로그아웃하거나 다른 사람이 로그인하면 지운다. */
 const PREFIX = 'itoc.draft.';
 
 export function useDraft(key: string) {

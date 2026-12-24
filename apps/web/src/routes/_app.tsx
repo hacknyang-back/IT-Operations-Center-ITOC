@@ -18,6 +18,7 @@ import { BuildInfo, SampleDataBadge } from '@/components/chrome';
 import { PhoneBarSlot, usePhone } from '@/components/phone';
 import { PreferenceControls } from '@/components/preference-controls';
 import { ApiError, apiSend, errorText } from '@/lib/api';
+import { dropDrafts } from '@/lib/drafts';
 import { useLive } from '@/lib/live';
 import { activeNav, shellAdapter } from '@/lib/nav';
 import { endSession, sessionQuery } from '@/lib/session';
@@ -198,6 +199,7 @@ function Account() {
     },
     onSuccess: async () => {
       endSession(queryClient);
+      dropDrafts();
       await router.navigate({ to: '/login' });
     },
   });

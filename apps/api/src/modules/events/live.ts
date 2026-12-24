@@ -68,9 +68,13 @@ export function createLive(databaseUrl: string, log: FastifyBaseLogger) {
       await client.query(`LISTEN ${CHANNEL}`);
       return client;
     })();
-    listener.catch(() => {
+    const attempt = listener;
+    attempt.catch(() => {
       // 접속할 때마다 새로 시도하면 DB가 멈춘 동안 화면 수만큼 연결을 시도한다.
-      setTimeout(() => (listener = undefined), RECONNECT).unref();
+      setTimeout(() => {
+        // 그 사이 새로 이은 연결을 잊으면 아무도 닫지 못한다.
+        if (listener === attempt) listener = undefined;
+      }, RECONNECT).unref();
     });
     return listener;
   }
@@ -119,6 +123,7 @@ export function createLive(databaseUrl: string, log: FastifyBaseLogger) {
       ...subscriber,
       mustCheck: false,
       send: (text) => {
+        if (!reply.sent) return; // 아직 열지 않았다. 열리면 화면이 처음부터 새로 읽는다.
         // 받지 못하는 화면에 계속 쌓지 않는다. 끊으면 화면이 다시 이어 새로 읽는다.
         if (raw.writable && !raw.write(text) && raw.writableLength > 64 * 1024) stream.end();
       },

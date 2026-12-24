@@ -105,12 +105,18 @@ async function lockFeedback(
 
 export function answer(db: Db, user: User, feedbackId: number, text: string) {
   return db.transaction(async (tx) => {
-    const { row, ticket } = await lockFeedback(tx, user, feedbackId, ticketFeedback.askedTo);
+    const { ticket } = await lockFeedback(tx, user, feedbackId, ticketFeedback.askedTo);
     await tx
       .update(ticketFeedback)
       .set({ answer: text, answeredAt: new Date() })
       .where(eq(ticketFeedback.id, feedbackId));
-    await notify(tx, { to: row.askedBy, actorId: user.id, type: 'FEEDBACK_ANSWERED', ticket });
+    // 그 사이 담당자가 바뀌었으면 답이 필요한 사람은 새 담당자다. 옛 담당자는 이 요청을 볼 수 없을 수도 있다.
+    await notify(tx, {
+      to: ticket.assigneeId,
+      actorId: user.id,
+      type: 'FEEDBACK_ANSWERED',
+      ticket,
+    });
   });
 }
 

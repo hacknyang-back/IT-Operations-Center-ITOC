@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { listOf, requesterTicket, ticketDetail, ticketListItem } from '@itoc/shared';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import type { InjectOptions } from 'fastify';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
@@ -282,6 +282,24 @@ describe('안 읽은 메시지', () => {
     expect(await unreadOf(t.id, as.agent)).toBe(1);
   });
 
+  it('1.1에서 올린 첨부(마이크로초까지 저장됨)도 보면 읽음이 된다', async () => {
+    const t = await open();
+    await app.db.insert(attachments).values({
+      ticketId: t.id,
+      originalName: '옛 사진.png',
+      storageKey: `old-${t.id}`,
+      mimeType: 'image/png',
+      sizeBytes: 1,
+      sha256: 'x',
+      createdAt: sql`date_trunc('milliseconds', now()) - interval '1 minute' + interval '400 microseconds'`,
+    });
+    const file = (await detail(t.id)).attachments[0];
+    expect(await unreadOf(t.id, as.agent)).toBe(1);
+    const upTo = file?.createdAt.toISOString();
+    await ok(send('POST', `/tickets/${t.id}/read`, as.agent, { upTo }));
+    expect(await unreadOf(t.id, as.agent)).toBe(0);
+  });
+
   it('볼 수 없는 민감 요청에는 읽음도 남길 수 없다', async () => {
     const t = await open({ isSensitive: true });
     const body = { upTo: new Date().toISOString() };
@@ -361,6 +379,17 @@ describe('동료에게 묻기', () => {
       send('POST', `/tickets/${t.id}/assignee`, as.lead, { assigneeId: other.id, version: 2 }),
     );
     expect(await has('view=history', as.agent, t.id)).toBe(false);
+    // 그 뒤에 온 답은 지금 담당자에게 알린다. 옛 담당자는 답이 온 것도 알 수 없다.
+    const [f] = (await detail(t.id, as.lead)).feedback;
+    await ok(send('POST', `/feedback/${f?.id}/answer`, as.lead, { answer: '네' }));
+    const told = async (who: Headers) =>
+      (await send('GET', '/notifications', who))
+        .json()
+        .items.some(
+          (n: { ticketId: number; type: string }) =>
+            n.ticketId === t.id && n.type === 'FEEDBACK_ANSWERED',
+        );
+    expect([await told(as.agent), await told(as.other)]).toEqual([false, true]);
   });
 
   it('잘못 물은 것은 답이 오기 전에 물은 사람만 거둔다', async () => {
@@ -495,5 +524,17 @@ describe('요청 목록의 숫자 카드', () => {
     expect(await load()).toMatchObject({ openCount: 1, inProgressCount: 1 });
     await ok(send('POST', `/tickets/${t.id}/transitions`, as.lead, done));
     expect(await load()).toMatchObject({ openCount: 0, inProgressCount: 0, doneTodayCount: 1 });
+  });
+
+  it('업무량에는 보는 사람이 열 수 있는 요청만 들어간다', async () => {
+    const someone = await createUser(app.db);
+    const t = await open({ isSensitive: true });
+    const body = { assigneeId: someone.id, version: 2 };
+    await ok(send('POST', `/tickets/${t.id}/assignee`, as.lead, body));
+    const openCount = async (who: Headers) =>
+      (await ok(send('GET', '/agents', who)))
+        .json()
+        .find((x: { id: number }) => x.id === someone.id).openCount;
+    expect([await openCount(as.lead), await openCount(as.other)]).toEqual([1, 0]);
   });
 });

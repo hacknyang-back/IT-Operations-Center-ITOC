@@ -1,6 +1,5 @@
 import {
   type CurrentUser,
-  OPEN_STATUSES,
   TICKET_TRANSITIONS,
   type TicketActor,
   type TicketAsset,
@@ -8,7 +7,20 @@ import {
   type TicketListQuery,
   type TicketStatus,
 } from '@itoc/shared';
-import { and, asc, count, desc, eq, inArray, isNotNull, lte, ne, sql } from 'drizzle-orm';
+import {
+  and,
+  asc,
+  count,
+  desc,
+  eq,
+  inArray,
+  isNotNull,
+  lte,
+  ne,
+  or,
+  type SQL,
+  sql,
+} from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import type { Db } from '../../db/client.ts';
 import {
@@ -32,7 +44,7 @@ import {
 } from '../../db/schema.ts';
 import { AppError } from '../../lib/errors.ts';
 import { feedbackOf } from './feedback.ts';
-import { ticketConditions, visibleTickets } from './filter.ts';
+import { isOpenTicket, ticketConditions, visibleTickets } from './filter.ts';
 
 type User = Pick<CurrentUser, 'id' | 'role'>;
 
@@ -48,6 +60,7 @@ export const requesterDepartment = sql<
 /**
  * 이 사람이 읽지 않은 메시지와 사진 수. 맡았거나 한 번이라도 열어 본 요청만 센다.
  * 모든 요청을 세면 남이 맡은 일까지 안 읽음이 붙어 정작 내게 온 말이 묻힌다.
+ * 1.1은 첨부 시각을 마이크로초까지 남겼다. 화면이 아는 밀리초로 잘라 비교해야 본 것이 읽음이 된다.
  */
 const unreadCount = (me: number) =>
   sql<number>`(
@@ -55,7 +68,7 @@ const unreadCount = (me: number) =>
     (SELECT count(*) FROM ${ticketComments} c WHERE c.ticket_id = ${tickets.id}
       AND c.author_id IS DISTINCT FROM ${me} AND c.created_at > coalesce(r.read_at, '-infinity'))
     + (SELECT count(*) FROM ${attachments} a WHERE a.ticket_id = ${tickets.id} AND a.work_log_id IS NULL
-      AND a.uploader_id IS DISTINCT FROM ${me} AND a.created_at > coalesce(r.read_at, '-infinity')) END
+      AND a.uploader_id IS DISTINCT FROM ${me} AND date_trunc('milliseconds', a.created_at) > coalesce(r.read_at, '-infinity')) END
   FROM (SELECT 1) one LEFT JOIN ${ticketReads} r ON r.user_id = ${me} AND r.ticket_id = ${tickets.id}
 )`.mapWith(Number);
 
@@ -335,28 +348,32 @@ export async function similarTickets(db: Db, user: User, ticketId: number) {
     .limit(5);
 }
 
-const withStatus = (status: TicketStatus) => count(sql`${tickets.status} = ${status} OR NULL`);
+const resolvedToday = sql`(${tickets.resolvedAt} AT TIME ZONE 'Asia/Seoul')::date = (now() AT TIME ZONE 'Asia/Seoul')::date`;
+const countIf = (condition: SQL | undefined) => count(sql`(${condition}) OR NULL`);
 
-/** 배정할 수 있는 사람과 지금 맡고 있는 미완료 건수 */
-export const listAgents = (db: Db) =>
+/**
+ * 배정할 수 있는 사람과 지금 맡고 있는 건수. 보는 사람이 열 수 있는 요청만 센다.
+ * 모두 세면 볼 수 없는 민감 요청이 누구에게 있고 언제 끝났는지 숫자로 드러난다.
+ */
+export const listAgents = (db: Db, user: User) =>
   db
     .select({
       id: users.id,
       name: users.name,
       role: users.role,
-      openCount: count(tickets.id).as('open_count'),
-      inProgressCount: withStatus('IN_PROGRESS'),
-      onHoldCount: withStatus('ON_HOLD'),
-      doneTodayCount:
-        sql<number>`(SELECT count(*) FROM ${tickets} d WHERE d.assignee_id = ${users.id}
-        AND (d.resolved_at AT TIME ZONE 'Asia/Seoul')::date = (now() AT TIME ZONE 'Asia/Seoul')::date)`.mapWith(
-          Number,
-        ),
+      openCount: countIf(isOpenTicket()),
+      inProgressCount: countIf(eq(tickets.status, 'IN_PROGRESS')),
+      onHoldCount: countIf(eq(tickets.status, 'ON_HOLD')),
+      doneTodayCount: countIf(resolvedToday),
     })
     .from(users)
     .leftJoin(
       tickets,
-      and(eq(tickets.assigneeId, users.id), inArray(tickets.status, OPEN_STATUSES)),
+      and(
+        eq(tickets.assigneeId, users.id),
+        or(isOpenTicket(), resolvedToday),
+        visibleTickets(user),
+      ),
     )
     .where(eq(users.isActive, true))
     .groupBy(users.id)

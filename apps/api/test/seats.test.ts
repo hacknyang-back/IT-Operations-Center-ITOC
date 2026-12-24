@@ -145,6 +145,20 @@ describe('자리 배치도', () => {
     }
   });
 
+  it('위치를 보내지 않고 직원을 고치면 자리는 그대로다', async () => {
+    const person = await createEmployee(app.db, { locationId: area });
+    const seat = await add('그대로', 5, 8);
+    await edit(seat, { employeeId: person.id });
+    const res = await send('PATCH', `/employees/${person.id}`, {
+      employeeNo: person.employeeNo,
+      name: '바꾼 이름',
+      isActive: true,
+      version: person.version,
+    });
+    expect(res.statusCode, res.body).toBe(204);
+    expect((await seatOf(seat.id)).employee?.name).toBe('바꾼 이름');
+  });
+
   it('자리가 없는 사람을 빈 칸에 차례로 놓는다', async () => {
     const [room] = await app.db.insert(locations).values({ building: key, room: 'C' }).returning();
     const locationId = room?.id ?? 0;

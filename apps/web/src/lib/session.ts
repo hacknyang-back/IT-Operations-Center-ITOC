@@ -19,10 +19,12 @@ export function startSession(session: SessionResponse) {
   applyPreferences(session.user);
 }
 
-/** 로그인이 끝났다. 다음 사람에게 앞사람이 보던 내용이 보이지 않도록 기억한 것을 모두 비운다. */
+/**
+ * 로그인이 끝났다. 다음 사람에게 앞사람이 보던 내용이 보이지 않도록 기억한 것을 모두 비운다.
+ * 쓰던 글은 여기서 지우지 않는다. 시간이 지나 끊긴 사람이 다시 로그인해 이어 쓰고, 다른 사람이 로그인하면 지워진다.
+ */
 export function endSession(queryClient: QueryClient) {
   queryClient.clear();
-  dropDrafts();
   queryClient.setQueryData(sessionQuery.queryKey, null);
 }
 

@@ -74,19 +74,21 @@ function Seats({ map }: { map: SeatMap }) {
     void navigate({ search: { ...search, ...change }, replace: true, resetScroll: false });
 
   const selected = map.seats.find((s) => s.id === search.seat);
-  const area =
-    map.areas.find((a) => a.id === (search.area ?? selected?.locationId)) ??
-    map.areas.find((a) => map.seats.some((s) => s.locationId === a.id)) ??
-    map.areas[0];
-  const seats = map.seats.filter((s) => s.locationId === area?.id);
-  const taken = (cell: Cell, except?: number) => seats.some((s) => at(s, cell) && s.id !== except);
-
   const q = search.q?.trim() ?? '';
   const finding = q !== '' || search.department !== undefined;
   const found = (s: Seat) =>
     (q === '' || seatMatches(s, q)) &&
     (search.department === undefined || s.employee?.departmentName === search.department);
   const results = finding ? map.seats.filter(found) : [];
+  // 층을 고르지 않았으면 찾은 자리가 있는 층을 보인다.
+  const area =
+    map.areas.find(
+      (a) => a.id === (search.area ?? selected?.locationId ?? results[0]?.locationId),
+    ) ??
+    map.areas.find((a) => map.seats.some((s) => s.locationId === a.id)) ??
+    map.areas[0];
+  const seats = map.seats.filter((s) => s.locationId === area?.id);
+  const taken = (cell: Cell, except?: number) => seats.some((s) => at(s, cell) && s.id !== except);
   const departments = [
     ...new Set(map.seats.flatMap((s) => s.employee?.departmentName ?? [])),
   ].toSorted((a, b) => a.localeCompare(b, 'ko'));
@@ -154,7 +156,9 @@ function Seats({ map }: { map: SeatMap }) {
           placeholder={t('searchHint')}
           maxLength={100}
           value={search.q ?? ''}
-          onChange={(e) => set({ q: e.currentTarget.value || undefined })}
+          onChange={(e) =>
+            set({ q: e.currentTarget.value || undefined, area: undefined, seat: undefined })
+          }
         />
         <Field label={t('area')}>
           {(control) => (
@@ -175,7 +179,7 @@ function Seats({ map }: { map: SeatMap }) {
         <FilterSelect
           label={t('department')}
           value={search.department}
-          onChange={(v) => set({ department: v || undefined })}
+          onChange={(v) => set({ department: v || undefined, area: undefined, seat: undefined })}
           options={departments.map((d) => [d, d])}
           isName
         />
@@ -592,6 +596,7 @@ function EditForm({ seat, onDone }: { seat: Seat; onDone: () => void }) {
       detail: seat.employee.employeeNo,
     },
   );
+  const [asset, setAsset] = useState(seat.assetId);
   const placed = seat.devices.find((d) => d.id === seat.assetId);
   const options = placed && !assets.some((a) => a.id === placed.id) ? [placed, ...assets] : assets;
   const save = useMutation({
@@ -607,7 +612,7 @@ function EditForm({ seat, onDone }: { seat: Seat; onDone: () => void }) {
         save.mutate({
           ...cellOf(form),
           employeeId: employee?.id ?? null,
-          assetId: Number(form.get('assetId')) || null,
+          assetId: asset,
           version: seat.version,
         });
       }}
@@ -633,11 +638,9 @@ function EditForm({ seat, onDone }: { seat: Seat; onDone: () => void }) {
         {(control) => (
           <select
             {...control}
-            // 목록이 온 뒤에 지금 놓인 장비를 고른 상태로 둔다.
-            key={options.length}
-            name="assetId"
             className="hn-input"
-            defaultValue={seat.assetId ?? ''}
+            value={asset ?? ''}
+            onChange={(e) => setAsset(Number(e.currentTarget.value) || null)}
           >
             <option value="">{t('none', { ns: 'common' })}</option>
             {options.map((a) => (

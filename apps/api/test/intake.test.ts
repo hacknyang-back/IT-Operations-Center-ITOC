@@ -1,6 +1,6 @@
 import { randomBytes, randomUUID } from 'node:crypto';
 import { intakeContext, maskName, myTicket, requesterTicket, splitProblem } from '@itoc/shared';
-import { and, eq, inArray } from 'drizzle-orm';
+import { and, eq, inArray, isNull } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import {
@@ -621,6 +621,12 @@ describe('진행 확인', () => {
     expect((await byStaff()).statusCode).toBe(204);
     await fill(399, staffId);
     expect(code(await byStaff())).toBe('TOO_MANY_COMMENTS');
+    // 직원의 한도는 자기가 쓴 것만 센다. 섞어 세면 볼 수 없는 내부 메모의 수가 드러난다.
+    await app.db
+      .delete(ticketComments)
+      .where(and(eq(ticketComments.ticketId, id), isNull(ticketComments.authorId)));
+    await fill(100, staffId);
+    expect((await reply()).statusCode).toBe(204);
   });
 
   it('요청자는 처리 단계를 건너뛰거나 처리 중인 요청을 취소할 수 없다', async () => {

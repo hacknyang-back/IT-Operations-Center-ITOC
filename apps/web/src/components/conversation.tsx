@@ -1,4 +1,5 @@
 import type { TicketDetail } from '@itoc/shared';
+import { useQueryClient } from '@tanstack/react-query';
 import { Lock, MessagesSquare, Move, PictureInPicture2, Send, X } from 'lucide-react';
 import {
   type RefObject,
@@ -11,6 +12,7 @@ import {
 } from 'react';
 import { useTranslation } from 'react-i18next';
 import { apiSend } from '@/lib/api';
+import { ticketQuery } from '@/lib/tickets';
 import { type ChatItem, Composer, Thread } from './chat';
 
 /** 요청자·IT팀의 말과 사진, 내부 메모. 작업 증빙은 작업 기록에 딸린 것이라 넣지 않는다. */
@@ -66,6 +68,7 @@ export function Conversation({
 }) {
   const { t } = useTranslation('chat');
   const title = useId();
+  const queryClient = useQueryClient();
   const root = useRef<HTMLElement>(null);
   const move = useFloatingWindow(root, floating, () => onFloat(false));
   const internal = ticket.kind === 'INTERNAL';
@@ -74,9 +77,11 @@ export function Conversation({
   const markRead = useCallback(
     (at: Date) => {
       // 읽음 표시는 실패해도 화면을 막지 않는다. 다음에 볼 때 다시 보낸다.
-      apiSend('POST', `/api/tickets/${id}/read`, { upTo: at }).catch(() => undefined);
+      apiSend('POST', `/api/tickets/${id}/read`, { upTo: at })
+        .then(() => queryClient.invalidateQueries(ticketQuery(id)))
+        .catch(() => undefined);
     },
-    [id],
+    [id, queryClient],
   );
   const draft = `${userId}.${id}`;
   const url = `/api/tickets/${id}`;

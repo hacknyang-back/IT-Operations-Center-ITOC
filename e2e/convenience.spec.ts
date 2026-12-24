@@ -86,6 +86,17 @@ test('대화창을 옮기고 크기를 바꾸고, 쓰던 글이 남고, 상대 �
     await expect(agent.getByLabel('직원에게 보내는 답변')).toHaveValue('곧 올라가겠습니다.');
   });
 
+  await test.step('보내는 순간 로그인이 끝나 있어도 쓰던 글은 남는다', async () => {
+    const url = agent.url();
+    const cookies = await agent.context().cookies();
+    await agent.context().clearCookies();
+    await agent.getByLabel('직원에게 보내는 답변').press('Control+Enter');
+    await expect(agent).toHaveURL(/\/login/);
+    await agent.context().addCookies(cookies);
+    await agent.goto(url);
+    await expect(agent.getByLabel('직원에게 보내는 답변')).toHaveValue('곧 올라가겠습니다.');
+  });
+
   await test.step('답변은 직원 화면에 새로 고치지 않아도 뜨고, 내부 메모는 가지 않는다', async () => {
     await agent.getByLabel('직원에게 보내는 답변').press('Control+Enter');
     await expect(employee.getByText('곧 올라가겠습니다.')).toBeVisible();
@@ -199,10 +210,11 @@ test('자리를 찾고, 관리자가 키보드와 끌기로 옮기고, 요청에
   await admin.reload();
   await expect(seat).toHaveAccessibleName(/3열 3행/);
 
-  // 이름으로 찾으면 다른 층이어도 그 자리로 간다. 담당자는 볼 수만 있다.
+  // 찾으면 다른 층이어도 그 층의 배치도에 표시되고, 누르면 그 자리를 고른다. 담당자는 볼 수만 있다.
   const agent = await signIn(browser, 'agent01');
   await agent.goto('/seats');
   await agent.getByLabel('자리 찾기').fill('E031');
+  await expect(agent.locator('.itoc-seat[data-found=true]')).toBeVisible();
   await agent.getByRole('listitem').getByRole('button').first().click();
   await expect(panel(agent, '고른 자리').getByText('E031')).toBeVisible();
   await expect(agent.locator('.itoc-seat[data-found=true][aria-pressed=true]')).toBeVisible();

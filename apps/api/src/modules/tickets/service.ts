@@ -545,11 +545,12 @@ export function addComment(
       .select({ all: count(), byRequester: count(sql`${ticketComments.authorId} IS NULL OR NULL`) })
       .from(ticketComments)
       .where(eq(ticketComments.ticketId, ticketId));
-    if (
-      (written?.all ?? 0) >= MAX_COMMENTS ||
-      (actor === 'REQUESTER' && (written?.byRequester ?? 0) >= MAX_REQUESTER_COMMENTS)
-    )
-      throw new AppError('TOO_MANY_COMMENTS');
+    // 직원의 한도는 자기가 쓴 것만 센다. 모두 세면 볼 수 없는 내부 메모의 수가 드러난다.
+    const full =
+      actor === 'REQUESTER'
+        ? (written?.byRequester ?? 0) >= MAX_REQUESTER_COMMENTS
+        : (written?.all ?? 0) >= MAX_COMMENTS;
+    if (full) throw new AppError('TOO_MANY_COMMENTS');
     await tx
       .insert(ticketComments)
       .values({ ticketId, authorId: staffId(actor), body, isInternal, createdAt: new Date() });
