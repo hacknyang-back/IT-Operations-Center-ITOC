@@ -5,7 +5,7 @@
 
 ## 1. 서버에 올리기
 
-- [ ] **운영 서버를 v1.2.0으로 바로 올리기.** DB에는 테이블 3개와 빈 칸이 추가되고 지우는 것은 없다. nginx 설정도 함께 바뀐다. v1.1.1의 자료로 올리고 되돌리는 예행은 임시 환경에서 통과했다.
+- [ ] **운영 서버를 v1.2.0으로 바로 올리기.** (v1.2.0을 발행한 뒤에) DB에는 테이블 3개와 빈 칸이 추가되고 지우는 것은 없다. nginx 설정도 함께 바뀐다. v1.1.1의 자료로 올리고 되돌리는 예행은 임시 환경에서 통과했다.
   ```bash
   cd ~/itoc && git fetch --tags && git checkout v1.2.0 && pnpm install && scripts/release/build.sh
   sudo bash deploy/upgrade.sh dist/itoc-1.2.0.tar.gz
