@@ -2,6 +2,7 @@
 # 배포 스크립트를 sudo 없이 예행한다. 임시 폴더와 임시 PostgreSQL에 설치·업그레이드·롤백·백업·복원을 실제로 실행한다.
 # 운영이 설치된 서버에서도 실행할 수 있다. API는 3900 포트, DB는 임시 PostgreSQL만 쓴다.
 # 사용법: scripts/release/build.sh && scripts/release/rehearse.sh
+#         PostgreSQL을 다른 곳에 풀어 두었으면 PGBIN=<bin 폴더>로 알려 준다.
 # 확인하지 못하는 것: systemd(자동 시작, 보안 제한), 80·443 포트, ufw, 계정 생성. 이것은 설치 뒤 `sudo itoc doctor`가 본다.
 set -Eeuo pipefail
 cd "$(dirname "$0")/../.."
@@ -11,7 +12,7 @@ TARBALL=$PWD/dist/itoc-$(cat VERSION).tar.gz
 ! ss -ltnH 'sport = :3900' | grep -q . || { echo "3900 포트를 쓰는 프로그램이 있습니다." >&2; exit 1; }
 
 W=$(mktemp -d /tmp/itoc-rehearse.XXXX)
-PGBIN=$(ls -d /usr/lib/postgresql/*/bin | sort -V | tail -1)
+PGBIN=${PGBIN:-$(ls -d /usr/lib/postgresql/*/bin | sort -V | tail -1)}
 export ITOC_PREFIX=$W/root PGHOST=$W PGPORT=55432 PGUSER=postgres
 cleanup() {
   [ ! -f "$W/api.pid" ] || kill "$(cat "$W/api.pid")" 2>/dev/null || true
