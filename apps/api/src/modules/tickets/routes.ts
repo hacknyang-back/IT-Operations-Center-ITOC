@@ -29,17 +29,20 @@ import { z } from 'zod';
 import { categories } from '../../db/schema.ts';
 import { requireSession } from '../../plugins/auth.ts';
 import { employeeDevices } from '../intake/service.ts';
-import { removeFiles, saveAttachment, sendAttachment } from './attachments.ts';
+import {
+  type AttachmentOptions,
+  removeFiles,
+  saveAttachment,
+  sendAttachment,
+} from './attachments.ts';
 import { visibleTickets } from './filter.ts';
 import { getTicket, listAgents, listTickets, similarTickets } from './queries.ts';
 import * as service from './service.ts';
 
 const noContent = { 204: z.null() };
 
-export const ticketRoutes: FastifyPluginAsyncZod<{ attachmentDir: string }> = async (
-  app,
-  { attachmentDir },
-) => {
+export const ticketRoutes: FastifyPluginAsyncZod<AttachmentOptions> = async (app, options) => {
+  const { attachmentDir } = options;
   const { db } = app;
   const read = { access: 'ticket.readAll' } as const;
   const work = { access: 'ticket.work' } as const;
@@ -216,7 +219,7 @@ export const ticketRoutes: FastifyPluginAsyncZod<{ attachmentDir: string }> = as
     },
     async (req, reply) => {
       const { user } = requireSession(req);
-      await saveAttachment(db, attachmentDir, req, user, req.params.id, req.query);
+      await saveAttachment(db, options, req, user, req.params.id, req.query);
       return reply.code(204).send(null);
     },
   );

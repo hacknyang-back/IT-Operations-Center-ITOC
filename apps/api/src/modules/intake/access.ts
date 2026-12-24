@@ -19,16 +19,24 @@ const TEMPORARY = { cookie: 'itoc_requests_tmp', hours: TEMPORARY_HOURS };
 const cookieOptions = ({ cookieSecure }: Pick<AuthOptions, 'cookieSecure'>) =>
   ({ path: '/', httpOnly: true, sameSite: 'strict', secure: cookieSecure }) as const;
 
+/** 쿠키 하나에 기억하는 요청 수. 넘으면 오래된 것부터 잊는다. */
+const MAX_REMEMBERED = 50;
+const tokensIn = (req: FastifyRequest, cookie: string) =>
+  (req.server.parseCookie(req.headers.cookie ?? '')[cookie] ?? '')
+    .split('.')
+    .filter(Boolean)
+    .slice(-MAX_REMEMBERED);
+
 /** 이 브라우저의 유효한 세션에 속하는지 보는 조건 */
 export const inMySessions = (req: FastifyRequest) => {
-  const cookies = req.server.parseCookie(req.headers.cookie ?? '');
-  const ids = [REMEMBERED, TEMPORARY]
-    .map(({ cookie }) => cookies[cookie])
-    .filter((token) => token !== undefined)
-    .map(hashToken);
+  const ids = [REMEMBERED, TEMPORARY].flatMap(({ cookie }) => tokensIn(req, cookie)).map(hashToken);
   return and(inArray(requesterSessions.id, ids), gt(requesterSessions.expiresAt, new Date()));
 };
 
+/**
+ * 요청마다 세션을 따로 만들고 쿠키에는 그 토큰들을 이어 담는다. 토큰 하나는 요청 하나만 열어야
+ * 여러 사람이 함께 쓰는 PC에서도 요청끼리 섞이지 않고, 기억하는 기한도 요청마다 지켜진다.
+ */
 export async function rememberTicket(
   tx: Tx,
   req: FastifyRequest,
@@ -39,33 +47,35 @@ export async function rememberTicket(
 ) {
   const { cookie, hours } = remember ? REMEMBERED : TEMPORARY;
   const expiresAt = new Date(Date.now() + hours * HOUR);
-  let token = req.server.parseCookie(req.headers.cookie ?? '')[cookie];
-  const [renewed] = token
-    ? await tx
-        .update(requesterSessions)
-        .set({ expiresAt })
-        .where(
-          and(
-            eq(requesterSessions.id, hashToken(token)),
-            eq(requesterSessions.remember, remember),
-            gt(requesterSessions.expiresAt, new Date()),
-          ),
-        )
-        .returning()
-    : [];
-  if (!token || !renewed) {
-    // 서버가 만들지 않은 쿠키 값은 쓰지 않는다(세션 고정 방지).
-    token = randomBytes(32).toString('base64url');
-    await tx.insert(requesterSessions).values({ id: hashToken(token), remember, expiresAt });
-  }
+  const previous = tokensIn(req, cookie);
+  const ids = previous.map(hashToken);
+  // 이미 기억하던 요청이면 옛 연결을 새 것으로 바꾼다.
   await tx
-    .insert(requesterSessionTickets)
-    .values({ sessionId: hashToken(token), ticketId })
-    .onConflictDoUpdate({
-      target: [requesterSessionTickets.sessionId, requesterSessionTickets.ticketId],
-      set: { seenAt: new Date() },
-    });
-  void reply.setCookie(cookie, token, {
+    .delete(requesterSessionTickets)
+    .where(
+      and(
+        inArray(requesterSessionTickets.sessionId, ids),
+        eq(requesterSessionTickets.ticketId, ticketId),
+      ),
+    );
+  // 서버가 만들지 않았거나 끝난 쿠키 값은 이어 쓰지 않는다(세션 고정 방지).
+  const alive = await tx
+    .selectDistinct({ id: requesterSessions.id })
+    .from(requesterSessions)
+    .innerJoin(requesterSessionTickets, eq(requesterSessionTickets.sessionId, requesterSessions.id))
+    .where(
+      and(
+        inArray(requesterSessions.id, ids),
+        eq(requesterSessions.remember, remember),
+        gt(requesterSessions.expiresAt, new Date()),
+      ),
+    );
+  const kept = previous.filter((token) => alive.some(({ id }) => id === hashToken(token)));
+
+  const token = randomBytes(32).toString('base64url');
+  await tx.insert(requesterSessions).values({ id: hashToken(token), remember, expiresAt });
+  await tx.insert(requesterSessionTickets).values({ sessionId: hashToken(token), ticketId });
+  void reply.setCookie(cookie, [...kept, token].slice(-MAX_REMEMBERED).join('.'), {
     ...cookieOptions(auth),
     ...(remember && { expires: expiresAt }),
   });

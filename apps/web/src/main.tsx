@@ -4,7 +4,7 @@ import { createRouter, RouterProvider } from '@tanstack/react-router';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { isSessionError } from './lib/api';
-import { sessionQuery } from './lib/session';
+import { endSession, followOtherTabs, sessionQuery } from './lib/session';
 import { routeTree } from './routeTree.gen';
 import './lib/preferences';
 import './styles.css';
@@ -13,7 +13,7 @@ import './styles.css';
 function handleSessionError(err: Error) {
   if (!isSessionError(err)) return;
   if (err.code === 'UNAUTHENTICATED') {
-    queryClient.setQueryData(sessionQuery.queryKey, null);
+    endSession(queryClient);
     void router.invalidate();
     return;
   }
@@ -43,6 +43,7 @@ const queryClient = new QueryClient({
   }),
   defaultOptions: { queries: { retry: 1 } },
 });
+followOtherTabs(queryClient);
 const router = createRouter({ routeTree, context: { queryClient } });
 
 declare module '@tanstack/react-router' {

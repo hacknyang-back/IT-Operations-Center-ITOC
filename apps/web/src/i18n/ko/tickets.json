@@ -112,6 +112,7 @@
     "unlinked": "직원 대장과 연결되지 않은 요청입니다. 누구인지 확인한 뒤 연결하세요.",
     "link": "직원 연결",
     "reissue": "확인코드 재발급",
+    "codeRevoked": "담당자가 바뀌어 확인코드를 무효로 했습니다. 요청자가 진행 상황을 보려면 본인을 확인하고 새 코드를 발급하세요.",
     "reissueConfirm": "본인을 확인했나요? 이전 코드와 기억된 브라우저 연결이 모두 끊어집니다.",
     "created": "접수",
     "due": "처리 목표",
@@ -212,7 +213,8 @@
     "ATTACHMENT": "첨부",
     "REQUESTER": "요청자 연결",
     "IDENTITY": "본인 확인",
-    "ACCESS_CODE": "확인코드 재발급"
+    "ACCESS_CODE": "확인코드 재발급",
+    "CODE_REVOKED": "확인코드 무효"
   },
   "notifications": {
     "title": "알림",

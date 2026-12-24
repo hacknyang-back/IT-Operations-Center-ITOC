@@ -75,7 +75,7 @@ wait_healthy() {
   local sha i
   sha=$(release_commit "$1")
   for i in $(seq 30); do
-    if curl -fsS --max-time 3 "http://127.0.0.1:$API_PORT/api/health" 2>/dev/null | grep -q "\"commit\":\"$sha\""; then
+    if [[ $(curl -fsS --max-time 3 "http://127.0.0.1:$API_PORT/api/health" 2>/dev/null) == *"\"commit\":\"$sha\""* ]]; then
       info "상태 확인 성공: $sha"
       return 0
     fi

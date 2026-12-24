@@ -6,6 +6,14 @@ HERE=$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" && pwd)
 umask 077
 
 [ -n "${PGPASSWORD:-}" ] || die "직접 실행하지 말고 sudo systemctl start itoc-backup을 쓰세요."
+# 백업이 디스크를 채워 DB까지 멈추지 않게 한다. 압축하기 전 크기로 넉넉하게 잡는다.
+files=$(du -sm "$VAR/attachments" | cut -f1)
+db=$(psql -X -v ON_ERROR_STOP=1 -qtA -c 'select pg_database_size(current_database()) / 1048576')
+need=$((files + db))
+free=$(df -BM --output=avail "$BACKUPS" | tail -1 | tr -dc 0-9)
+[ "$free" -ge $((need + 2048)) ] ||
+  die "디스크 여유가 ${free}MB라 백업하지 않습니다(백업에 최대 ${need}MB, 그 밖에 2GB를 남겨야 함). 오래된 릴리스나 백업을 옮기거나 디스크를 늘리세요."
+
 name=$(date +%Y%m%d-%H%M%S)
 DIR=$BACKUPS/.partial-$name
 export DIR
@@ -26,7 +34,9 @@ $ROW_COUNTS;
 COMMIT;
 SQL
 # 첨부는 DB보다 나중에 담는다. 그래야 DB에 있는 첨부가 빠지지 않는다.
-tar -C "$VAR" --zstd -cf "$DIR/attachments.tar.zst" attachments
+# 담는 동안 새 첨부가 생기면 tar가 1로 끝난다. 그 첨부는 위 스냅샷에 없으므로 괜찮다. 대신 묶음이 온전한지 다시 읽어 본다.
+tar -C "$VAR" --zstd -cf "$DIR/attachments.tar.zst" attachments || [ $? -eq 1 ] || die "첨부를 담지 못했습니다."
+tar --zstd -tf "$DIR/attachments.tar.zst" >/dev/null
 (cd "$DIR" && sha256sum db.dump rows.tsv attachments.tar.zst >SHA256SUMS)
 mv "$DIR" "$BACKUPS/$name"
 info "백업 $BACKUPS/$name ($(du -sh "$BACKUPS/$name" | cut -f1))"

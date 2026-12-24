@@ -6,7 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { AuthCard } from '@/components/auth-card';
 import { Field, FormError } from '@/components/form';
 import { apiSend } from '@/lib/api';
-import { sessionQuery, startSession } from '@/lib/session';
+import { announceLogin, sessionQuery, startSession } from '@/lib/session';
 
 const search = z.object({
   // 이 사이트 안의 경로만 받는다(//다른사이트 같은 외부 이동 차단).
@@ -34,7 +34,9 @@ function Login() {
   const login = useMutation({
     mutationFn: (body: LoginRequest) => apiSend('POST', '/api/auth/login', body, sessionResponse),
     onSuccess: (session) => {
+      queryClient.clear();
       startSession(session);
+      announceLogin(session.user.id);
       queryClient.setQueryData(sessionQuery.queryKey, session);
       router.history.push(target ?? '/dashboard');
     },

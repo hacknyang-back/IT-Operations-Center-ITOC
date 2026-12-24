@@ -37,4 +37,38 @@ for key in $files; do grep -qF "$key" <<<"$listed" || missing=$((missing + 1)); 
 chmod 600 "$report"
 [ "$DB" != itoc_restore_check ] || psql_admin -c "DROP DATABASE $DB"
 if grep -q '불일치' "$report" || [ "$missing" != 0 ]; then die "복원 결과가 백업과 다릅니다: $report"; fi
+
+# 실제로 쓸 DB라면 백업한 뒤에 끊거나 바꾼 접근 권한이 되살아나지 않게 한다.
+if [ "$DB" != itoc_restore_check ]; then
+  psql_admin -d "$DB" -c 'DELETE FROM sessions' -c 'DELETE FROM requester_sessions'
+  echo "로그인과 직원 브라우저의 기억: 모두 끊음" | tee -a "$report"
+  if psql_admin -d itoc -c 'select 1 from users limit 1' >/dev/null 2>&1; then
+    {
+      echo 'BEGIN;'
+      echo 'CREATE TEMP TABLE now_users (id int, login_id text, role text, is_active bool, password_hash text);'
+      echo 'COPY now_users FROM STDIN;'
+      psql_admin -d itoc -c 'COPY (SELECT id, login_id, role, is_active, password_hash FROM users) TO STDOUT'
+      echo '\.'
+      echo 'CREATE TEMP TABLE now_tickets (id bigint, ticket_no text, access_code_hash text);'
+      echo 'COPY now_tickets FROM STDIN;'
+      psql_admin -d itoc -c 'COPY (SELECT id, ticket_no, access_code_hash FROM tickets) TO STDOUT'
+      echo '\.'
+      cat <<'SQL'
+UPDATE tickets t SET access_code_hash = n.access_code_hash FROM now_tickets n
+ WHERE n.id = t.id AND n.ticket_no = t.ticket_no AND n.access_code_hash IS DISTINCT FROM t.access_code_hash;
+WITH off AS (
+  UPDATE users u SET is_active = false, version = u.version + 1 FROM now_users n
+   WHERE n.id = u.id AND n.login_id = u.login_id::text AND u.is_active AND NOT n.is_active RETURNING u.login_id
+) SELECT '지금 꺼져 있어 복원한 DB에서도 끈 계정: ' || coalesce(string_agg(login_id::text, ', ' ORDER BY login_id), '없음') FROM off;
+SELECT '역할이나 비밀번호가 백업 때의 것으로 돌아간 계정(계정 관리에서 확인하고 비밀번호를 초기화): '
+    || coalesce(string_agg(u.login_id::text, ', ' ORDER BY u.login_id), '없음')
+  FROM users u JOIN now_users n ON n.id = u.id AND n.login_id = u.login_id::text
+ WHERE u.is_active AND (n.role <> u.role::text OR n.password_hash <> u.password_hash);
+COMMIT;
+SQL
+    } | psql_admin -d "$DB" | tee -a "$report"
+  else
+    echo "지금 DB를 읽지 못해 꺼 둔 계정과 바뀐 확인코드를 옮기지 못했습니다. 켜기 전에 계정 관리와 비교할 기록을 확인하세요." | tee -a "$report"
+  fi
+fi
 echo "✔ 복원 확인: $report"

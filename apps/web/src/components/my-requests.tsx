@@ -1,11 +1,11 @@
 import type { MyTicket } from '@itoc/shared';
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { ClipboardList, X } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { apiSend } from '@/lib/api';
-import { myTicketsQuery } from '@/lib/intake';
+import { cachedTickets, myTicketsQuery } from '@/lib/intake';
 import { Dialog } from './dialog';
 import { EmptyState } from './empty-state';
 import { FormError } from './form';
@@ -16,11 +16,15 @@ import { StatusBadge, Time } from './ticket-bits';
 export function MyRequests() {
   const { t } = useTranslation('portal');
   const { data, error } = useQuery(myTicketsQuery);
+  const queryClient = useQueryClient();
   const [confirming, setConfirming] = useState(false);
   const forget = useMutation({
     mutationFn: (ticketNo?: string) =>
       apiSend('DELETE', `/api/intake/tickets${ticketNo ? `/${ticketNo}` : ''}`),
-    onSuccess: () => setConfirming(false),
+    onSuccess: () => {
+      setConfirming(false);
+      queryClient.removeQueries(cachedTickets);
+    },
   });
 
   return (

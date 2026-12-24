@@ -42,8 +42,19 @@ case "\$*" in
     set -a; . $ITOC_PREFIX/etc/itoc/backup.env; exec bash $ITOC_PREFIX/opt/itoc/current/deploy/backup.sh ;;
   'start itoc-pdf-check')
     cd $ITOC_PREFIX/opt/itoc/current && PLAYWRIGHT_BROWSERS_PATH=\$PWD/browsers HOME=/nonexistent exec node apps/api/src/modules/reports/check-pdf.ts ;;
+  is-failed*) exit 1 ;; # 실패한 서비스가 없다
   *) echo "    [예행] systemctl \$*" ;;
 esac
+SHIM
+# 백업에서 tar의 종료 코드와 디스크 여유를 흉내 낸다. 파일이 없으면 진짜 명령 그대로다.
+cat >"$W/shim/tar" <<SHIM
+#!/usr/bin/env bash
+$(command -v tar) "\$@" || exit
+case "\$*" in *attachments.tar.zst\ attachments) [ ! -e $W/tar-exit ] || exit "\$(cat $W/tar-exit)" ;; esac
+SHIM
+cat >"$W/shim/df" <<SHIM
+#!/usr/bin/env bash
+if [ -e $W/disk-full ]; then printf ' Avail\n  2050M\n'; else exec $(command -v df) "\$@"; fi
 SHIM
 chmod +x "$W"/shim/*
 export PATH=$W/shim:$PATH
@@ -99,6 +110,8 @@ bash deploy/install.sh "$TARBALL"
 [ "$(sha256sum "$ITOC_PREFIX"/etc/itoc/*.env)" = "$secrets" ]
 [ -z "$(find "$ITOC_PREFIX/opt/itoc/releases" ! -type l \( ! -perm -o+r -o -perm /022 \))" ]
 first=$(current)
+[ "$(grep -E '^(ADMIN|LEAD|AGENT0[1-4])_PASSWORD=.{16}$' "$ITOC_PREFIX/etc/itoc/admin.env" | cut -d= -f2 | sort -u | wc -l)" = 6 ]
+[ "$(sql -d itoc -c 'select count(distinct password_hash) from users where must_change_password')" = 6 ]
 refused bash deploy/install.sh "$TARBALL"
 bash "$W/dev/deploy/split-dev-db.sh" # 설치 뒤에 다시 실행해도 운영 DB를 건드리지 않는다.
 [ "$(sql -c "select pg_get_userbyid(datdba) from pg_database where datname = 'itoc'")" = itoc_prod_owner ]
@@ -110,10 +123,14 @@ done
 [ -z "$(find "$ITOC_PREFIX/etc/itoc" "$ITOC_PREFIX/var/backups" -type f ! -perm 600 ! -name '*.crt' ! -name '*.srl')" ]
 curl -fsS http://127.0.0.1:3900/api/health && echo
 
-say "업그레이드"
+say "업그레이드: 전에 저장한 첨부도 서비스 그룹이 읽게 된다"
+old=$ITOC_PREFIX/var/lib/itoc/attachments/cd
+mkdir -m 700 "$old" && echo a >"$old/cd-old" && chmod 600 "$old/cd-old"
 variant aaaaaaa
 bash deploy/upgrade.sh "$W/variant/out/aaaaaaa.tar.gz"
 [ "$(current)" = aaaaaaa ]
+[ "$(stat -c %a "$old" "$old/cd-old" | xargs)" = '750 640' ]
+rm -r "$old"
 
 say "켜지지 않는 릴리스는 자동으로 되돌린다"
 variant bbbbbbb broken
@@ -139,6 +156,18 @@ mkdir "$ITOC_PREFIX/var/lib/itoc/attachments/ab" && echo a >"$ITOC_PREFIX/var/li
 sleep 1 && systemctl start itoc-backup
 bash "$restore" latest itoc_restore_check
 
+say "백업: 담는 동안 첨부가 늘어도 성공하고, tar 오류나 디스크 부족이면 남기지 않는다"
+backups() { find "$ITOC_PREFIX/var/backups/itoc" -mindepth 1 -maxdepth 1 -type d | wc -l; }
+n=$(backups)
+sleep 1 && echo 1 >"$W/tar-exit" && systemctl start itoc-backup
+[ "$(backups)" = $((n + 1)) ]
+bash "$restore" latest itoc_restore_check
+sleep 1 && echo 2 >"$W/tar-exit" && refused systemctl start itoc-backup
+rm "$W/tar-exit"
+touch "$W/disk-full" && refused systemctl start itoc-backup
+rm "$W/disk-full"
+[ "$(backups)" = $((n + 1)) ]
+
 say "복원: 손상·불일치를 찾아내고, 운영 DB 이름은 거부한다"
 refused bash "$restore" latest itoc
 last=$(ls -d "$ITOC_PREFIX"/var/backups/itoc/2* | tail -1)
@@ -150,16 +179,27 @@ refused bash "$restore" "$W/tampered" itoc_restore_check # 행 수 불일치
 bash "$restore" latest itoc_restore_check
 
 say "docs/OPERATIONS.md의 '백업으로 되돌리기'"
+sql -d itoc -c "insert into sessions (id, user_id, expires_at) select 'rehearse', min(id), now() + interval '1 hour' from users" \
+  -c "insert into requester_sessions (id, remember, expires_at) values ('rehearse', true, now() + interval '1 day')" \
+  -c "update tickets set access_code_hash = 'before' where id in (1, 2)"
+sleep 1 && systemctl start itoc-backup
 last=$(ls -d "$ITOC_PREFIX"/var/backups/itoc/2* | tail -1)
-sql -d itoc -c "update tickets set title = '백업 뒤에 바뀐 제목' where id = 1"
+sql -d itoc -c "update tickets set title = '백업 뒤에 바뀐 제목', access_code_hash = 'after' where id = 1" \
+  -c 'update tickets set access_code_hash = null where id = 2' \
+  -c "update users set is_active = false where login_id = 'agent04'" \
+  -c "update users set password_hash = 'changed' where login_id = 'lead'"
 kill "$(cat "$W/api.pid")" && rm "$W/api.pid" && sleep 1
-bash "$restore" "$last" itoc_restore_main
+bash "$restore" "$last" itoc_restore_main | tee "$W/restore.txt"
+grep -q '끈 계정: agent04$' "$W/restore.txt" && grep -q '초기화): lead$' "$W/restore.txt"
 sql -c 'ALTER DATABASE itoc RENAME TO itoc_before_restore' -c 'ALTER DATABASE itoc_restore_main RENAME TO itoc'
 rm -r "$ITOC_PREFIX/var/lib/itoc/attachments/ab"
 tar -C "$ITOC_PREFIX/var/lib/itoc" --zstd -xpf "$last/attachments.tar.zst"
 [ -f "$ITOC_PREFIX/var/lib/itoc/attachments/ab/ab-rehearse" ]
 systemctl restart itoc-api && sleep 3 && curl -fsS http://127.0.0.1:3900/api/health && echo
 [ "$(sql -d itoc -c "select count(*) from tickets where title = '백업 뒤에 바뀐 제목'")" = 0 ]
+[ "$(sql -d itoc -c 'select (select count(*) from sessions) + (select count(*) from requester_sessions)')" = 0 ]
+[ "$(sql -d itoc -c 'select string_agg(coalesce(access_code_hash, '"'없음'"'), '"','"' order by id) from tickets where id in (1, 2)')" = 'after,없음' ]
+[ "$(sql -d itoc -c "select string_agg(login_id::text, ',') from users where not is_active")" = agent04 ]
 refused psql "postgresql://itoc_app:dev-app@localhost:$PGPORT/itoc" -c 'select 1'
 systemctl start itoc-backup # 복구한 DB도 매일 백업이 된다.
 bash "$restore" latest itoc_restore_check

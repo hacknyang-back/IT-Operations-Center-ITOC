@@ -121,6 +121,9 @@ export const transitionRequest = z.object({
 });
 export type TransitionRequest = z.input<typeof transitionRequest>;
 
+/** 한 건을 열 때 답글을 모두 읽으므로 수를 제한한다. */
+export const MAX_COMMENTS = 500;
+export const MAX_REQUESTER_COMMENTS = 100;
 export const commentRequest = z.object({
   body: line(10_000),
   isInternal: z.boolean().default(false),

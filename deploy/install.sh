@@ -52,8 +52,6 @@ DATABASE_OWNER_URL=postgresql://itoc_prod_owner:$OWNER_PW@localhost:$pg_port/ito
 OWNER_PW=$OWNER_PW
 APP_PW=$APP_PW
 BACKUP_PW=$BACKUP_PW
-ADMIN_PASSWORD=$(openssl rand -hex 8)
-SEED_PASSWORD=$(openssl rand -hex 8)
 ENV
     mv "$ETC/admin.env.new" "$ETC/admin.env"
   )
@@ -61,6 +59,12 @@ ENV
 else
   info "이전에 만든 값을 씁니다."
 fi
+# 계정마다 최초 비밀번호가 다르다. 다시 실행하면 없는 것만 채운다.
+accounts=(ADMIN)
+[ "$MODE" = --empty ] || accounts+=(LEAD AGENT01 AGENT02 AGENT03 AGENT04)
+for account in "${accounts[@]}"; do
+  grep -q "^${account}_PASSWORD=" "$ETC/admin.env" || echo "${account}_PASSWORD=$(openssl rand -hex 8)" >>"$ETC/admin.env"
+done
 
 step "4/8 운영 DB와 계정"
 (
@@ -118,6 +122,6 @@ cat <<MSG
 ✔ 설치를 마쳤습니다.
   접속:        https://$(hostname -I | awk '{print $1}')
   최초 비밀번호(첫 로그인에서 바꿔야 함): sudo grep _PASSWORD $ETC/admin.env
-               admin은 ADMIN_PASSWORD, 예시 데이터의 agent01~04와 lead는 SEED_PASSWORD
+               계정마다 다르다. admin은 ADMIN_PASSWORD, lead는 LEAD_PASSWORD, agent01은 AGENT01_PASSWORD
   CA 인증서:   $APP/itoc-ca.crt → Windows에 설치하는 방법은 docs/OPERATIONS.md
 MSG

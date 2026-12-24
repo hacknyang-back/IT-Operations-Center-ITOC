@@ -14,7 +14,7 @@ Ubuntu 22.04 VM 한 대에 설치한다. 설계는 [DESIGN.md](DESIGN.md) 10절,
 
 ```bash
 sudo apt update && sudo apt install -y git
-git clone --branch v1.1.0 https://github.com/hacknyang-back/IT-Operations-Center-ITOC.git ~/itoc && cd ~/itoc
+git clone --branch v1.1.1 https://github.com/hacknyang-back/IT-Operations-Center-ITOC.git ~/itoc && cd ~/itoc
 sudo bash scripts/setup-dev.sh
 ```
 
@@ -28,7 +28,7 @@ sudo 없이 실행한다. 저장소에 커밋하지 않은 변경이 있으면 �
 ```bash
 pnpm install
 pnpm exec playwright install chromium   # PDF 보고서용. 묶음에 들어간다
-scripts/release/build.sh                # dist/itoc-1.1.0.tar.gz와 dist/SHA256SUMS
+scripts/release/build.sh                # dist/itoc-1.1.1.tar.gz와 dist/SHA256SUMS
 scripts/release/rehearse.sh             # 선택: 임시 폴더에서 설치 전 과정을 예행한다. 2분 안팎
 ```
 
@@ -38,8 +38,8 @@ Release에 올린 소스 묶음에는 Git 정보가 없어 `build.sh`를 실행�
 첫 백업, 복원 시험, 점검까지 한 번에 실행한다. 둘 중 하나만 고른다.
 
 ```bash
-sudo bash deploy/install.sh dist/itoc-1.1.0.tar.gz            # 예시 데이터로 시작
-sudo bash deploy/install.sh dist/itoc-1.1.0.tar.gz --empty    # 관리자 계정만 있는 빈 상태로 시작
+sudo bash deploy/install.sh dist/itoc-1.1.1.tar.gz            # 예시 데이터로 시작
+sudo bash deploy/install.sh dist/itoc-1.1.1.tar.gz --empty    # 관리자 계정만 있는 빈 상태로 시작
 ```
 
 > **`pnpm db:reset`은 설치 명령이 아니다.** 개발 DB를 지우고 예시 데이터를 다시 넣는 개발 전용 명령이며, 운영 DB `itoc`에는 실행되지 않는다.
@@ -67,7 +67,7 @@ sudo bash deploy/install.sh dist/itoc-1.1.0.tar.gz --empty    # 관리자 계정
 
 설치가 서버에 바꾸는 것: `itoc` 계정, `/opt/itoc`·`/etc/itoc`·`/var/lib/itoc`·`/var/backups/itoc`, PostgreSQL의 운영 계정 3개와 DB `itoc`, systemd 서비스(`/etc/systemd/system/itoc-*`), nginx 사이트(기본 사이트는 끈다), `/usr/local/bin/itoc`, ufw 규칙(80·443 허용, 3000 허용 삭제. 방화벽을 켜거나 끄지는 않는다).
 
-7단계까지 실패하면 원인을 고치고 같은 명령을 다시 실행한다. 8단계에서 실패하면 설치는 끝난 것이므로 `sudo itoc doctor`로 원인을 찾는다. 최초 비밀번호는 `sudo grep _PASSWORD /etc/itoc/admin.env`로 본다(`admin`은 `ADMIN_PASSWORD`, 예시 데이터의 다른 계정은 `SEED_PASSWORD`). 모두 첫 로그인에서 바꿔야 한다.
+7단계까지 실패하면 원인을 고치고 같은 명령을 다시 실행한다. 8단계에서 실패하면 설치는 끝난 것이므로 `sudo itoc doctor`로 원인을 찾는다. 최초 비밀번호는 `sudo grep _PASSWORD /etc/itoc/admin.env`로 본다(`admin`은 `ADMIN_PASSWORD`, `lead`는 `LEAD_PASSWORD`, `agent01`은 `AGENT01_PASSWORD`). 계정마다 다르고, 모두 첫 로그인에서 바꿔야 한다.
 
 ### Windows PC에 사내 인증서 설치
 1. PowerShell에서 `scp guru@<VM-IP>:/opt/itoc/itoc-ca.crt .`
@@ -95,6 +95,8 @@ sudo tail -f /var/log/nginx/itoc_error.log
 systemctl list-timers itoc-backup.timer # 다음 백업 시각(매일 02:00)
 sudo systemctl start itoc-backup        # 지금 백업
 ```
+
+백업이 끝난 뒤에도 디스크에 2GB가 남을 만큼 여유가 있어야 백업한다. 모자라면 백업하지 않고 실패로 남으며 `doctor`가 알린다. 디스크 여유가 3GB보다 적으면 첨부도 받지 않는다.
 
 **백업은 같은 서버에만 있다.** VM이 통째로 사라지는 경우에 대비해 `/var/backups/itoc`를 다른 장비로 주기적으로 복사해야 한다.
 
@@ -130,13 +132,21 @@ sudo systemctl stop itoc-api
 sudo bash /opt/itoc/current/deploy/restore.sh /var/backups/itoc/<시각> itoc_restore_main
 sudo -u postgres psql -c 'ALTER DATABASE itoc RENAME TO itoc_before_restore' -c 'ALTER DATABASE itoc_restore_main RENAME TO itoc'
 sudo tar -C /var/lib/itoc --zstd -xpf /var/backups/itoc/<시각>/attachments.tar.zst
+sudo chmod -R u=rwX,g=rX,o= /var/lib/itoc/attachments   # v1.1.0까지의 백업은 첨부 권한이 다르다
+sudo bash -c '. /opt/itoc/current/deploy/lib.sh && migrate /opt/itoc/current'   # 업그레이드하기 전의 백업이면 DB 구조를 지금 릴리스에 맞춘다
 sudo systemctl start itoc-api && sudo itoc doctor
 ```
+
+`restore.sh`는 되돌린 DB에서 로그인과 직원 브라우저의 기억을 모두 끊고, 지금 꺼져 있는 계정은 꺼진 채로, 확인코드는 지금 것으로 맞춘다. 역할이나 비밀번호가 백업 때의 것으로 돌아간 계정은 이름을 알려 주므로, 계정 관리에서 확인하고 비밀번호를 초기화한다. 지금 DB를 읽을 수 없을 만큼 망가졌으면 이 작업을 하지 못했다고 알린다. 그때는 켜기 전에 꺼 둔 계정이 있었는지 확인한다.
 
 ## 장애 대응
 
 | 증상 | 확인 |
 |---|---|
+| "저장 공간이 부족해 첨부를 받을 수 없습니다" | 디스크 여유가 3GB보다 적다. 옛 릴리스 폴더나 백업을 옮기거나 디스크를 늘린다 |
+| "하루에 올릴 수 있는 첨부 크기를 넘었습니다" | 직원이 올리는 첨부의 하루 한도(주소 하나당 400MB, 모두 1GB). 담당자가 올리는 첨부에는 없다 |
+| 여러 직원이 한꺼번에 "잠시 후 다시 시도" | 한 주소에서 너무 많은 요청이 왔다. 직원이 모두 한 주소로 보이는 망이면 nginx의 한도(`deploy/nginx/itoc.conf`)를 확인한다 |
+| "임시 비밀번호의 사용 기한이 지났습니다" | 24시간이 지났다. 계정 관리에서 다시 만들어 준다 |
 | 화면이 열리지 않음 | `sudo itoc doctor` → nginx·API·DB 순서로 실패한 항목을 본다 |
 | "서버에 연결할 수 없습니다" | `journalctl -u itoc-api -n 50`, `systemctl status postgresql` |
 | 인증서 경고 | `doctor`의 인증서 항목. IP가 바뀌었거나 만료됐으면 `make-cert.sh` |

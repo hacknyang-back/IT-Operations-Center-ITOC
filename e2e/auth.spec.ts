@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { closeEveryone, E2E_PASSWORD, fillLogin, signIn } from './helpers.ts';
+import { closeEveryone, E2E_PASSWORD, fillLogin, holdReplies, refocus, signIn } from './helpers.ts';
 
 test.afterEach(closeEveryone);
 
@@ -69,6 +69,42 @@ test('세션이 끝난 상태에서 로그아웃해도 로그인 화면으로 �
   await page.context().clearCookies();
   await page.getByRole('button', { name: '로그아웃' }).click();
   await expect(page).toHaveURL(/\/login/);
+});
+
+test('로그인이 끝난 자리에서 다른 사람이 로그인하면 앞서 보던 내용은 남아 있지 않다', async ({
+  browser,
+}) => {
+  const page = await signIn(browser, 'lead');
+  await page.goto('/tickets?status=IN_PROGRESS');
+  const link = page.locator('tbody a').first();
+  const title = await link.innerText();
+  await link.click();
+  await expect(page.getByRole('heading', { level: 1, name: title })).toBeVisible();
+  const path = new URL(page.url()).pathname;
+  await page.context().clearCookies();
+  await refocus(page);
+  await expect(page).toHaveURL(/\/login/);
+
+  await holdReplies(page, `**/api${path}`);
+  await fillLogin(page, 'agent02');
+  await expect(page).toHaveURL(new RegExp(`${path}$`));
+  await expect(page.getByText('담당자 B').first()).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: title })).toHaveCount(0);
+});
+
+test('보고 있던 요청을 더 볼 수 없게 되면 내용을 화면에서 치운다', async ({ browser }) => {
+  const page = await signIn(browser, 'agent01');
+  await page.goto('/tickets?status=IN_PROGRESS');
+  const link = page.locator('tbody a').first();
+  const details = page.getByRole('heading', { level: 1, name: await link.innerText() });
+  await link.click();
+  await expect(details).toBeVisible();
+  await page.route(`**/api${new URL(page.url()).pathname}`, (route) =>
+    route.fulfill({ status: 404, json: { error: { code: 'NOT_FOUND', message: '' } } }),
+  );
+  await refocus(page);
+  await expect(page.getByRole('alert')).toContainText('찾을 수 없습니다');
+  await expect(details).toHaveCount(0);
 });
 
 test('서버 장애를 알리고 다시 시도하면 복구된다', async ({ page }) => {

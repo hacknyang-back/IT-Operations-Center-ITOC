@@ -1,6 +1,8 @@
 /** 로그인·비밀번호 변경을 이만큼 틀리면 LOCK_MINUTES 동안 잠근다. */
 export const MAX_FAILURES = 5;
 export const LOCK_MINUTES = 10;
+/** 관리자가 준 임시 비밀번호로 처음 로그인할 때까지의 기한 */
+export const TEMPORARY_PASSWORD_HOURS = 24;
 
 /** 서버와 화면이 함께 쓰는 오류 표. 코드마다 HTTP 상태와 두 언어 문구를 한 번만 정한다. */
 export const ERRORS = {
@@ -71,6 +73,11 @@ export const ERRORS = {
     status: 401,
     ko: `아이디 또는 비밀번호가 올바르지 않습니다. ${MAX_FAILURES}회 틀리면 ${LOCK_MINUTES}분 동안 로그인할 수 없습니다.`,
     en: `Incorrect ID or password. After ${MAX_FAILURES} failed attempts, sign-in is blocked for ${LOCK_MINUTES} minutes.`,
+  },
+  TEMPORARY_PASSWORD_EXPIRED: {
+    status: 401,
+    ko: '임시 비밀번호의 사용 기한이 지났습니다. 관리자에게 새로 받아 주세요.',
+    en: 'This temporary password has expired. Ask an administrator for a new one.',
   },
   PASSWORD_CHANGE_REQUIRED: {
     status: 403,
@@ -190,10 +197,25 @@ export const ERRORS = {
     ko: '파일은 20MB까지 첨부할 수 있습니다.',
     en: 'Files can be up to 20 MB.',
   },
+  UPLOAD_LIMIT: {
+    status: 429,
+    ko: '하루에 올릴 수 있는 첨부 크기를 넘었습니다. 내일 다시 올리거나 IT팀에 직접 전달해 주세요.',
+    en: 'The daily attachment limit has been reached. Try again tomorrow or hand the file to IT directly.',
+  },
+  STORAGE_FULL: {
+    status: 507,
+    ko: '서버의 저장 공간이 부족해 첨부를 받을 수 없습니다. IT팀에 알려 주세요.',
+    en: 'The server is low on storage and cannot accept attachments. Please tell IT.',
+  },
   TOO_MANY_FILES: {
     status: 409,
     ko: '한 건에 파일을 10개까지 첨부할 수 있습니다.',
     en: 'Up to 10 files can be attached.',
+  },
+  TOO_MANY_COMMENTS: {
+    status: 409,
+    ko: '한 건에 남길 수 있는 답글 수를 넘었습니다. 새 요청으로 접수해 주세요.',
+    en: 'This request has reached its reply limit. Please submit a new request.',
   },
   // 자산·직원 대장
   ASSET_TAG_TAKEN: {

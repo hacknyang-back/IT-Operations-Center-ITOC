@@ -47,6 +47,7 @@ function employee() {
     '/intake/tickets',
     {
       formToken,
+      retryKey: 'load-test-retry-key-000',
       title: `부하 시험 ${id}`,
       description: `부하 시험 ${id}`,
       categoryId: categories[exec.vu.iterationInScenario % categories.length].id,

@@ -33,7 +33,7 @@ import { Facts, NAME, Panel } from '@/components/panel';
 import { type Option, SearchSelect } from '@/components/search-select';
 import { StaleNotice } from '@/components/stale-notice';
 import { Due, PriorityBadge, StatusBadge, Time, type Transition } from '@/components/ticket-bits';
-import { apiSend, isSessionError } from '@/lib/api';
+import { apiSend, isGone, isSessionError } from '@/lib/api';
 import { uploadFiles } from '@/lib/files';
 import {
   formatBytes,
@@ -69,7 +69,8 @@ function TicketPage() {
   return (
     <>
       <FormError error={error} />
-      {data && <Detail key={id} ticket={data} />}
+      {/* 더 볼 수 없게 된 요청이면 앞서 받은 내용도 치운다. */}
+      {data && !isGone(error) && <Detail key={id} ticket={data} />}
     </>
   );
 }
@@ -439,6 +440,9 @@ function Requester({ ticket }: { ticket: TicketDetail }) {
       apiSend('POST', `${url}/access-code`, { version: reissuing }, accessCodeResponse),
   });
   const channel = ticket.channel && t(`channel.${ticket.channel}`, { ns: 'enums' });
+  const revoked =
+    ticket.events.findLast((e) => e.type === 'ACCESS_CODE')?.toValue === 'REVOKED' &&
+    !closed(ticket);
   return (
     <Panel title={t('detail.requester')} icon={UserRound}>
       <div className="grid gap-3">
@@ -491,6 +495,7 @@ function Requester({ ticket }: { ticket: TicketDetail }) {
             </button>
           </div>
         )}
+        {revoked && <p className="hn-guard warn text-sm">{t('detail.codeRevoked')}</p>}
         <button
           type="button"
           className="hn-btn sm justify-self-start"
@@ -942,6 +947,7 @@ function Events({ ticket }: { ticket: TicketDetail }) {
     if (type === 'PRIORITY') return te(`priority.${value}` as 'priority.P1');
     if (type === 'CATEGORY') return categoryLabel(value, value);
     if (type === 'IDENTITY') return te(`identityMethod.${value}` as 'identityMethod.CALLBACK');
+    if (type === 'ACCESS_CODE') return null;
     return <span translate="no">{value}</span>;
   };
   return (
@@ -953,7 +959,7 @@ function Events({ ticket }: { ticket: TicketDetail }) {
           return (
             <li key={e.id} className="flex flex-wrap gap-x-2 gap-y-0.5">
               <Time value={e.createdAt} />
-              <b>{t(`event.${e.type}`)}</b>
+              <b>{e.toValue === 'REVOKED' ? t('event.CODE_REVOKED') : t(`event.${e.type}`)}</b>
               <span>
                 {from}
                 {from && to && ' → '}

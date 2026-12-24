@@ -85,6 +85,7 @@ const intake = (name: string, values: object = {}, address = '10.30.0.1') =>
     headers: { 'x-itoc-client': 'web' },
     payload: {
       formToken: issueFormToken(sessionSecret, Date.now() - 10_000),
+      retryKey: 'concurrency-test-retry-key',
       title: '모니터가 안 켜져요',
       description: '전원 불은 들어와요',
       categoryId: category,

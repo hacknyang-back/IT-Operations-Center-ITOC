@@ -24,7 +24,9 @@ health=$(curl -fsS --max-time 5 --cacert "$APP/itoc-ca.crt" https://localhost/ap
 if grep -q "\"commit\":\"$commit\"" <<<"$health"; then ok "HTTPS 접속과 버전 $(cat "$REL/VERSION") ($commit)"; else ng "HTTPS 접속: $health"; fi
 headers=$(curl -fsSI --max-time 5 --cacert "$APP/itoc-ca.crt" https://localhost/ 2>&1)
 if grep -qi '^content-security-policy:' <<<"$headers"; then ok "보안 헤더(CSP)"; else ng "보안 헤더(CSP)"; fi
-if ss -ltnH "sport = :$API_PORT" | awk '{print $4}' | grep -qv '^127\.0\.0\.1:'; then ng "API가 nginx를 거치지 않고 외부에 열려 있음"; else ok "API는 서버 안에서만 열림"; fi
+listening=$(ss -ltnH "sport = :$API_PORT" | awk '{print $4}')
+if [ -z "$listening" ]; then meh "API가 어느 주소에서 열려 있는지 확인하지 못함"
+elif grep -qv '^127\.0\.0\.1:' <<<"$listening"; then ng "API가 nginx를 거치지 않고 외부에 열려 있음"; else ok "API는 서버 안에서만 열림"; fi
 firewall=$(LC_ALL=C ufw status 2>&1)
 if ! grep -q '^Status: active' <<<"$firewall"; then meh "방화벽(ufw)이 꺼져 있음"
 elif grep -qE '^443(/tcp)? +ALLOW' <<<"$firewall"; then ok "방화벽이 켜져 있고 443 허용"
@@ -45,11 +47,12 @@ expected=$(grep -c '"tag"' "$REL/db/migrations/meta/_journal.json")
 if [ "$applied" = "$expected" ]; then ok "마이그레이션 $applied/$expected"; else ng "마이그레이션 $applied/$expected"; fi
 
 free=$(df -BG --output=avail "$VAR" | tail -1 | tr -dc 0-9)
-if [ "$free" -ge 10 ]; then ok "디스크 여유 ${free}GB"; elif [ "$free" -ge 3 ]; then meh "디스크 여유 ${free}GB"; else ng "디스크 여유 ${free}GB"; fi
+if [ "$free" -ge 10 ]; then ok "디스크 여유 ${free}GB"; elif [ "$free" -ge 3 ]; then meh "디스크 여유 ${free}GB"; else ng "디스크 여유 ${free}GB: 3GB보다 적으면 첨부를 받지 않음"; fi
 mode=$(stat -c '%a %U' "$VAR/attachments")
 if [ "$mode" = "750 itoc" ]; then ok "첨부 폴더 권한"; else ng "첨부 폴더 권한: $mode (750 itoc이어야 함)"; fi
 if [ -z "$(find "$ETC" -type f \( -name '*.env' -o -name '*.key' \) -perm /077)" ]; then ok "비밀 파일은 root만 읽음"; else ng "비밀 파일 권한이 느슨함: $ETC"; fi
 
+if systemctl is-failed --quiet itoc-backup; then ng "마지막 백업이 실패함: journalctl -u itoc-backup -n 30"; fi
 last=$(find "$BACKUPS" -maxdepth 1 -type d -name '2*' | sort | tail -1)
 if [ -z "$last" ]; then ng "백업이 없음"; else
   hours=$((($(date +%s) - $(stat -c %Y "$last")) / 3600))

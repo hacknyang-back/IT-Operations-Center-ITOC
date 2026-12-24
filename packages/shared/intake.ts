@@ -44,6 +44,8 @@ export const lookupEmployeeRequest = z.object({ employeeNo });
 
 export const intakeRequest = requestFields.extend({
   formToken: z.string().max(200),
+  /** 접수를 보내는 순간 만드는 임의 값. 응답을 못 받아 다시 보낼 때 같은 값을 보내야 확인코드를 다시 알려 준다. */
+  retryKey: z.string().regex(/^[\w-]{22,64}$/),
   name: line(50),
   /** 적은 그대로 받는다. 대장에 같은 이름의 부서가 있으면 연결하고, 없어도 접수된다. */
   departmentName: line(50),

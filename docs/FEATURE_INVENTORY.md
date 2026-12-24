@@ -2,7 +2,7 @@
 
 구현된 기능만 등록한다. 실측은 실제 앱을 브라우저로 직접 조작해 확인한 것으로, 자동 테스트와 따로 센다. 지금까지의 실측은 시험 DB(`itoc_test`)의 예시 데이터로 했고, 적힌 커밋 시점의 결과다. Phase 7에서 최종 커밋으로 전수 실측한다.
 
-요약(2026-12-23): 기능 47개 중 27개 실측 PASS, 20개 NOT TESTED. 자동 테스트는 화면·API 기능 40개에 모두 있고, 운영 기능 4개는 예행 스크립트로 확인한다.
+요약(2026-12-23): 기능 48개 중 27개 실측 PASS, 21개 NOT TESTED. 자동 테스트는 화면·API 기능 41개에 모두 있고, 운영 기능 4개는 예행 스크립트로 확인한다.
 
 | ID | 기능 | 역할 | 화면 경로 | API | 자동 테스트 | 실측 판정 | 날짜·커밋 | 비고 |
 |---|---|---|---|---|---|---|---|---|
@@ -41,10 +41,11 @@
 | F-DSH-01 | 대시보드 (숫자 → 근거 목록, 계산 조건 표시) | IT팀 | /dashboard | GET /api/dashboard | reports.test.ts, e2e/scenarios.spec.ts | PASS | 2026-12-16 · 596a26b |  |
 | F-RPT-01 | 보고서 미리보기와 합계 검증 | IT팀 | /reports | GET /api/reports | reports.test.ts, e2e/scenarios.spec.ts | PASS | 2026-12-16 · 596a26b | 담당자는 본인 실적만 |
 | F-RPT-02 | Excel·CSV·PDF 내려받기와 출력 이력 | IT팀 | /reports | GET /api/reports/export | reports.test.ts, e2e/scenarios.spec.ts | PASS | 2026-12-16 · 596a26b | 실측은 PDF 내용까지, Excel·CSV는 내려받기까지 |
-| F-USR-01 | IT팀 계정 등록·수정·사용 중지, 임시 비밀번호 초기화 | 관리자 | /users | /api/users, …/reset-password | users.test.ts, e2e/admin.spec.ts | NOT TESTED |  |  |
+| F-USR-01 | IT팀 계정 등록·수정·사용 중지, 임시 비밀번호 초기화(24시간 기한) | 관리자 | /users | /api/users, …/reset-password | users.test.ts, e2e/admin.spec.ts | NOT TESTED |  |  |
 | F-AUD-02 | 감사 로그 조회 (기간·행위·행위자·대상, 변경 전후) | 팀장·관리자 | /audit | GET /api/audit-logs | users.test.ts, e2e/admin.spec.ts | NOT TESTED |  |  |
 | F-AUD-01 | 로그인·대장 변경·보고서 출력 감사 기록 | 시스템 | /audit | 없음 | auth.test.ts, constraints.test.ts, reports.test.ts | PASS | 2026-12-16 · 63be5bd | 실측은 로그인 기록만 |
 | F-SYS-02 | 다른 사람이 먼저 바꾼 내용 알림(장비·서브넷·VLAN·IP·직원·부서·계정·요청) | IT팀 | 각 수정 창 | 수정 API의 `version` | concurrency.test.ts, e2e/together.spec.ts | NOT TESTED |  | 자동 시험은 브라우저 두 개로 실행. 두 사람·두 PC는 TO_VERIFY |
+| F-SYS-03 | 사용 한도(첨부 하루 크기·디스크 여유, 답글 수, 주소별 요청 수)와 안내 | 전체 | 첨부·답글 칸 | 첨부·답글 API, nginx | gate.test.ts, intake.test.ts, tickets.test.ts, e2e/gateway.spec.ts | NOT TESTED |  |  |
 | F-SYS-01 | 서버 장애 안내와 다시 시도 | 전체 | 모든 화면 | GET /api/auth/me | e2e/auth.spec.ts | NOT TESTED |  |  |
 | F-SEC-01 | Security & Trust 요약 (판정 집계, 빌드 불일치 경고) | 전체 | /trust | GET /security-trust.json | trust.spec.ts, scripts/security/trust.test.ts | NOT TESTED |  | 자동 테스트(E2E)와 화면 감사는 통과. 브라우저로 직접 조작한 실측은 아직 안 함 |
 | F-SEC-02 | Security & Trust 상세 (분야별 근거, 수정 이력, 남은 위험) | 팀장·관리자 | /security | GET /security-trust.json | e2e/trust.spec.ts | NOT TESTED |  | 자동 테스트(E2E)와 화면 감사는 통과. 브라우저로 직접 조작한 실측은 아직 안 함 |
@@ -69,3 +70,4 @@
 | D-9 | 중간 | 네트워크 장비를 수정하면 사용 중지된 관리 담당자가 지워짐 | 독립 검토 | `9e38234` |
 | D-10 | 낮음 | 다른 탭에서 권한이 다른 사람으로 로그인하면 열어 둔 탭이 "권한 없음"만 되풀이하고, 요청 첨부는 계속 실패함 | 독립 검토 | `9cf7f48` |
 | D-11 | 낮음 | 잘리거나 깨진 첨부 요청에 500 오류로 답함 | 보안 점검 04(ZAP) | `fd813a0` |
+| D-12 | 중간 | v1.1.0까지의 코드에서 찾은 보안 약점 20건(중간 2, 낮음 18). 내용은 [점검 기록](security/2026-12-23-cloudflare-security-audit.md) | Cloudflare security-audit 스킬 | `d5310fb`..`69da8d8` |

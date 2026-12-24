@@ -12,6 +12,8 @@ user_home=$(getent passwd "$SUDO_USER" | cut -d: -f6)
 signatures=$user_home/.local/share/itoc-security/clamav/db
 [ -d "$signatures" ] || { echo "바이러스 서명이 없습니다. 먼저 실행하세요: scripts/security/run-all.sh 05" >&2; exit 1; }
 as_user() { runuser -u "$SUDO_USER" -- "$@"; }
+# 중간에 실패하면 지난번 통과가 이번 결과로 쓰이지 않게 먼저 지운다.
+as_user rm -f "$repo/.data/security/root-checks.json"
 
 # DynamicUser는 /tmp·/var/tmp를 비공개로 바꾸므로 그 밖의, root만 쓸 수 있는 디스크 폴더를 쓴다.
 work=$(mktemp -d /var/cache/itoc-scan.XXXXXX)
@@ -41,11 +43,14 @@ out=$(systemd-run --quiet --wait --pipe --collect \
   -p PrivateNetwork=yes -p NoNewPrivileges=yes -p ProtectSystem=strict -p ProtectHome=yes -p ProtectProc=invisible \
   -p ReadOnlyPaths=/var/lib/itoc/attachments -p CapabilityBoundingSet= \
   -E LD_LIBRARY_PATH="$work/out/usr/lib/x86_64-linux-gnu" -E CVD_CERTS_DIR="$work/out/etc/clamav/certs" \
-  "$work/out/usr/bin/clamscan" --database="$work/db" --official-db-only=yes --recursive --infected --max-filesize=100M /var/lib/itoc/attachments) || scan=$?
+  "$work/out/usr/bin/clamscan" --database="$work/db" --official-db-only=yes --recursive --infected --max-filesize=100M --alert-exceeds-max=yes --alert-encrypted=yes /var/lib/itoc/attachments) || scan=$?
 [ "$scan" -le 1 ] || { echo "$out"; echo "ClamAV 실행 오류($scan)" >&2; exit 1; }
 field() { sed -n "s/^$1: *//p" <<<"$out"; }
 scanned=$(field 'Scanned files') infected=$(field 'Infected files')
 [[ $scanned =~ ^[0-9]+$ && $infected =~ ^[0-9]+$ ]] || { echo "$out"; echo "ClamAV 결과를 읽지 못했습니다." >&2; exit 1; }
+# 암호가 걸렸거나 한도를 넘어 속을 다 보지 못한 파일은 감염으로 세지 않고 따로 알린다.
+unchecked=$(grep -cE ': Heuristics\.(Encrypted|Limits\.Exceeded)[^ ]* FOUND$' <<<"$out" || true)
+infected=$((infected - unchecked))
 [ "$scanned" -ge "$files" ] || { echo "첨부 $files개 중 $scanned개만 검사했습니다(읽지 못한 파일이 있음)." >&2; exit 1; }
 
 last=$(find /var/backups/itoc -maxdepth 1 -type d -name '2*' | sort | tail -1)
@@ -60,7 +65,7 @@ cat >"$result" <<JSON
 {
   "at": "$(date -u +%FT%TZ)",
   "installed": "$(sed -n 's/^ITOC_COMMIT=//p' /opt/itoc/current/release.env)",
-  "attachments": { "files": $files, "scanned": $scanned, "infected": $infected },
+  "attachments": { "files": $files, "scanned": $scanned, "infected": $infected, "unchecked": $unchecked },
   "backup": { "ageHours": $((($(date +%s) - $(stat -c %Y "$last")) / 3600)), "looseFiles": $loose, "restoreExit": $restored }
 }
 JSON

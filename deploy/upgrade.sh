@@ -22,4 +22,5 @@ if ! activate "$RELEASE"; then
   die "이전 릴리스 $(basename "$OLD")로 되돌렸습니다. DB 마이그레이션은 되돌리지 않습니다(위 백업 참고)."
 fi
 link previous "$OLD"
+chmod -R u=rwX,g=rX,o= "$VAR/attachments" # v1.1.0까지는 그룹(악성코드 검사)이 읽을 수 없게 저장했다.
 echo "✔ $(basename "$OLD") → $(basename "$RELEASE")"

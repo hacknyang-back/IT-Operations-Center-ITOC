@@ -151,14 +151,20 @@ function tests(...names: string[]): Result {
 const rootChecks = () => {
   const file = join(DATA, 'root-checks.json');
   if (!existsSync(file)) return null;
-  const data = z
+  const { data } = z
     .object({
       at: z.iso.datetime(),
       installed: z.string(),
-      attachments: z.object({ files: z.number(), scanned: z.number(), infected: z.number() }),
+      attachments: z.object({
+        files: z.number(),
+        scanned: z.number(),
+        infected: z.number(),
+        unchecked: z.number(),
+      }),
       backup: z.object({ ageHours: z.number(), looseFiles: z.number(), restoreExit: z.number() }),
     })
-    .parse(readJson(file));
+    .safeParse(readJson(file));
+  if (!data) return null; // 이전 버전의 결과
   // 지금 설치된 릴리스에서 일주일 안에 실행한 것만 쓴다.
   const fresh = Date.now() - Date.parse(data.at) < 7 * 86_400_000;
   return fresh && data.installed === installed().commit ? data : null;
@@ -594,14 +600,14 @@ const CHECKS: { id: string; name: Text; steps: Step[] }[] = [
         run: () => {
           const data = rootChecks();
           if (!data) return needsRoot('ClamAV');
-          const { files, scanned, infected } = data.attachments;
+          const { files, scanned, infected, unchecked } = data.attachments;
           return {
             tool: 'ClamAV',
             // 읽지 못해 건너뛴 파일이 있으면 감염 0건이어도 통과가 아니다.
             verdict: pass(infected === 0 && scanned >= files),
             result: {
-              ko: `파일 ${scanned}개 중 감염 ${infected}개`,
-              en: `${infected} infected of ${scanned} files`,
+              ko: `파일 ${scanned}개 중 감염 ${infected}개, 암호나 크기 때문에 속을 다 보지 못한 것 ${unchecked}개`,
+              en: `${infected} infected of ${scanned} files; ${unchecked} not fully inspected (encrypted or over limits)`,
             },
             evidence: JSON.stringify(data.attachments),
           };

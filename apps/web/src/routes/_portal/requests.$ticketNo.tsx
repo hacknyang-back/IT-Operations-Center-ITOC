@@ -1,5 +1,5 @@
 import { MAX_ATTACHMENTS, type RequesterTicket } from '@itoc/shared';
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
 import { Info, MessagesSquare, Paperclip, Route as RouteIcon } from 'lucide-react';
 import { useState } from 'react';
@@ -13,7 +13,7 @@ import { Steps, Time } from '@/components/ticket-bits';
 import { apiSend } from '@/lib/api';
 import { uploadFiles } from '@/lib/files';
 import { formatBytes } from '@/lib/format';
-import { myTicketQuery } from '@/lib/intake';
+import { cachedTickets, myTicketQuery } from '@/lib/intake';
 import { categoryLabel } from '@/lib/labels';
 
 export const Route = createFileRoute('/_portal/requests/$ticketNo')({ component: RequestPage });
@@ -46,6 +46,7 @@ function RequestPage() {
 function Detail({ ticket }: { ticket: RequesterTicket }) {
   const { t } = useTranslation('portal');
   const navigate = Route.useNavigate();
+  const queryClient = useQueryClient();
   const url = `/api/intake/tickets/${ticket.ticketNo}`;
   const [asking, setAsking] = useState<'IN_PROGRESS' | 'CANCELED' | null>(null);
   const move = useMutation({
@@ -55,7 +56,10 @@ function Detail({ ticket }: { ticket: RequesterTicket }) {
   });
   const forget = useMutation({
     mutationFn: () => apiSend('DELETE', url),
-    onSuccess: () => navigate({ to: '/' }),
+    onSuccess: async () => {
+      await navigate({ to: '/' });
+      queryClient.removeQueries(cachedTickets);
+    },
   });
   const allowed = (to: string) => ticket.transitions.some((x) => x.to === to);
   const open = !['CLOSED', 'CANCELED'].includes(ticket.status);

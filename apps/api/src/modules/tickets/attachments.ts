@@ -1,14 +1,36 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { createReadStream } from 'node:fs';
-import { mkdir, unlink, writeFile } from 'node:fs/promises';
+import { mkdir, statfs, unlink, writeFile } from 'node:fs/promises';
 import { basename, extname, join } from 'node:path';
 import { ATTACHMENT_TYPES, MAX_ATTACHMENT_BYTES, MAX_ATTACHMENTS } from '@itoc/shared';
-import { and, count, eq, type SQL } from 'drizzle-orm';
+import { and, count, eq, gt, isNull, type SQL, sql, sum } from 'drizzle-orm';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import type { Db } from '../../db/client.ts';
 import { attachments, tickets, workLogs } from '../../db/schema.ts';
 import { AppError } from '../../lib/errors.ts';
-import { type Actor, addEvent, assertEditable, lockTicket, type Recheck } from './service.ts';
+import { createGate } from '../../lib/gate.ts';
+import { lockKey } from '../../lib/locks.ts';
+import {
+  type Actor,
+  addEvent,
+  assertEditable,
+  lockTicket,
+  type Recheck,
+  type Tx,
+} from './service.ts';
+
+export interface AttachmentOptions {
+  attachmentDir: string;
+  /** 첨부 폴더가 있는 디스크에 이만큼은 남긴다. DB와 백업이 같은 디스크를 쓴다. */
+  minFreeBytes?: number;
+}
+const GB = 1024 ** 3;
+
+/** 로그인하지 않은 직원이 24시간 동안 올릴 수 있는 크기 */
+const REQUESTER_LIMIT = { perAddress: 400 * 1024 ** 2, total: GB };
+
+/** 파일을 메모리에 올려 검사하므로 한 번에 받는 수를 정한다. 느린 전송은 nginx가 다 받은 뒤에 넘긴다. */
+const receive = createGate(4, 30);
 
 const hex = (...signatures: string[]) => signatures.map((s) => Buffer.from(s, 'hex'));
 const ZIP = hex('504b0304', '504b0506');
@@ -60,13 +82,56 @@ async function readFile(req: FastifyRequest) {
   }
 }
 
-export async function saveAttachment(
+async function assertDiskSpace(dir: string, minFreeBytes: number) {
+  await mkdir(dir, { recursive: true, mode: 0o750 });
+  const { bavail, bsize } = await statfs(dir);
+  if (bavail * bsize < minFreeBytes) throw new AppError('STORAGE_FULL');
+}
+
+async function assertRequesterLimit(tx: Tx, clientIp: string | null, size: number) {
+  await lockKey(tx, 'requester-attachments');
+  const [used] = await tx
+    .select({
+      total: sum(attachments.sizeBytes).mapWith(Number),
+      sameAddress:
+        sql`sum(${attachments.sizeBytes}) FILTER (WHERE ${tickets.clientIp} = ${clientIp}::inet)`.mapWith(
+          Number,
+        ),
+    })
+    .from(attachments)
+    .innerJoin(tickets, eq(tickets.id, attachments.ticketId))
+    .where(
+      and(isNull(attachments.uploaderId), gt(attachments.createdAt, sql`now() - interval '1 day'`)),
+    );
+  if (
+    (used?.total ?? 0) + size > REQUESTER_LIMIT.total ||
+    (used?.sameAddress ?? 0) + size > REQUESTER_LIMIT.perAddress
+  )
+    throw new AppError('UPLOAD_LIMIT');
+}
+
+type SaveOptions = { workLogId?: number; recheck?: Recheck };
+
+export const saveAttachment = (
+  db: Db,
+  { attachmentDir, minFreeBytes = 3 * GB }: AttachmentOptions,
+  req: FastifyRequest,
+  actor: Actor,
+  ticketId: number,
+  options: SaveOptions = {},
+) =>
+  receive(async () => {
+    await assertDiskSpace(attachmentDir, minFreeBytes);
+    await store(db, attachmentDir, req, actor, ticketId, options);
+  });
+
+async function store(
   db: Db,
   dir: string,
   req: FastifyRequest,
   actor: Actor,
   ticketId: number,
-  { workLogId, recheck }: { workLogId?: number; recheck?: Recheck } = {},
+  { workLogId, recheck }: SaveOptions,
 ) {
   const { name, content } = await readFile(req);
   const originalName = cleanName(name).slice(-200);
@@ -92,6 +157,7 @@ export async function saveAttachment(
           .where(and(eq(workLogs.id, workLogId), eq(workLogs.ticketId, ticketId)));
         if (!log) throw new AppError('NOT_FOUND');
       }
+      if (actor === 'REQUESTER') await assertRequesterLimit(tx, ticket.clientIp, content.length);
       await tx.insert(attachments).values({
         ticketId,
         workLogId,
@@ -105,9 +171,9 @@ export async function saveAttachment(
       // 증빙 파일 이름이 요청자의 이력에 보이지 않게 한다.
       if (workLogId === undefined)
         await addEvent(tx, ticketId, actor, 'ATTACHMENT', { toValue: originalName });
-      await mkdir(join(dir, storageKey.slice(0, 2)), { recursive: true, mode: 0o700 });
+      await mkdir(join(dir, storageKey.slice(0, 2)), { recursive: true, mode: 0o750 });
       written = true;
-      await writeFile(path, content, { mode: 0o600 });
+      await writeFile(path, content, { mode: 0o640 });
     });
   } catch (err) {
     if (written) await unlink(path).catch(() => undefined);

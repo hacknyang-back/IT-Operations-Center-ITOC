@@ -2,7 +2,7 @@
 import { readFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { expect, type Page, test } from '@playwright/test';
-import { closeEveryone, newPerson, panel, signIn } from './helpers.ts';
+import { closeEveryone, holdReplies, newPerson, panel, signIn } from './helpers.ts';
 
 /** 엑셀 파일의 모든 칸을 글자로 읽는다. */
 interface Workbook {
@@ -152,6 +152,12 @@ test('①② 직원이 접수하고 담당자가 처리하고, 재오픈을 거�
   await test.step('공용 PC라면 이 브라우저에서 지울 수 있다', async () => {
     await employee.getByRole('button', { name: '이 브라우저에서 지우기' }).click();
     await expect(employee.getByText('기억된 요청이 없습니다')).toBeVisible();
+    const api = `**/api/intake/tickets/${ticket.ticketNo}`;
+    await holdReplies(employee, api);
+    await employee.goBack();
+    await expect(employee).toHaveURL(new RegExp(ticket.ticketNo));
+    await expect(employee.getByRole('heading', { level: 1, name: title })).toHaveCount(0);
+    await employee.unroute(api);
     await employee.goto(`/requests/${ticket.ticketNo}`);
     await expect(employee.getByText('기억되어 있지 않습니다')).toBeVisible();
   });

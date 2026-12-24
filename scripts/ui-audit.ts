@@ -223,6 +223,7 @@ test.beforeAll(async ({ browser, baseURL }, { workerIndex }) => {
     headers: { 'x-itoc-client': 'web' },
     data: {
       formToken,
+      retryKey: crypto.randomUUID(),
       // 실패한 뒤에는 새 프로세스가 준비를 다시 한다. 같은 이름이면 중복 접수와 횟수 제한에 걸린다.
       name: `홍길동${workerIndex || ''}`,
       departmentName: '회계팀',

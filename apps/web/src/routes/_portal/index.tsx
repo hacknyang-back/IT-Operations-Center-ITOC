@@ -23,7 +23,7 @@ import {
   Send,
   Wifi,
 } from 'lucide-react';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { RememberField } from '@/components/access-form';
 import { FailedFiles, FileField } from '@/components/file-field';
@@ -32,7 +32,7 @@ import { MyRequests } from '@/components/my-requests';
 import { Panel } from '@/components/panel';
 import { ApiError, apiSend } from '@/lib/api';
 import { type FailedFile, uploadFiles } from '@/lib/files';
-import { intakeContextQuery } from '@/lib/intake';
+import { intakeContextQuery, newRetryKey } from '@/lib/intake';
 import { categoryLabel } from '@/lib/labels';
 
 export const Route = createFileRoute('/_portal/')({ component: NewRequest });
@@ -154,6 +154,8 @@ function RequestForm({
     },
   });
   const duplicate = submit.error instanceof ApiError && submit.error.code === 'DUPLICATE_REQUEST';
+  // 응답을 못 받아 똑같이 다시 보낼 때만 같은 값을 쓴다. 내용이 바뀌면 새 접수이므로 새 값이 된다.
+  const sent = useRef({ content: '', retryKey: '' });
 
   return (
     <form
@@ -161,7 +163,7 @@ function RequestForm({
         e.preventDefault();
         const form = new FormData(e.currentTarget);
         const value = (name: string) => String(form.get(name) ?? '');
-        submit.mutate({
+        const body = {
           formToken: context.formToken,
           name: value('name'),
           departmentName: department,
@@ -174,7 +176,10 @@ function RequestForm({
           isSensitive: form.has('isSensitive'),
           remember: form.has('remember'),
           confirmDuplicate: duplicate,
-        });
+        };
+        const content = JSON.stringify(body);
+        if (sent.current.content !== content) sent.current = { content, retryKey: newRetryKey() };
+        submit.mutate({ ...body, retryKey: sent.current.retryKey });
       }}
     >
       <Panel title={t('nav.new')} icon={Send}>

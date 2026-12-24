@@ -29,7 +29,7 @@
     "resetLead": "This creates a new temporary password for <n>{{name}}</n>, unlocks the account and signs out every open session.",
     "resetConfirm": "Create temporary password",
     "temporaryPassword": "Temporary password",
-    "temporaryHint": "You cannot see this again after closing. Give it to the person directly. They must set a new password at first sign-in."
+    "temporaryHint": "You cannot see this again after closing. Give it to the person directly. They must sign in within {{hours}} hours and set a new password."
   },
   "audit": {
     "title": "Audit log",

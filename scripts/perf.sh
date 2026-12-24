@@ -13,7 +13,7 @@ trap 'kill $(jobs -p) 2>/dev/null; wait' EXIT
 # 모든 사용자가 한 PC(IP)에서 접속하므로 IP당 횟수 제한은 끈다.
 PORT=$api APP_HOST=127.0.0.1 COOKIE_SECURE=true RATE_LIMIT_OFF=true SEED_PASSWORD=$password \
   node apps/api/test/e2e-server.ts >.data/perf/api.log 2>&1 &
-scripts/preview-nginx.sh $web $api >.data/perf/nginx.log 2>&1 &
+RATE_LIMIT_OFF=true scripts/preview-nginx.sh $web $api >.data/perf/nginx.log 2>&1 &
 curl -fsk --retry 60 --retry-delay 1 --retry-all-errors -o /dev/null "https://localhost:$web/api/health"
 BASE_URL=https://localhost:$web PASSWORD=$password VUS=${1:-10} DURATION=${2:-2m} \
   k6 run --no-usage-report --summary-export .data/perf/summary.json perf/load.js

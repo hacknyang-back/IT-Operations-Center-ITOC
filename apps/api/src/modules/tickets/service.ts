@@ -2,6 +2,8 @@ import {
   can,
   type CurrentUser,
   findTransition,
+  MAX_COMMENTS,
+  MAX_REQUESTER_COMMENTS,
   type TICKET_EVENT_TYPES,
   type TicketKind,
   type TicketPriority,
@@ -15,7 +17,7 @@ import {
   type updateTicketRequest,
   type workLogRequest,
 } from '@itoc/shared';
-import { and, eq, inArray, lt, or, type SQL, sql } from 'drizzle-orm';
+import { and, count, eq, inArray, isNotNull, lt, or, type SQL, sql } from 'drizzle-orm';
 import type { FastifyRequest } from 'fastify';
 import type { z } from 'zod';
 import type { Db } from '../../db/client.ts';
@@ -39,7 +41,7 @@ import { writeAudit } from '../../lib/audit.ts';
 import { hashAccessCode, newAccessCode } from '../../lib/access-code.ts';
 import { AppError } from '../../lib/errors.ts';
 import { notify } from '../notifications/service.ts';
-import { visibleTickets } from './filter.ts';
+import { isOpenTicket, visibleTickets } from './filter.ts';
 
 export type Tx = Parameters<Parameters<Db['transaction']>[0]>[0];
 export type Ticket = typeof tickets.$inferSelect;
@@ -105,6 +107,52 @@ const update = (tx: Tx, ticket: Ticket, values: Partial<typeof tickets.$inferIns
     .update(tickets)
     .set({ ...values, version: sql`${tickets.version} + 1` })
     .where(eq(tickets.id, ticket.id));
+
+const NO_IDENTITY = { identityMethod: null, identityVerifiedBy: null, identityVerifiedAt: null };
+
+/** 퇴사 처리한 직원의 열린 요청은 본인 확인을 다시 받는다. */
+export const clearIdentity = (tx: Tx, employeeId: number) =>
+  tx
+    .update(tickets)
+    .set({ ...NO_IDENTITY, version: sql`${tickets.version} + 1` })
+    .where(
+      and(
+        eq(tickets.requesterId, employeeId),
+        isNotNull(tickets.identityVerifiedAt),
+        isOpenTicket(),
+      ),
+    );
+
+/**
+ * IT팀 사람이 더 볼 수 없게 된 요청 가운데, 지금 확인코드를 그 사람이 받은 것을 무효로 한다.
+ * 코드를 받은 사람은 마지막으로 재발급한 사람이고, 재발급한 적이 없으면 대신 등록한 사람이다.
+ * 역할·사용 여부·담당자를 바꾼 뒤에 부른다.
+ */
+export async function revokeAccessCodes(tx: Tx, actor: User, holderId: number, ticketId?: number) {
+  const [holder] = await tx
+    .select({ id: users.id, role: users.role, isActive: users.isActive })
+    .from(users)
+    .where(eq(users.id, holderId));
+  if (!holder) return;
+  const visible = holder.isActive ? (visibleTickets(holder) ?? sql`true`) : sql`false`;
+  const revoked = await tx
+    .update(tickets)
+    .set({ accessCodeHash: null, version: sql`${tickets.version} + 1` })
+    .where(
+      and(
+        ticketId === undefined ? undefined : eq(tickets.id, ticketId),
+        isNotNull(tickets.accessCodeHash),
+        sql`(${visible}) IS NOT TRUE`,
+        sql`coalesce((SELECT e.actor_id FROM ${ticketEvents} e WHERE e.ticket_id = ${tickets.id}
+          AND e.type = 'ACCESS_CODE' ORDER BY e.id DESC LIMIT 1), ${tickets.createdBy}) = ${holderId}`,
+      ),
+    )
+    .returning({ id: tickets.id });
+  if (revoked.length === 0) return;
+  const ids = revoked.map((t) => t.id);
+  await tx.delete(requesterSessionTickets).where(inArray(requesterSessionTickets.ticketId, ids));
+  for (const id of ids) await addEvent(tx, id, actor, 'ACCESS_CODE', { toValue: 'REVOKED' });
+}
 
 async function nextTicketNo(tx: Tx, kind: TicketKind) {
   const year = Number(
@@ -237,11 +285,14 @@ export function createRequest(db: Db, user: User, body: z.output<typeof createTi
   });
 }
 
-async function findEmployee(tx: Tx, employeeId: number) {
-  const [employee] = await tx
+const activeEmployee = (tx: Tx, employeeId: number) =>
+  tx
     .select()
     .from(employees)
     .where(and(eq(employees.id, employeeId), eq(employees.isActive, true)));
+
+async function findEmployee(tx: Tx, employeeId: number) {
+  const [employee] = await activeEmployee(tx, employeeId);
   if (!employee) throw new AppError('INVALID_REFERENCE');
   return employee;
 }
@@ -264,9 +315,7 @@ export function linkRequester(
       requesterName: employee.name,
       requesterDepartmentId: employee.departmentId,
       // 확인한 사람이 달라졌으므로 본인 확인도 다시 해야 한다.
-      identityMethod: null,
-      identityVerifiedBy: null,
-      identityVerifiedAt: null,
+      ...NO_IDENTITY,
     });
     await addEvent(tx, ticket.id, user, 'REQUESTER', {
       fromValue: ticket.requesterName,
@@ -288,7 +337,10 @@ export function verifyIdentity(
     assertEditable(ticket);
     if (ticket.kind !== 'REQUEST') throw new AppError('TRANSITION_NOT_ALLOWED');
     // 누구인지 정해지지 않았거나 대장에 번호가 없으면, 요청에 적힌 정보로만 확인하게 된다.
-    const employee = ticket.requesterId ? await findEmployee(tx, ticket.requesterId) : null;
+    // 확인하는 사이에 퇴사 처리되면 둘 중 하나가 기다리도록 직원 행을 함께 잠근다.
+    const [employee] = ticket.requesterId
+      ? await activeEmployee(tx, ticket.requesterId).for('share')
+      : [];
     if (!employee || (body.method === 'CALLBACK' && !employee.phone))
       throw new AppError('IDENTITY_NEEDS_EMPLOYEE');
     await update(tx, ticket, {
@@ -391,6 +443,7 @@ export function assign(
     });
     if (isNew)
       await addEvent(tx, ticket.id, user, 'STATUS', { fromValue: 'NEW', toValue: 'ASSIGNED' });
+    if (ticket.assigneeId !== null) await revokeAccessCodes(tx, user, ticket.assigneeId, ticket.id);
     await notify(tx, { to: body.assigneeId, actorId: user.id, type: 'ASSIGNED', ticket });
   });
 }
@@ -425,7 +478,8 @@ export function transition(
       status: to,
       ...(to === 'RESOLVED' && { resolvedAt: now, resolutionSummary: resolution }),
       ...(to === 'CLOSED' && { closedAt: now }),
-      ...(reopened && { resolvedAt: null, reopenCount: ticket.reopenCount + 1 }),
+      // 다시 열면서 부탁이 달라질 수 있어 본인 확인도 다시 받는다.
+      ...(reopened && { resolvedAt: null, reopenCount: ticket.reopenCount + 1, ...NO_IDENTITY }),
     });
     await addEvent(tx, ticket.id, actor, reopened ? 'REOPEN' : 'STATUS', {
       fromValue: ticket.status,
@@ -487,6 +541,15 @@ export function addComment(
     const ticket = await lockTicket(tx, actor, ticketId);
     await recheck?.(tx);
     assertEditable(ticket);
+    const [written] = await tx
+      .select({ all: count(), byRequester: count(sql`${ticketComments.authorId} IS NULL OR NULL`) })
+      .from(ticketComments)
+      .where(eq(ticketComments.ticketId, ticketId));
+    if (
+      (written?.all ?? 0) >= MAX_COMMENTS ||
+      (actor === 'REQUESTER' && (written?.byRequester ?? 0) >= MAX_REQUESTER_COMMENTS)
+    )
+      throw new AppError('TOO_MANY_COMMENTS');
     await tx
       .insert(ticketComments)
       .values({ ticketId, authorId: staffId(actor), body, isInternal, createdAt: new Date() });

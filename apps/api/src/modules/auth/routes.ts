@@ -18,7 +18,7 @@ export const authRoutes: FastifyPluginAsyncZod<AuthOptions> = async (
   app,
   { sessionSecret, cookieSecure },
 ) => {
-  const cookie = { path: '/', httpOnly: true, sameSite: 'lax', secure: cookieSecure } as const;
+  const cookie = { path: '/', httpOnly: true, sameSite: 'strict', secure: cookieSecure } as const;
   const rateLimit = { max: 30, timeWindow: '1 minute' };
 
   app.post(
