@@ -25,7 +25,9 @@
   "design": {
     "label": "화면 모드",
     "ember": "Ember",
-    "classic": "클래식"
+    "classic": "클래식",
+    "arena": "아레나",
+    "dense": "한 화면"
   },
   "language": "언어",
   "sampleData": "예시 데이터",

@@ -1,0 +1,1 @@
+../../../../packages/hacknyang-shared-foundation/dist/hn-boot.js

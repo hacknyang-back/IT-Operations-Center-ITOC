@@ -25,7 +25,9 @@
   "design": {
     "label": "Appearance",
     "ember": "Ember",
-    "classic": "Classic"
+    "classic": "Classic",
+    "arena": "Arena",
+    "dense": "One screen"
   },
   "language": "Language",
   "sampleData": "Sample data",
