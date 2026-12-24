@@ -1,6 +1,6 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
-import { listOf, requesterTicket, ticketDetail, ticketListItem } from '@itoc/shared';
+import { listOf, MAX_COMMENTS, requesterTicket, ticketDetail, ticketListItem } from '@itoc/shared';
 import { and, eq, sql } from 'drizzle-orm';
 import type { InjectOptions } from 'fastify';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -192,6 +192,27 @@ describe('직원 화면에 내부의 말이 보이지 않는다', () => {
     expect((await send('GET', `/intake/tickets/${theirs.ticketNo}`, mine.me)).statusCode).toBe(404);
     expect((await send('GET', `/intake/attachments/${a}`, mine.me)).statusCode).toBe(404);
   });
+});
+
+it('SQL처럼 생긴 답글도 글자 그대로 남고, 답이 달라지는 것은 답글 수 한도뿐이다', async () => {
+  const t = await open();
+  const odd = ["답' AND '1'='1' -- ", "답' AND '1'='2' -- ", "답' OR '1'='1' -- "] as const;
+  for (const body of odd) await say(t.id, body);
+  // 앞뒤 빈칸은 원래 잘라 저장한다.
+  expect((await detail(t.id)).comments.map((c) => c.body)).toEqual(odd.map((b) => b.trim()));
+
+  // 보안 점검이 한도를 채우는 순간의 409를 SQL 주입으로 오인한 적이 있다.
+  await app.db
+    .insert(ticketComments)
+    .values(Array.from({ length: MAX_COMMENTS - 4 }, () => ({ ticketId: t.id, body: '채움' })));
+  await say(t.id, odd[2]);
+  for (const body of odd) {
+    const res = await send('POST', `/tickets/${t.id}/comments`, as.agent, {
+      body,
+      isInternal: false,
+    });
+    expect([body, res.statusCode]).toEqual([body, 409]);
+  }
 });
 
 describe('자기가 쓴 말 지우기', () => {

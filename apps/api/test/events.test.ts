@@ -147,7 +147,8 @@ describe('IT팀 화면', () => {
   it('한 로그인이 여는 수에 한도가 있고, 닫으면 다시 열 수 있다', async () => {
     const headers = await sessionHeaders(app.db, (await createUser(app.db)).id);
     for (let i = 0; i < 6; i += 1) expect((await listen('/events', headers)).status).toBe(200);
-    expect((await listen('/events', headers)).status).toBe(503);
+    // 서버가 바쁜 것(503)이 아니라 이 로그인이 너무 많이 연 것이다.
+    expect((await listen('/events', headers)).status).toBe(429);
     opened.shift()?.abort();
     for (let i = 0; ; i += 1) {
       const { status } = await listen('/events', headers);
@@ -155,6 +156,16 @@ describe('IT팀 화면', () => {
       if (i > 20) throw new Error('닫은 자리가 비지 않았습니다.');
       await sleep(50);
     }
+  });
+
+  it('IT팀 자리 100개가 다 차면 처음 여는 사람에게도 503으로 답한다', async () => {
+    const { id } = await createUser(app.db);
+    for (let i = 0; i < 100; i += 5) {
+      const headers = await sessionHeaders(app.db, id);
+      const five = await Promise.all(Array.from({ length: 5 }, () => listen('/events', headers)));
+      expect(five.map((s) => s.status)).toEqual([200, 200, 200, 200, 200]);
+    }
+    expect((await listen('/events', await sessionHeaders(app.db, id))).status).toBe(503);
   });
 });
 

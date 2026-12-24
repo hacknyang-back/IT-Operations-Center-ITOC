@@ -108,16 +108,17 @@ export function createLive(databaseUrl: string, log: FastifyBaseLogger) {
   }, HEARTBEAT);
   heartbeat.unref();
 
-  /** 이 응답을 열어 둔다. 자리가 없거나 DB 연결이 안 되면 BUSY이고, 화면은 정해진 간격으로 다시 묻는다. */
+  /**
+   * 이 응답을 열어 둔다. 자리가 없거나 DB 연결이 안 되면 BUSY, 한 사람이 너무 많이 열면 TOO_MANY_REQUESTS이고,
+   * 화면은 정해진 간격으로 다시 묻는다.
+   */
   async function open(reply: FastifyReply, subscriber: Subscriber) {
     const same = [...streams].filter((s) => s.pool === subscriber.pool);
     const limit = LIMITS[subscriber.pool];
-    if (
-      closed ||
-      same.length >= limit.total ||
-      same.filter((s) => s.key === subscriber.key).length >= limit.each
-    )
-      throw new AppError('BUSY');
+    // 한 사람이 너무 많이 연 것은 서버가 바쁜 것과 다르다. nginx의 주소별 한도와 같은 429로 답한다.
+    if (same.filter((s) => s.key === subscriber.key).length >= limit.each)
+      throw new AppError('TOO_MANY_REQUESTS');
+    if (closed || same.length >= limit.total) throw new AppError('BUSY');
     const { raw } = reply;
     const stream: Stream = {
       ...subscriber,
