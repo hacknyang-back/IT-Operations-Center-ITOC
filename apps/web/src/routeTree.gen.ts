@@ -16,8 +16,10 @@ import { Route as LoginRouteImport } from './routes/login'
 import { Route as AppAuditRouteImport } from './routes/_app/audit'
 import { Route as AppDashboardRouteImport } from './routes/_app/dashboard'
 import { Route as AppEmployeesRouteImport } from './routes/_app/employees'
+import { Route as AppFeedbackRouteImport } from './routes/_app/feedback'
 import { Route as AppNotificationsRouteImport } from './routes/_app/notifications'
 import { Route as AppReportsRouteImport } from './routes/_app/reports'
+import { Route as AppSeatsRouteImport } from './routes/_app/seats'
 import { Route as AppSecurityRouteImport } from './routes/_app/security'
 import { Route as AppUsersRouteImport } from './routes/_app/users'
 import { Route as PortalIndexRouteImport } from './routes/_portal/index'
@@ -68,6 +70,11 @@ const AppEmployeesRoute = AppEmployeesRouteImport.update({
   path: '/employees',
   getParentRoute: () => AppRoute,
 } as any)
+const AppFeedbackRoute = AppFeedbackRouteImport.update({
+  id: '/feedback',
+  path: '/feedback',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppNotificationsRoute = AppNotificationsRouteImport.update({
   id: '/notifications',
   path: '/notifications',
@@ -76,6 +83,11 @@ const AppNotificationsRoute = AppNotificationsRouteImport.update({
 const AppReportsRoute = AppReportsRouteImport.update({
   id: '/reports',
   path: '/reports',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppSeatsRoute = AppSeatsRouteImport.update({
+  id: '/seats',
+  path: '/seats',
   getParentRoute: () => AppRoute,
 } as any)
 const AppSecurityRoute = AppSecurityRouteImport.update({
@@ -166,8 +178,10 @@ export interface FileRoutesByFullPath {
   '/audit': typeof AppAuditRoute
   '/dashboard': typeof AppDashboardRoute
   '/employees': typeof AppEmployeesRoute
+  '/feedback': typeof AppFeedbackRoute
   '/notifications': typeof AppNotificationsRoute
   '/reports': typeof AppReportsRoute
+  '/seats': typeof AppSeatsRoute
   '/security': typeof AppSecurityRoute
   '/users': typeof AppUsersRoute
   '/lookup': typeof PortalLookupRoute
@@ -191,8 +205,10 @@ export interface FileRoutesByTo {
   '/audit': typeof AppAuditRoute
   '/dashboard': typeof AppDashboardRoute
   '/employees': typeof AppEmployeesRoute
+  '/feedback': typeof AppFeedbackRoute
   '/notifications': typeof AppNotificationsRoute
   '/reports': typeof AppReportsRoute
+  '/seats': typeof AppSeatsRoute
   '/security': typeof AppSecurityRoute
   '/users': typeof AppUsersRoute
   '/lookup': typeof PortalLookupRoute
@@ -218,8 +234,10 @@ export interface FileRoutesById {
   '/_app/audit': typeof AppAuditRoute
   '/_app/dashboard': typeof AppDashboardRoute
   '/_app/employees': typeof AppEmployeesRoute
+  '/_app/feedback': typeof AppFeedbackRoute
   '/_app/notifications': typeof AppNotificationsRoute
   '/_app/reports': typeof AppReportsRoute
+  '/_app/seats': typeof AppSeatsRoute
   '/_app/security': typeof AppSecurityRoute
   '/_app/users': typeof AppUsersRoute
   '/_portal/lookup': typeof PortalLookupRoute
@@ -246,8 +264,10 @@ export interface FileRouteTypes {
     | '/audit'
     | '/dashboard'
     | '/employees'
+    | '/feedback'
     | '/notifications'
     | '/reports'
+    | '/seats'
     | '/security'
     | '/users'
     | '/lookup'
@@ -271,8 +291,10 @@ export interface FileRouteTypes {
     | '/audit'
     | '/dashboard'
     | '/employees'
+    | '/feedback'
     | '/notifications'
     | '/reports'
+    | '/seats'
     | '/security'
     | '/users'
     | '/lookup'
@@ -297,8 +319,10 @@ export interface FileRouteTypes {
     | '/_app/audit'
     | '/_app/dashboard'
     | '/_app/employees'
+    | '/_app/feedback'
     | '/_app/notifications'
     | '/_app/reports'
+    | '/_app/seats'
     | '/_app/security'
     | '/_app/users'
     | '/_portal/lookup'
@@ -375,6 +399,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppEmployeesRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/feedback': {
+      id: '/_app/feedback'
+      path: '/feedback'
+      fullPath: '/feedback'
+      preLoaderRoute: typeof AppFeedbackRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/notifications': {
       id: '/_app/notifications'
       path: '/notifications'
@@ -387,6 +418,13 @@ declare module '@tanstack/react-router' {
       path: '/reports'
       fullPath: '/reports'
       preLoaderRoute: typeof AppReportsRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/seats': {
+      id: '/_app/seats'
+      path: '/seats'
+      fullPath: '/seats'
+      preLoaderRoute: typeof AppSeatsRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/security': {
@@ -508,8 +546,10 @@ interface AppRouteChildren {
   AppAuditRoute: typeof AppAuditRoute
   AppDashboardRoute: typeof AppDashboardRoute
   AppEmployeesRoute: typeof AppEmployeesRoute
+  AppFeedbackRoute: typeof AppFeedbackRoute
   AppNotificationsRoute: typeof AppNotificationsRoute
   AppReportsRoute: typeof AppReportsRoute
+  AppSeatsRoute: typeof AppSeatsRoute
   AppSecurityRoute: typeof AppSecurityRoute
   AppUsersRoute: typeof AppUsersRoute
   AppAssetsIdRoute: typeof AppAssetsIdRoute
@@ -528,8 +568,10 @@ const AppRouteChildren: AppRouteChildren = {
   AppAuditRoute: AppAuditRoute,
   AppDashboardRoute: AppDashboardRoute,
   AppEmployeesRoute: AppEmployeesRoute,
+  AppFeedbackRoute: AppFeedbackRoute,
   AppNotificationsRoute: AppNotificationsRoute,
   AppReportsRoute: AppReportsRoute,
+  AppSeatsRoute: AppSeatsRoute,
   AppSecurityRoute: AppSecurityRoute,
   AppUsersRoute: AppUsersRoute,
   AppAssetsIdRoute: AppAssetsIdRoute,

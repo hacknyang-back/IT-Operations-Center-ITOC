@@ -1,13 +1,24 @@
-import { can } from '@itoc/shared';
+import { can, type CurrentUser } from '@itoc/shared';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { createFileRoute, Link, Outlet, redirect, useRouter } from '@tanstack/react-router';
-import { Bell, KeyRound, LogOut } from 'lucide-react';
+import {
+  Armchair,
+  Bell,
+  ChartColumn,
+  Ellipsis,
+  HandHelping,
+  KeyRound,
+  LogOut,
+  Ticket,
+} from 'lucide-react';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { BuildInfo, SampleDataBadge } from '@/components/chrome';
+import { PhoneBarSlot, usePhone } from '@/components/phone';
 import { PreferenceControls } from '@/components/preference-controls';
 import { ApiError, apiSend, errorText } from '@/lib/api';
+import { useLive } from '@/lib/live';
 import { activeNav, shellAdapter } from '@/lib/nav';
 import { endSession, sessionQuery } from '@/lib/session';
 import { notificationsQuery } from '@/lib/tickets';
@@ -33,8 +44,19 @@ function slot() {
 /** 공통 틀(createShell)은 React 밖에서 그린다. 본문·상단·하단에는 React가 만든 내용을 포털로 넣는다. */
 function AppLayout() {
   const { t } = useTranslation();
-  const { user } = Route.useRouteContext();
+  const { user, queryClient } = Route.useRouteContext();
   const router = useRouter();
+  const phone = usePhone();
+  // 권한이 바뀌거나 로그아웃하면 서버가 끊는다. 다시 이어지면 같은 사람, 같은 권한인지부터 본다.
+  useLive('/api/events', String(user.id), () => {
+    queryClient
+      .fetchQuery({ ...sessionQuery, staleTime: 0 })
+      .then((session) => {
+        if (session && session.user.id !== user.id) window.location.reload();
+        else if (!sameAccess(session?.user, user)) void router.invalidate();
+      })
+      .catch(() => undefined); // 서버에 닿지 않으면 다음에 이을 때 확인한다.
+  });
   const mount = useRef<HTMLDivElement>(null);
   const focused = useRef<Element>(null);
   // 언어가 바뀌어 틀을 다시 만들어도 입력 중인 본문은 그대로 남는다.
@@ -43,6 +65,9 @@ function AppLayout() {
     actions: slot(),
     foot: slot(),
     status: slot(),
+    /** 휴대폰에서 본문 아래에 놓이는 버튼과 메뉴 */
+    bar: slot(),
+    phoneNav: slot(),
   }));
 
   useLayoutEffect(() => {
@@ -62,6 +87,9 @@ function AppLayout() {
       foot.append(slots.foot);
       foot.hidden = false;
     }
+    // 본문과 겹치지 않도록 화면을 덮지 않고 틀의 줄로 넣는다.
+    shell.el.querySelector('.hn-main')?.after(slots.bar);
+    shell.el.querySelector('.hn-frame')?.append(slots.phoneNav);
     const onClick = (e: MouseEvent) => {
       const link =
         e.target instanceof Element &&
@@ -93,7 +121,9 @@ function AppLayout() {
       <div ref={mount} data-density="compact" />
       {createPortal(
         <div className="hn-page">
-          <Outlet />
+          <PhoneBarSlot value={slots.bar}>
+            <Outlet />
+          </PhoneBarSlot>
         </div>,
         slots.main,
       )}
@@ -117,7 +147,39 @@ function AppLayout() {
         </>,
         slots.status,
       )}
+      {phone && createPortal(<PhoneNav />, slots.phoneNav)}
     </>
+  );
+}
+
+const sameAccess = (now: CurrentUser | undefined, before: CurrentUser) =>
+  now?.id === before.id && now.role === before.role && !now.mustChangePassword;
+
+/** 휴대폰의 아래쪽 메뉴. 나머지 메뉴는 '더보기'로 공통 틀의 메뉴를 연다. */
+function PhoneNav() {
+  const { t } = useTranslation();
+  const items = [
+    { to: '/tickets', search: { status: 'OPEN' }, icon: Ticket, label: t('phone.tickets') },
+    { to: '/feedback', search: { view: 'todo' }, icon: HandHelping, label: t('phone.feedback') },
+    { to: '/seats', search: {}, icon: Armchair, label: t('phone.seats') },
+    { to: '/reports', search: {}, icon: ChartColumn, label: t('phone.reports') },
+  ] as const;
+  return (
+    <nav className="itoc-phonenav" aria-label={t('phone.label')}>
+      {items.map(({ icon: Icon, label, ...link }) => (
+        <Link key={link.to} {...link} activeOptions={{ includeSearch: false }}>
+          <Icon className="hn-i" aria-hidden />
+          {label}
+        </Link>
+      ))}
+      <button
+        type="button"
+        onClick={() => document.querySelector<HTMLElement>('.hn-menu-btn')?.click()}
+      >
+        <Ellipsis className="hn-i" aria-hidden />
+        {t('phone.more')}
+      </button>
+    </nav>
   );
 }
 
@@ -192,12 +254,12 @@ function NotificationBell() {
   return (
     <Link
       to="/notifications"
-      className="hn-btn ghost icon relative"
+      className={unread > 0 ? 'hn-btn itoc-bell' : 'hn-btn ghost icon'}
       title={label}
       aria-label={label}
     >
       <Bell className="hn-i" />
-      {unread > 0 && <span className="itoc-unread">{unread > 99 ? '99+' : unread}</span>}
+      {unread > 0 && <span className="tabular-nums">{unread > 99 ? '99+' : unread}</span>}
     </Link>
   );
 }

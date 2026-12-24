@@ -41,6 +41,8 @@ const ROUTES: Record<string, { roles: readonly Role[]; urls: (s: Samples) => str
   },
   '/tickets/new': { roles: STAFF, urls: () => ['/tickets/new'] },
   '/notifications': { roles: STAFF, urls: () => ['/notifications'] },
+  '/feedback': { roles: STAFF, urls: () => ['/feedback?view=todo', '/feedback?view=history'] },
+  '/seats': { roles: STAFF, urls: () => ['/seats', '/seats?q=없는검색어'] },
   '/reports': { roles: STAFF, urls: () => ['/reports?from=2026-11-01&to=2026-11-30'] },
   '/assets/': { roles: STAFF, urls: () => ['/assets'] },
   '/assets/$id': { roles: STAFF, urls: (s) => [`/assets/${s.laptop}`, `/assets/${s.switch}`] },

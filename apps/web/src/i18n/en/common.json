@@ -16,7 +16,9 @@
     "reports": "Reports",
     "users": "Accounts",
     "audit": "Audit log",
-    "security": "Security & Trust"
+    "security": "Security & Trust",
+    "feedback": "Ask a colleague",
+    "seats": "Seat map"
   },
   "theme": {
     "toDark": "Switch to dark mode",
@@ -65,5 +67,13 @@
     "continue": "Got it, continue",
     "taken": "Someone else registered this address first.",
     "gone": "Someone else released this address first."
+  },
+  "phone": {
+    "label": "Quick menu",
+    "tickets": "Requests",
+    "feedback": "Asked",
+    "seats": "Seats",
+    "reports": "Reports",
+    "more": "More"
   }
 }

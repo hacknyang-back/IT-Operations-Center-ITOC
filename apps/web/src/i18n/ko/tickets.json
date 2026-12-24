@@ -1,13 +1,12 @@
 {
   "inbox": "요청·업무",
   "view": {
-    "label": "빠른 보기",
-    "unassigned": "미배정",
-    "mine": "내 업무",
+    "label": "자주 쓰는 조건",
+    "mine": "내 담당만",
+    "open": "미완료만",
     "overdue": "지연",
-    "open": "전체 미완료",
     "unlinked": "직원 미연결",
-    "all": "전체"
+    "unassigned": "미배정"
   },
   "search": "검색",
   "searchHint": "번호·제목·내용",
@@ -27,9 +26,7 @@
   "filterName": {
     "requester": "요청자",
     "assetId": "장비",
-    "overdue": "지연",
     "reopened": "재오픈됨",
-    "unlinked": "직원 미연결",
     "createdFrom": "접수 시작",
     "createdTo": "접수 끝",
     "resolvedFrom": "해결 시작",
@@ -119,14 +116,14 @@
     "scheduledFor": "예정일",
     "resolved": "해결",
     "firstResponse": "첫 응답",
-    "resolution": "조치 내용"
+    "resolution": "조치 내용",
+    "seat": "자리 배치도에서 보기"
   },
   "work": {
     "title": "처리",
     "assignee": "담당자",
     "assign": "배정",
     "take": "내가 맡기",
-    "openCount": "{{name}} (미완료 {{count}}건)",
     "pick": "담당자 선택",
     "start": "처리 시작",
     "resume": "다시 처리",
@@ -139,7 +136,10 @@
     "reasonVisible": "요청자에게 보입니다.",
     "resolutionHint": "요청자에게 보입니다. 비밀번호는 적지 마세요.",
     "noActions": "지금 할 수 있는 상태 변경이 없습니다.",
-    "waiting": "요청자의 확인을 기다립니다. 정해진 기간이 지나면 자동으로 종결됩니다."
+    "waiting": "요청자의 확인을 기다립니다. 정해진 기간이 지나면 자동으로 종결됩니다.",
+    "load": "{{name}} (처리 중 {{doing}} · 대기 {{waiting}} · 오늘 완료 {{done}})",
+    "chat": "대화창",
+    "waitingUntil": "요청자의 확인을 기다립니다. 답이 없으면 {{time}}에 자동으로 종결됩니다."
   },
   "identity": {
     "title": "본인 확인",
@@ -147,15 +147,6 @@
     "method": "확인 방법",
     "save": "확인 기록",
     "done": "<n>{{name}}</n> · {{method}} · {{date}}"
-  },
-  "conversation": {
-    "title": "대화",
-    "empty": "아직 주고받은 내용이 없습니다.",
-    "internal": "내부 메모",
-    "internalHint": "요청자에게 보이지 않습니다.",
-    "body": "답변 또는 메모",
-    "send": "등록",
-    "requester": "요청자"
   },
   "attachments": {
     "title": "첨부 파일",
@@ -220,13 +211,25 @@
     "title": "알림",
     "unread": "읽지 않은 알림 {{count}}건",
     "readAll": "모두 읽음",
-    "empty": "알림이 없습니다."
+    "empty": "알림이 없습니다.",
+    "new": "새 알림"
   },
   "notification": {
     "ASSIGNED": "업무가 배정되었습니다.",
     "COMMENT": "새 답글이나 메모가 있습니다.",
     "STATUS": "상태가 바뀌었습니다.",
     "REOPENED": "다시 열렸습니다.",
-    "CANCELED": "취소되었습니다."
-  }
+    "CANCELED": "취소되었습니다.",
+    "FEEDBACK_ASKED": "동료가 의견을 부탁했습니다.",
+    "FEEDBACK_ANSWERED": "부탁한 의견에 답이 왔습니다."
+  },
+  "card": {
+    "label": "상태별 요청 수",
+    "all": "전체",
+    "NEW": "미배정",
+    "WORKING": "처리 중·대기",
+    "RESOLVED": "확인 대기",
+    "CLOSED": "종결"
+  },
+  "unread": "안 읽은 메시지 {{count}}개"
 }

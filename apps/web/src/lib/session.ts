@@ -9,17 +9,20 @@ import {
 import { type QueryClient, queryOptions } from '@tanstack/react-query';
 import { notFound } from '@tanstack/react-router';
 import { ApiError, apiGet, setCsrfToken } from './api';
+import { dropDrafts } from './drafts';
 import { applyPreferences } from './preferences';
 
 /** 로그인했거나 세션을 다시 확인했을 때. 계정에 저장된 언어·테마가 브라우저 값보다 우선한다. */
 export function startSession(session: SessionResponse) {
   setCsrfToken(session.csrfToken);
+  dropDrafts(String(session.user.id)); // 앞사람이 쓰던 글을 남기지 않는다.
   applyPreferences(session.user);
 }
 
 /** 로그인이 끝났다. 다음 사람에게 앞사람이 보던 내용이 보이지 않도록 기억한 것을 모두 비운다. */
 export function endSession(queryClient: QueryClient) {
   queryClient.clear();
+  dropDrafts();
   queryClient.setQueryData(sessionQuery.queryKey, null);
 }
 

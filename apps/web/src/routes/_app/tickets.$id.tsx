@@ -1,5 +1,6 @@
 import {
   accessCodeResponse,
+  flag,
   id as idSchema,
   IDENTITY_METHODS,
   MAX_ATTACHMENTS,
@@ -7,13 +8,14 @@ import {
   type TicketDetail,
 } from '@itoc/shared';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { createFileRoute, Link, notFound } from '@tanstack/react-router';
+import { createFileRoute, Link, notFound, useRouter } from '@tanstack/react-router';
 import {
   Clock,
   History as HistoryIcon,
   Info,
   Laptop,
   Lightbulb,
+  MapPin,
   MessagesSquare,
   Paperclip,
   ShieldCheck,
@@ -21,18 +23,28 @@ import {
   UserRound,
   Wrench,
 } from 'lucide-react';
-import { type ReactNode, useState } from 'react';
+import { type ReactNode, useRef, useState } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 import { z } from 'zod';
 import { AccessCode } from '@/components/access-code';
 import { AddressLink } from '@/components/address-link';
+import { Conversation } from '@/components/conversation';
 import { Dialog } from '@/components/dialog';
+import { FeedbackPanel } from '@/components/feedback';
 import { FailedFiles, FileField } from '@/components/file-field';
 import { Field, FormError } from '@/components/form';
 import { Facts, NAME, Panel } from '@/components/panel';
+import { PhoneBar } from '@/components/phone';
 import { type Option, SearchSelect } from '@/components/search-select';
 import { StaleNotice } from '@/components/stale-notice';
-import { Due, PriorityBadge, StatusBadge, Time, type Transition } from '@/components/ticket-bits';
+import {
+  Due,
+  PriorityBadge,
+  StatusBadge,
+  Time,
+  type Transition,
+  Unread,
+} from '@/components/ticket-bits';
 import { apiSend, isGone, isSessionError } from '@/lib/api';
 import { uploadFiles } from '@/lib/files';
 import {
@@ -50,6 +62,7 @@ import {
   searchPeople,
   similarQuery,
   ticketQuery,
+  workload,
 } from '@/lib/tickets';
 
 export const Route = createFileRoute('/_app/tickets/$id')({
@@ -60,6 +73,8 @@ export const Route = createFileRoute('/_app/tickets/$id')({
   beforeLoad: ({ params }) => {
     if (!params.id) throw notFound();
   },
+  // 대화창이 열려 있는지를 주소에 둔다. 새로고침해도 그대로이고, 휴대폰의 뒤로 가기로 닫힌다.
+  validateSearch: z.object({ chat: flag.optional().catch(undefined) }),
   component: TicketPage,
 });
 
@@ -80,6 +95,18 @@ const closed = (ticket: TicketDetail) => ['CLOSED', 'CANCELED'].includes(ticket.
 function Detail({ ticket }: { ticket: TicketDetail }) {
   const { t } = useTranslation('tickets');
   const { t: te } = useTranslation('enums');
+  const { user } = Route.useRouteContext();
+  const chat = Route.useSearch().chat === true;
+  const navigate = Route.useNavigate();
+  const router = useRouter();
+  /** 이 화면에서 대화창을 열었으면 닫을 때 그 전 기록으로 돌아간다. */
+  const opened = useRef(false);
+  const float = (on: boolean) => {
+    if (on === chat) return;
+    if (!on && opened.current) router.history.back();
+    else void navigate({ search: on ? { chat: true } : {}, replace: !on, resetScroll: false });
+    opened.current = on;
+  };
   return (
     <>
       <div className="hn-page-head">
@@ -125,12 +152,19 @@ function Detail({ ticket }: { ticket: TicketDetail }) {
               </div>
             )}
           </Panel>
-          <Conversation ticket={ticket} />
+          <Conversation
+            ticket={ticket}
+            userId={user.id}
+            closed={closed(ticket)}
+            floating={chat}
+            onFloat={float}
+          />
+          <FeedbackPanel ticket={ticket} userId={user.id} closed={closed(ticket)} />
           <WorkLogs ticket={ticket} />
           <Events ticket={ticket} />
         </div>
         <div className="hn-grid">
-          <Work ticket={ticket} />
+          <Work ticket={ticket} onChat={() => float(true)} />
           {ticket.requiresIdentityCheck && ticket.kind === 'REQUEST' && (
             <Identity ticket={ticket} />
           )}
@@ -162,7 +196,7 @@ const actionOf = (ticket: TicketDetail, to: Transition['to']) =>
       ? 'reopen'
       : 'resume';
 
-function Work({ ticket }: { ticket: TicketDetail }) {
+function Work({ ticket, onChat }: { ticket: TicketDetail; onChat: () => void }) {
   const { t } = useTranslation('tickets');
   const { user } = Route.useRouteContext();
   const { data: agents = [] } = useQuery(agentsQuery);
@@ -190,38 +224,26 @@ function Work({ ticket }: { ticket: TicketDetail }) {
       <div className="grid gap-3">
         <Field label={t('work.assignee')}>
           {(control) => (
-            <div className="flex gap-2">
-              <select
-                {...control}
-                className="hn-input"
-                disabled={!assignable || change.isPending}
-                value={ticket.assigneeId ?? ''}
-                onChange={(e) => assign(Number(e.currentTarget.value))}
-              >
-                {ticket.assigneeId === null && <option value="">{t('work.pick')}</option>}
-                {/* 비활성 계정이라 목록에 없는 담당자도 이름은 보여 준다. */}
-                {ticket.assigneeId !== null && !agents.some((a) => a.id === ticket.assigneeId) && (
-                  <option value={ticket.assigneeId} translate="no">
-                    {ticket.assigneeName}
-                  </option>
-                )}
-                {agents.map((a) => (
-                  <option key={a.id} value={a.id}>
-                    {t('work.openCount', { name: a.name, count: a.openCount })}
-                  </option>
-                ))}
-              </select>
-              {assignable && ticket.assigneeId !== user.id && (
-                <button
-                  type="button"
-                  className="hn-btn"
-                  disabled={change.isPending}
-                  onClick={() => assign(user.id)}
-                >
-                  {t('work.take')}
-                </button>
+            <select
+              {...control}
+              className="hn-input"
+              disabled={!assignable || change.isPending}
+              value={ticket.assigneeId ?? ''}
+              onChange={(e) => assign(Number(e.currentTarget.value))}
+            >
+              {ticket.assigneeId === null && <option value="">{t('work.pick')}</option>}
+              {/* 비활성 계정이라 목록에 없는 담당자도 이름은 보여 준다. */}
+              {ticket.assigneeId !== null && !agents.some((a) => a.id === ticket.assigneeId) && (
+                <option value={ticket.assigneeId} translate="no">
+                  {ticket.assigneeName}
+                </option>
               )}
-            </div>
+              {agents.map((a) => (
+                <option key={a.id} value={a.id}>
+                  {workload(t, a)}
+                </option>
+              ))}
+            </select>
           )}
         </Field>
         <div className="grid grid-cols-2 gap-2">
@@ -262,27 +284,44 @@ function Work({ ticket }: { ticket: TicketDetail }) {
             )}
           </Field>
         </div>
-        {actions.length > 0 && (
-          <div className="flex flex-wrap gap-2">
-            {actions.map((action) => (
-              <button
-                key={action.to}
-                type="button"
-                className={`hn-btn ${action.to === 'CANCELED' ? 'danger' : action.to === 'ON_HOLD' || ticket.status === 'RESOLVED' ? '' : 'primary'}`}
-                disabled={change.isPending}
-                onClick={() =>
-                  action.requires || action.to === 'CANCELED'
-                    ? ask(action)
-                    : change.mutate({ path: '/transitions', to: action.to })
-                }
-              >
-                {t(`work.${actionOf(ticket, action.to)}`)}
-              </button>
-            ))}
-          </div>
-        )}
+        <PhoneBar label={t('work.title')}>
+          <button type="button" className="hn-btn" onClick={onChat}>
+            <MessagesSquare className="hn-i sm" aria-hidden />
+            {t('work.chat')}
+            <Unread count={ticket.unreadCount} />
+          </button>
+          {assignable && ticket.assigneeId !== user.id && (
+            <button
+              type="button"
+              className={`hn-btn ${ticket.assigneeId === null ? 'primary' : ''}`}
+              disabled={change.isPending}
+              onClick={() => assign(user.id)}
+            >
+              {t('work.take')}
+            </button>
+          )}
+          {actions.map((action) => (
+            <button
+              key={action.to}
+              type="button"
+              className={`hn-btn ${action.to === 'CANCELED' ? 'danger' : action.to === 'ON_HOLD' || ticket.status === 'RESOLVED' ? '' : 'primary'}`}
+              disabled={change.isPending}
+              onClick={() =>
+                action.requires || action.to === 'CANCELED'
+                  ? ask(action)
+                  : change.mutate({ path: '/transitions', to: action.to })
+              }
+            >
+              {t(`work.${actionOf(ticket, action.to)}`)}
+            </button>
+          ))}
+        </PhoneBar>
         {ticket.status === 'RESOLVED' && ticket.kind === 'REQUEST' && (
-          <p className="text-sm text-fg-2">{t('work.waiting')}</p>
+          <p className="text-sm text-fg-2">
+            {ticket.autoCloseAt
+              ? t('work.waitingUntil', { time: formatDateTime(ticket.autoCloseAt) })
+              : t('work.waiting')}
+          </p>
         )}
         {closed(ticket) && <p className="text-sm text-fg-2">{t('work.noActions')}</p>}
         {!asking && <FormError error={change.error} />}
@@ -472,6 +511,16 @@ function Requester({ ticket }: { ticket: TicketDetail }) {
             [t('detail.created'), <Time key="c" value={ticket.createdAt} />],
           ]}
         />
+        {ticket.requesterSeatId !== null && (
+          <Link
+            to="/seats"
+            search={{ seat: ticket.requesterSeatId }}
+            className="hn-btn sm justify-self-start"
+          >
+            <MapPin className="hn-i sm" aria-hidden />
+            {t('detail.seat')}
+          </Link>
+        )}
         <p className="text-xs text-fg-2">{t('detail.notAuth')}</p>
         {ticket.requesterId === null && !closed(ticket) && (
           <div className="hn-guard warn grid">
@@ -648,85 +697,6 @@ const TicketLink = ({ id, children }: { id: number; children: ReactNode }) => (
     {children}
   </Link>
 );
-
-// ── 대화 ──
-
-function Conversation({ ticket }: { ticket: TicketDetail }) {
-  const { t } = useTranslation('tickets');
-  const [body, setBody] = useState('');
-  const [isInternal, setInternal] = useState(ticket.kind === 'INTERNAL');
-  const send = useMutation({
-    mutationFn: () => apiSend('POST', `/api/tickets/${ticket.id}/comments`, { body, isInternal }),
-    onSuccess: () => setBody(''),
-  });
-  return (
-    <Panel title={t('conversation.title')} icon={MessagesSquare}>
-      {ticket.comments.length === 0 && (
-        <p className="text-sm text-fg-2">{t('conversation.empty')}</p>
-      )}
-      <ol className="m-0 grid list-none gap-3 p-0">
-        {ticket.comments.map((c) => (
-          <li
-            key={c.id}
-            className={`rounded-md border p-3 ${c.isInternal ? 'border-dashed border-line-strong bg-muted' : 'border-line bg-surface'}`}
-          >
-            <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-fg-2">
-              <b translate="no">{c.authorName}</b>
-              {c.byRequester && <span className="hn-badge">{t('conversation.requester')}</span>}
-              {c.isInternal && <span className="hn-badge">{t('conversation.internal')}</span>}
-              <Time value={c.createdAt} />
-            </p>
-            <p className="mt-1 whitespace-pre-wrap break-words" translate="no">
-              {c.body}
-            </p>
-          </li>
-        ))}
-      </ol>
-      {!closed(ticket) && (
-        <form
-          className="mt-4 grid gap-2"
-          onSubmit={(e) => {
-            e.preventDefault();
-            send.mutate();
-          }}
-        >
-          <Field label={t('conversation.body')}>
-            {(control) => (
-              <textarea
-                {...control}
-                className="hn-input"
-                rows={3}
-                maxLength={10_000}
-                required
-                value={body}
-                onChange={(e) => setBody(e.currentTarget.value)}
-              />
-            )}
-          </Field>
-          <FormError error={send.error} />
-          <div className="flex flex-wrap items-center gap-3">
-            {ticket.kind === 'REQUEST' && (
-              <label className="flex items-center gap-2 text-sm">
-                <input
-                  type="checkbox"
-                  className="size-4 accent-brand"
-                  checked={isInternal}
-                  onChange={(e) => setInternal(e.currentTarget.checked)}
-                />
-                {t('conversation.internal')}
-                <span className="text-xs text-fg-2">{t('conversation.internalHint')}</span>
-              </label>
-            )}
-            <span className="flex-1" />
-            <button type="submit" className="hn-btn primary" disabled={send.isPending}>
-              {t('conversation.send')}
-            </button>
-          </div>
-        </form>
-      )}
-    </Panel>
-  );
-}
 
 // ── 작업 시간 ──
 

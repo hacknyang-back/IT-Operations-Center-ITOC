@@ -34,6 +34,18 @@ export function PriorityBadge({ priority }: { priority: TicketPriority }) {
   );
 }
 
+/** 안 읽은 수. 없으면 아무것도 그리지 않는다. */
+export function Unread({ count }: { count: number }) {
+  const { t } = useTranslation('tickets');
+  if (count === 0) return null;
+  return (
+    <span className="itoc-count">
+      <span aria-hidden>{count > 99 ? '99+' : count}</span>
+      <span className="sr-only">{t('unread', { count })}</span>
+    </span>
+  );
+}
+
 export const isOverdue = (t: { status: TicketStatus; dueAt: Date | null }) =>
   isOpen(t.status) && t.dueAt !== null && t.dueAt < new Date();
 

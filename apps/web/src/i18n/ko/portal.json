@@ -55,9 +55,8 @@
     "new": "새 소식",
     "temporary": "닫으면 사라짐",
     "forget": "{{ticketNo}} 지우기",
-    "forgetAll": "모두 지우기",
     "forgetHint": "지워도 요청은 취소되지 않습니다. 이 브라우저에서만 사라집니다.",
-    "forgetConfirm": "이 브라우저에서 모든 요청을 지울까요? 확인코드가 없으면 다시 볼 수 없습니다."
+    "confirm": "확인해 주세요"
   },
   "lookup": {
     "title": "진행 상태 조회",
@@ -74,9 +73,9 @@
     "devices": "관련 장비",
     "steps": "진행 단계",
     "resolution": "조치 내용",
-    "confirmHint": "문제가 해결되었나요? 한동안 답이 없으면 자동으로 종결됩니다.",
+    "confirmHint": "문제가 해결되었나요?",
     "confirm": "해결됐어요",
-    "reopen": "아직 안 돼요",
+    "reopen": "더 봐 주세요",
     "reopenTitle": "다시 열기",
     "reopenReason": "어떤 점이 안 되나요?",
     "cancel": "요청 취소",
@@ -89,11 +88,16 @@
     "me": "나",
     "system": "자동 처리",
     "it": "IT팀",
-    "attach": "파일 추가",
     "forget": "이 브라우저에서 지우기",
     "eventCreated": "요청을 접수했습니다.",
     "eventReopened": "요청을 다시 열었습니다.",
     "eventStatus": "상태가 \"{{status}}\"(으)로 바뀌었습니다.",
-    "needCode": "이 브라우저에는 이 요청이 기억되어 있지 않습니다."
+    "needCode": "이 브라우저에는 이 요청이 기억되어 있지 않습니다.",
+    "autoClose": "답이 없으면 {{time}}에 자동으로 종결됩니다."
+  },
+  "end": {
+    "title": "조회 끝내기",
+    "confirm": "이 브라우저에서 모든 요청과 쓰던 글을 지울까요? 다시 보려면 요청번호와 확인코드가 필요합니다.",
+    "confirmButton": "지우고 끝내기"
   }
 }

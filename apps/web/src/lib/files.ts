@@ -7,7 +7,7 @@ export const ACCEPT = Object.keys(ATTACHMENT_TYPES)
 
 /** 한 개가 실패해도 나머지는 올리고, 실패한 파일과 이유를 돌려준다. */
 export async function uploadFiles(url: string, files: readonly File[]) {
-  const failed: { name: string; reason: string; error: unknown }[] = [];
+  const failed: { file: File; name: string; reason: string; error: unknown }[] = [];
   for (const file of files) {
     try {
       if (file.size > MAX_ATTACHMENT_BYTES) throw new ApiError('FILE_TOO_LARGE');
@@ -15,7 +15,7 @@ export async function uploadFiles(url: string, files: readonly File[]) {
       body.append('file', file);
       await apiSend('POST', url, body);
     } catch (err) {
-      failed.push({ name: file.name, reason: errorText(err), error: err });
+      failed.push({ file, name: file.name, reason: errorText(err), error: err });
     }
   }
   return failed;

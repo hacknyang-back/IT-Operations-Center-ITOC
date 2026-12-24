@@ -1,13 +1,12 @@
 {
   "inbox": "Requests & work",
   "view": {
-    "label": "Quick views",
-    "unassigned": "Unassigned",
-    "mine": "My work",
+    "label": "Quick filters",
+    "mine": "Mine only",
+    "open": "Open only",
     "overdue": "Overdue",
-    "open": "All open",
     "unlinked": "Unlinked",
-    "all": "Everything"
+    "unassigned": "Unassigned"
   },
   "search": "Search",
   "searchHint": "Number, title, or text",
@@ -27,9 +26,7 @@
   "filterName": {
     "requester": "Requester",
     "assetId": "Device",
-    "overdue": "Overdue",
     "reopened": "Reopened",
-    "unlinked": "Unlinked",
     "createdFrom": "Received from",
     "createdTo": "Received to",
     "resolvedFrom": "Resolved from",
@@ -119,14 +116,14 @@
     "scheduledFor": "Scheduled",
     "resolved": "Resolved",
     "firstResponse": "First response",
-    "resolution": "Resolution"
+    "resolution": "Resolution",
+    "seat": "Show on seat map"
   },
   "work": {
     "title": "Work",
     "assignee": "Assignee",
     "assign": "Assign",
     "take": "Assign to me",
-    "openCount": "{{name}} ({{count}} open)",
     "pick": "Pick an assignee",
     "start": "Start work",
     "resume": "Resume",
@@ -139,7 +136,10 @@
     "reasonVisible": "The requester will see this.",
     "resolutionHint": "The requester will see this. Never include passwords.",
     "noActions": "No status change is available now.",
-    "waiting": "Waiting for the requester to confirm. It closes automatically after the set period."
+    "waiting": "Waiting for the requester to confirm. It closes automatically after the set period.",
+    "load": "{{name}} ({{doing}} in progress · {{waiting}} waiting · {{done}} done today)",
+    "chat": "Chat",
+    "waitingUntil": "Waiting for the requester to confirm. It closes automatically at {{time}}."
   },
   "identity": {
     "title": "Identity check",
@@ -147,15 +147,6 @@
     "method": "Method",
     "save": "Record check",
     "done": "<n>{{name}}</n> · {{method}} · {{date}}"
-  },
-  "conversation": {
-    "title": "Conversation",
-    "empty": "No messages yet.",
-    "internal": "Internal note",
-    "internalHint": "Hidden from the requester.",
-    "body": "Reply or note",
-    "send": "Post",
-    "requester": "Requester"
   },
   "attachments": {
     "title": "Attachments",
@@ -220,13 +211,25 @@
     "title": "Notifications",
     "unread": "{{count}} unread notifications",
     "readAll": "Mark all as read",
-    "empty": "No notifications."
+    "empty": "No notifications.",
+    "new": "New"
   },
   "notification": {
     "ASSIGNED": "You were assigned.",
     "COMMENT": "There is a new reply or note.",
     "STATUS": "The status changed.",
     "REOPENED": "It was reopened.",
-    "CANCELED": "It was canceled."
-  }
+    "CANCELED": "It was canceled.",
+    "FEEDBACK_ASKED": "A colleague asked for your input.",
+    "FEEDBACK_ANSWERED": "Your colleague answered."
+  },
+  "card": {
+    "label": "Requests by status",
+    "all": "All",
+    "NEW": "Unassigned",
+    "WORKING": "In progress",
+    "RESOLVED": "Awaiting confirmation",
+    "CLOSED": "Closed"
+  },
+  "unread": "{{count}} unread messages"
 }

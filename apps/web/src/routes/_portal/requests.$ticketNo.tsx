@@ -1,18 +1,18 @@
-import { MAX_ATTACHMENTS, type RequesterTicket } from '@itoc/shared';
+import type { RequesterTicket } from '@itoc/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
-import { Info, MessagesSquare, Paperclip, Route as RouteIcon } from 'lucide-react';
+import { Info, MessagesSquare, Route as RouteIcon } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AccessForm } from '@/components/access-form';
+import { type ChatItem, Composer, Thread } from '@/components/chat';
 import { Dialog } from '@/components/dialog';
-import { FailedFiles, FileField } from '@/components/file-field';
 import { Field, FormError } from '@/components/form';
 import { Facts, Panel } from '@/components/panel';
 import { Steps, Time } from '@/components/ticket-bits';
 import { apiSend } from '@/lib/api';
-import { uploadFiles } from '@/lib/files';
-import { formatBytes } from '@/lib/format';
+import { dropDraft, portalDraft } from '@/lib/drafts';
+import { formatDateTime } from '@/lib/format';
 import { cachedTickets, myTicketQuery } from '@/lib/intake';
 import { categoryLabel } from '@/lib/labels';
 
@@ -57,6 +57,7 @@ function Detail({ ticket }: { ticket: RequesterTicket }) {
   const forget = useMutation({
     mutationFn: () => apiSend('DELETE', url),
     onSuccess: async () => {
+      dropDraft(ticket.ticketNo);
       await navigate({ to: '/' });
       queryClient.removeQueries(cachedTickets);
     },
@@ -94,7 +95,14 @@ function Detail({ ticket }: { ticket: RequesterTicket }) {
           )}
           {ticket.status === 'RESOLVED' && (
             <div className="hn-guard mt-4 flex-wrap items-center">
-              <span className="min-w-0 flex-1">{t('detail.confirmHint')}</span>
+              <span className="min-w-0 flex-1">
+                {t('detail.confirmHint')}
+                {ticket.autoCloseAt && (
+                  <span className="block text-sm text-fg-2">
+                    {t('detail.autoClose', { time: formatDateTime(ticket.autoCloseAt) })}
+                  </span>
+                )}
+              </span>
               <button
                 type="button"
                 className="hn-btn primary"
@@ -113,9 +121,8 @@ function Detail({ ticket }: { ticket: RequesterTicket }) {
 
         <div className="hn-grid main-side">
           <div className="hn-grid">
-            <Panel title={t('detail.history')} icon={MessagesSquare}>
-              <History ticket={ticket} />
-              {open && <Reply url={url} />}
+            <Panel title={t('detail.history')} icon={MessagesSquare} flush>
+              <History ticket={ticket} url={url} open={open} />
             </Panel>
           </div>
           <div className="hn-grid">
@@ -163,7 +170,6 @@ function Detail({ ticket }: { ticket: RequesterTicket }) {
                 <p className="hn-guard warn mt-3 text-sm">{t('identityNotice')}</p>
               )}
             </Panel>
-            <Attachments ticket={ticket} url={url} open={open} />
             <button
               type="button"
               className="hn-btn ghost sm justify-self-start"
@@ -222,15 +228,15 @@ function Detail({ ticket }: { ticket: RequesterTicket }) {
   );
 }
 
-/** 상태 변화와 답글을 시간순으로 함께 보여 준다. */
-function History({ ticket }: { ticket: RequesterTicket }) {
+/** 상태 변화, 주고받은 말, 사진을 시간순으로 함께 보여 준다. */
+function History({ ticket, url, open }: { ticket: RequesterTicket; url: string; open: boolean }) {
   const { t } = useTranslation('portal');
   const who = { REQUESTER: t('detail.me'), STAFF: t('detail.it'), SYSTEM: t('detail.system') };
-  const items = [
+  const items: ChatItem[] = [
     ...ticket.events.map((e) => ({
       key: `e${e.id}`,
       at: e.createdAt,
-      mine: e.by === 'REQUESTER',
+      side: 'note' as const,
       name: who[e.by],
       isName: false,
       text: e.reopened
@@ -243,111 +249,41 @@ function History({ ticket }: { ticket: RequesterTicket }) {
     ...ticket.comments.map((c) => ({
       key: `c${c.id}`,
       at: c.createdAt,
-      mine: c.staffName === null,
+      side: c.staffName === null ? ('right' as const) : ('left' as const),
       name: c.staffName ?? who.REQUESTER,
       isName: c.staffName !== null,
-      text: null,
       body: c.body,
+      remove: c.staffName === null && open ? `${url}/comments/${c.id}` : undefined,
+    })),
+    ...ticket.attachments.map((a) => ({
+      key: `f${a.id}`,
+      at: a.createdAt,
+      side: a.byRequester ? ('right' as const) : ('left' as const),
+      name: a.byRequester ? who.REQUESTER : who.STAFF,
+      isName: false,
+      file: {
+        name: a.originalName,
+        sizeBytes: a.sizeBytes,
+        url: `/api/intake/attachments/${a.id}`,
+      },
+      remove: a.byRequester && open ? `${url}/attachments/${a.id}` : undefined,
     })),
   ].toSorted((a, b) => a.at.getTime() - b.at.getTime());
   return (
-    <ol className="m-0 grid list-none gap-3 p-0">
-      {items.map((item) => (
-        <li
-          key={item.key}
-          className={`border-l-2 pl-3 ${item.mine ? 'border-line-strong' : 'border-brand'}`}
-        >
-          <p className="flex flex-wrap gap-x-2 text-xs text-fg-2">
-            <b translate={item.isName ? 'no' : undefined}>{item.name}</b>
-            <Time value={item.at} />
-          </p>
-          {item.text && <p className="text-sm">{item.text}</p>}
-          {item.body && (
-            <p className="whitespace-pre-wrap break-words" translate="no">
-              {item.body}
-            </p>
-          )}
-        </li>
-      ))}
-    </ol>
-  );
-}
-
-function Reply({ url }: { url: string }) {
-  const { t } = useTranslation('portal');
-  const [body, setBody] = useState('');
-  const send = useMutation({
-    mutationFn: () => apiSend('POST', `${url}/comments`, { body }),
-    onSuccess: () => setBody(''),
-  });
-  return (
-    <form
-      className="mt-5 grid gap-3 border-t border-line pt-4"
-      onSubmit={(e) => {
-        e.preventDefault();
-        send.mutate();
-      }}
-    >
-      <Field label={t('detail.reply')} hint={t('detail.replyHint')}>
-        {(control) => (
-          <textarea
-            {...control}
-            className="hn-input"
-            rows={3}
-            maxLength={10_000}
-            required
-            value={body}
-            onChange={(e) => setBody(e.currentTarget.value)}
+    <>
+      <Thread items={items} label={t('detail.history')} empty="" />
+      {open && (
+        <div className="itoc-write">
+          <Composer
+            url={url}
+            draftKey={portalDraft(ticket.ticketNo)}
+            label={t('detail.reply')}
+            hint={t('detail.replyHint')}
+            submit={t('detail.replySend')}
+            attached={ticket.attachments.length}
           />
-        )}
-      </Field>
-      <FormError error={send.error} />
-      <button type="submit" className="hn-btn primary justify-self-end" disabled={send.isPending}>
-        {t('detail.replySend')}
-      </button>
-    </form>
-  );
-}
-
-function Attachments({
-  ticket,
-  url,
-  open,
-}: {
-  ticket: RequesterTicket;
-  url: string;
-  open: boolean;
-}) {
-  const { t } = useTranslation('portal');
-  const upload = useMutation({
-    mutationFn: (files: File[]) => uploadFiles(`${url}/attachments`, files),
-  });
-  if (!open && ticket.attachments.length === 0) return null;
-  return (
-    <Panel title={t('files')} icon={Paperclip}>
-      <div className="grid gap-3">
-        {ticket.attachments.length > 0 && (
-          <ul className="m-0 grid list-none gap-1.5 p-0 text-sm">
-            {ticket.attachments.map((a) => (
-              <li key={a.id}>
-                <a href={`/api/intake/attachments/${a.id}`} className="break-all text-brand-text">
-                  <span translate="no">{a.originalName}</span>
-                </a>{' '}
-                <span className="text-xs text-fg-2">{formatBytes(a.sizeBytes)}</span>
-              </li>
-            ))}
-          </ul>
-        )}
-        {open && ticket.attachments.length < MAX_ATTACHMENTS && (
-          <FileField
-            label={t('detail.attach')}
-            hint={t('filesHint')}
-            files={[]}
-            onChange={(files) => upload.mutate(files)}
-          />
-        )}
-        {upload.data && <FailedFiles files={upload.data} />}
-      </div>
-    </Panel>
+        </div>
+      )}
+    </>
   );
 }
