@@ -1,0 +1,4 @@
+#!/bin/sh
+# 버전 태그를 올릴 때만 본다. 세 줄, 시험, 보안 점검 기록이 없으면 막는다(memory/LOG.md).
+[ -f memory/gate.sh ] || exit 0
+exec sh memory/gate.sh hook
