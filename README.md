@@ -1,5 +1,5 @@
 <div align="center">
-  <img src="docs/brand/hacknyang-itoc-atlas.png" width="560" alt="HackNyang ITOC 공식 브랜드: 헤드셋을 쓴 고양이 Atlas와 IT 요청·처리, 자산·IP 관리, 대시보드·보고서">
+  <img src="docs/brand/atlas.png" width="132" alt="HackNyang ITOC 의 고양이 Atlas(아틀라스): 고글과 헤드셋을 쓰고 전화기와 지구본을 든 모습">
   <h1>HackNyang ITOC · Atlas</h1>
   <p><strong>IT Operations Center</strong></p>
   <p>직원은 로그인 없이 IT 지원을 요청하고, IT팀은 요청·장비·IP·보고서를 한곳에서 관리합니다.</p>

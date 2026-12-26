@@ -28,7 +28,7 @@ export function AuthCard({
       </header>
       <main className="grid place-content-center px-4 pb-16">
         <div className="mb-5 flex items-center justify-center gap-3">
-          <img src="/brand/atlas-mark.svg" alt="" width="64" height="64" />
+          <img src="/brand/atlas-176.png" alt="" width="64" height="64" />
           <div>
             <Wordmark />
             <p className="text-sm text-fg-2">{t('appName')}</p>

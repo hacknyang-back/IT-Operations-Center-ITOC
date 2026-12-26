@@ -52,7 +52,7 @@ export const shellAdapter = (
     family: 'HackNyang',
     name: 'ITOC',
     href: '/dashboard',
-    mascot: { src: '/brand/atlas-mark.svg', alt: 'Atlas' },
+    mascot: { src: '/brand/atlas-176.png', alt: 'Atlas' },
   },
   nav: NAV.filter((item) => !item.permission || allowed(item.permission)).map(
     ({ id, href, icon }) => ({ id, href, icon, label: label(id) }),
