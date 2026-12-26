@@ -1,4 +1,10 @@
-# 프로젝트 상태 — 2026-12-25 · 버전 1.2.0
+# 프로젝트 상태 — 2026-12-26 · 버전 1.2.1
+
+## v1.2.1 릴리스
+
+Atlas 그림을 핵냥 홈페이지 카드의 둥근 고양이 그림으로 바꿨다. 기능, DB, nginx 설정은 그대로다. 내용은 [CHANGELOG.md](CHANGELOG.md), 결과는 [VERIFICATION.md](VERIFICATION.md)의 v1.2.1 기록, 그림의 출처는 [docs/brand/ASSETS.md](docs/brand/ASSETS.md).
+
+- 남은 일: 보안 점검 15개 분야(`scripts/security/run-all.sh`)를 이 코드에서 다시 돌리면 `/trust`의 "빌드 불일치"가 사라진다. 설치·업그레이드 예행과 README 화면 사진 다시 찍기도 하지 않았다.
 
 ## v1.2.0 릴리스
 

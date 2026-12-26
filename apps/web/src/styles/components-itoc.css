@@ -652,3 +652,9 @@ dialog.itoc-dialog.wide {
   font-weight: 700;
   box-shadow: inset 0 3px 0 var(--hn-brand);
 }
+
+/* 마스코트 그림이 둥글고 테두리를 두르고 있어, 원본이 로고에 주는 모서리와 1px 선을 뺀다. */
+.hn-brand img {
+  border-radius: 50%;
+  box-shadow: none;
+}

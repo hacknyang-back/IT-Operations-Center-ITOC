@@ -17,7 +17,7 @@ function Trust() {
   return (
     <div className="grid gap-4">
       <div className="flex items-center gap-4">
-        <img src="/brand/atlas-mark.svg" alt="" width="64" height="64" />
+        <img src="/brand/atlas-176.png" alt="" width="64" height="64" />
         <div>
           <h1 className="hn-h1">{t('title')}</h1>
           <p className="hn-lead">{t('publicLead')}</p>

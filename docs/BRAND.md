@@ -5,31 +5,21 @@
 | 항목 | 값 |
 |---|---|
 | 제품명 | **HackNyang ITOC** (IT Operations Center) |
-| 마스코트 | **Atlas(아틀라스)** — 헤드셋을 쓴 은색 로봇 고양이, 인디고 눈, 네트워크 노드 배지 |
+| 마스코트 | **Atlas(아틀라스)** — 고글과 헤드셋을 쓰고 전화기와 지구본을 든 갈색 줄무늬 고양이(핵냥 홈페이지의 Atlas 카드 그림) |
 | 배지 문구 | **IT 운영·자산** / EN: *IT Ops & Assets* |
 | 브랜드 색 | **인디고 `#5B5FEF`** (HSL 약 239°) — 보조 `#7478FF`(밝게), `#4347D9`(어둡게), 배경 남색 `#0C1426` |
 | 의미 | 요청 처리(헤드셋)와 자산·IP 지도(노드 배지)를 함께 떠받치는 존재 |
 | 제품군 내 자리 | 13번째 센터. 다른 센터 색(빨강 FAC, 파랑 KSC·DBOC, 시안 DAC·MFC, 노랑 DFC, 초록 LAC, 보라 KAC, 핑크 SOC, 라임 FRC, 틸 TAC, 주황 PVC)과 겹치지 않는 인디고 |
 
-카드 원본: `docs/brand/hacknyang-itoc-atlas.svg`, `.png` (사람이 만든 공식 자산 — 수정 금지)
+카드 원본: `docs/brand/atlas-card.webp` (홈페이지 카드의 그림 그대로 — 수정 금지)
 
-## 2. 자산 만들기 (Phase 1.5)
+## 2. 자산 만들기
 
-원본 카드 SVG의 마스코트 그룹(`<g transform="translate(58 22)" ...>`)만 떼어 다음을 만든다. 원본 파일은 그대로 두고 파생 파일만 추가한다.
-
-| 파일 | 용도 |
-|---|---|
-| `apps/web/public/brand/atlas-mark.svg` | 사이드바 로고, 로그인 (마스코트 머리 + 배지) |
-| `apps/web/public/brand/atlas-mark-mono.svg` | 작은 크기·인쇄용 단색 |
-| `apps/web/public/favicon.svg`, `favicon-32.png`, `apple-touch-icon.png` | 파비콘 |
-| `apps/web/public/brand/atlas-empty.svg` | 빈 상태 일러스트 |
-| `docs/brand/ASSETS.md` | 파생 자산 목록, 원본 대비 무엇을 바꿨는지, 사용 위치 |
-
-PDF 보고서 머리글에도 `atlas-mark-mono.svg`와 "HackNyang ITOC"를 넣는다.
+`python3 scripts/brand_crop.py`가 원본에 둥근 테두리를 둘러 만든다. 원본은 고치지 않고, 머리만 오리거나 다시 그리지 않는다(아주 작은 브라우저 탭 아이콘만 얼굴을 가까이 잡는다). 파일 목록, 크기, SHA-256, 쓰는 곳은 `docs/brand/ASSETS.md`에 있다.
 
 ## 3. 마스코트 사용 규칙
 
-- **쓰는 곳**: 사이드바 로고, 로그인·`/trust` 페이지, 빈 상태(요청 0건 등), 화면당 안내 말풍선 **최대 1개**, PDF 보고서 머리글, README 헤더.
+- **쓰는 곳**: 사이드바 로고, 로그인·`/trust` 페이지, 빈 상태(요청 0건 등), 화면당 안내 말풍선 **최대 1개**, README 헤더. PDF 보고서 머리글은 그림 없이 "HackNyang ITOC" 글자만 쓴다.
 - **쓰지 않는 곳**: 반복되는 카드·표 행·KPI 타일 → **기능 아이콘** 사용(요청=티켓, 자산=노드, 보고서=차트 문서; 브랜드 카드의 3개 아이콘과 같은 계열).
 - 성공·주의·위험은 마스코트 표정이 아니라 **상태 배지**(성공·주의·위험·정보 색 토큰)로 구분한다.
 - 마스코트 색·비율을 바꾸지 않는다. 다크 테마에서도 같은 자산을 쓴다(배경 대비만 확인).

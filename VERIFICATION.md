@@ -2,6 +2,23 @@
 
 최신이 위. 판정 용어는 [docs/QUALITY_GATES.md](docs/QUALITY_GATES.md) 1절을 따른다. 실행하지 않은 검사는 통과로 세지 않는다. 이 기록은 인증이 아니다.
 
+## 2026-12-26 · v1.2.1 (마스코트 그림 교체) · 개발 VM
+환경: Ubuntu 22.04.5, Node 26.15.1, PostgreSQL 18.7, nginx 1.18.0, Chromium 빌드 1259. sudo는 쓰지 않았고 Node, PostgreSQL, nginx는 작업 폴더에 풀었다. 이 VM에는 `/etc/nginx`가 없어, 시험용 nginx 설정의 `mime.types` 경로만 바꿔 띄웠다.
+
+| 항목 | 도구/방법 | 판정 | 결과 |
+|---|---|---|---|
+| 린트·포맷·타입·웹 빌드 | oxlint, Prettier, tsc, Vite | PASS | 오류 0 |
+| 단위·API 테스트 | `git gate test pnpm test` | PASS | 320개 통과 |
+| E2E | `pnpm test:e2e` | PASS | 48개 통과 |
+| 전체 화면 감사 | `pnpm ui:audit` | PASS | 65개 시험 통과 |
+| 눈으로 본 화면 | Chromium, 라이트·다크 × 1440·390px, 디자인 네 가지 | PASS | 깨진 그림 없음. 로그인 전 `/api/auth/me`의 401 말고는 콘솔·응답 오류 없음 |
+| 브라우저 탭 아이콘 | 32px를 확대해 봄 | PASS | 두 귀, 고글, 헤드셋이 보임 |
+| 보안 점검 15개 분야 | `scripts/security/run-all.sh` | NOT RUN | 도구와 취약점 자료를 받을 디스크가 모자람. `/trust`는 v1.2.0 결과와 "빌드 불일치"를 보인다 |
+| 설치·업그레이드·롤백 예행, 부하 시험 | `rehearse.sh`, `perf.sh` | NOT RUN | `deploy/`, DB, 서버 코드는 바뀌지 않음 |
+| 설치된 서버, Safari·Firefox, 실제 휴대폰 | | NOT RUN | |
+
+**도중에 실패한 것.** 화면 사진을 커밋한 뒤의 시험에서 첨부 시험 13개가 실패했다. 이 VM의 디스크 여유가 3GB 아래로 내려가 제품이 설계대로 첨부를 거절했다(`STORAGE_FULL`). 작업 파일을 지워 여유를 만든 뒤 같은 코드에서 320개가 모두 통과했다.
+
 ## 2026-12-25 · v1.2.0 (코드 커밋 b03804e) · 개발 VM 2 vCPU / RAM 8GB
 환경: Ubuntu 22.04.5, Node 26.15.1, PostgreSQL 18.7, nginx 1.18.0, Chromium 빌드 1259. 수치는 예시 데이터(`itoc_test`) 기준이다. ITOC를 설치하지 않은 새 VM이고 sudo는 쓰지 않았다. Node, PostgreSQL, 점검 도구는 사용자 폴더에 풀었다. 코드가 마지막으로 바뀐 커밋은 `b03804e`이고 이후는 문서와 점검 결과 파일만 바뀐다.
 

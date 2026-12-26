@@ -302,7 +302,7 @@ test('검출기가 일부러 만든 위반을 모두 찾는다', async ({ baseUR
        <p>번역되지 않은 문장</p>
        <p style="width:1px;word-break:break-all">세로로깨짐</p>
        <p style="color:#ccc;background:#fff">흐린 글자</p>
-       <img src="/brand/atlas-mark.svg?x" alt=""><img src="data:image/png;base64,AAAA" alt="">
+       <img src="/brand/atlas-176.png?x" alt=""><img src="data:image/png;base64,AAAA" alt="">
        <img src="https://external.invalid/a.png" alt="">`,
     );
     document
