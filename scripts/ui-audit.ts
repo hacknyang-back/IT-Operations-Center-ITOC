@@ -257,15 +257,25 @@ test.beforeAll(async ({ browser, baseURL }, { workerIndex }) => {
   const { code } = await (await intake('/check-codes', { platform: 'WINDOWS' })).json();
   const checked = await intake('/checks', {
     code,
-    programVersion: '1.0.0',
+    programVersion: '1.1.0',
     platform: 'WINDOWS',
     pcName: 'AUDIT-PC',
-    items: ['SKILLS', 'PERMISSIONS', 'HOOKS', 'MCP', 'SECRETS'].map((item) => ({
-      item,
-      reasons: [],
-      count: item === 'SKILLS' ? 1 : 0,
-    })),
+    items: 'SKILLS PERMISSIONS HOOKS MCP SECRETS DEFENDER DETECTIONS FIREWALL UPDATES STARTUP'
+      .split(' ')
+      .map((item) => ({
+        item,
+        reasons: [],
+        count: item === 'SKILLS' ? 1 : 0,
+      })),
     skills: [{ name: 'sample', hash: 'a'.repeat(64), reasons: ['HAS_SCRIPT'] }],
+    windows: {
+      antivirus: 'DEFENDER',
+      antivirusName: null,
+      signatureOn: '2026-01-02',
+      detections: [{ name: 'Virus_Sample', on: '2026-01-02' }],
+      updatedOn: null,
+      startup: [{ name: 'Sample', signature: 'UNSIGNED' }],
+    },
   });
   expect(checked.status(), await checked.text()).toBe(200);
   samples = {

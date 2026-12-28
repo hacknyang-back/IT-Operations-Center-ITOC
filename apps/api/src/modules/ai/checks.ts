@@ -235,6 +235,7 @@ export function submitCheck(
       pcName: body.pcName,
       clientIp: clientIp(req),
       ...found,
+      windows: body.platform === 'WINDOWS' ? body.windows : null,
       assetId,
       linkedBy: assetId ? 'ADDRESS' : null,
       dangerKey,
@@ -260,6 +261,7 @@ export async function checkProgress(db: Db, code: string): Promise<CheckProgress
       createdAt: aiChecks.createdAt,
       items: aiChecks.items,
       skills: aiChecks.skills,
+      windows: aiChecks.windows,
       ticketNo: tickets.ticketNo,
     })
     .from(aiChecks)
@@ -403,6 +405,7 @@ export async function getCheck(db: Db, checkId: number) {
       clientIp: aiChecks.clientIp,
       items: aiChecks.items,
       skills: aiChecks.skills,
+      windows: aiChecks.windows,
     })
     .from(aiChecks)
     .leftJoin(assets, eq(assets.id, aiChecks.assetId))

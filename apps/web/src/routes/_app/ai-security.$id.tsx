@@ -40,7 +40,7 @@ function CheckPage() {
       </div>
       <div className="hn-grid main-side">
         <Panel title={t('result.title')} meta={<StateBadge state={check.verdict} />}>
-          <CheckResult verdict={check.verdict} items={check.items} skills={check.skills} />
+          <CheckResult {...check} />
         </Panel>
         <div className="grid content-start gap-4">
           <Panel title={t('staff.about')}>

@@ -6,6 +6,7 @@ import { promisify } from 'node:util';
 import {
   AI_CHECK_ITEMS,
   type AiReason,
+  WINDOWS_CHECK_ITEMS,
   CHECK_BODY_LIMIT,
   type CheckReceipt,
   checkSubmission,
@@ -57,12 +58,23 @@ const result = (
   programVersion: '1.0.0',
   platform: 'WINDOWS',
   pcName: `PC-${key}`,
-  items: AI_CHECK_ITEMS.map((item) => ({
-    item,
-    reasons: found[item] ?? [],
-    count: item === 'SKILLS' ? (change.skills?.length ?? 0) : 0,
-  })),
+  items: [
+    ...AI_CHECK_ITEMS.map((item) => ({
+      item,
+      reasons: found[item] ?? [],
+      count: item === 'SKILLS' ? (change.skills?.length ?? 0) : 0,
+    })),
+    ...WINDOWS_CHECK_ITEMS.map((item) => ({ item, reasons: [], count: 0 })),
+  ],
   skills: [],
+  windows: {
+    antivirus: 'OTHER',
+    antivirusName: 'x',
+    signatureOn: null,
+    detections: [],
+    updatedOn: new Date().toISOString().slice(0, 10),
+    startup: [],
+  },
   ...change,
 });
 const DANGER: Pick<CheckSubmission, 'skills'> = {
@@ -103,7 +115,7 @@ afterAll(() => app.close());
 
 describe('판정', () => {
   it('빠진 항목, 못 읽은 것, 겹친 항목은 정상이 되지 않는다', () => {
-    expect(judge({ items: [], skills: [] }, new Set()).verdict).toBe('UNKNOWN');
+    expect(judge({ platform: 'LINUX', items: [], skills: [] }, new Set()).verdict).toBe('UNKNOWN');
     const full = result('');
     expect(judge(full, new Set()).verdict).toBe('OK');
     expect(judge({ ...full, items: [...full.items, ...full.items] }, new Set()).verdict).toBe(
@@ -112,7 +124,9 @@ describe('판정', () => {
     expect(judge(result('', {}, { HOOKS: ['CANNOT_READ'] }), new Set()).verdict).toBe('UNKNOWN');
     // 스킬이 셋이라면서 하나도 보내지 않았다.
     const hidden = full.items.map((i) => (i.item === 'SKILLS' ? { ...i, count: 3 } : i));
-    expect(judge({ items: hidden, skills: [] }, new Set()).verdict).toBe('UNKNOWN');
+    expect(judge({ platform: 'LINUX', items: hidden, skills: [] }, new Set()).verdict).toBe(
+      'UNKNOWN',
+    );
   });
 
   it('승인한 해시만 정상이고, 승인됐어도 위험한 까닭은 남는다', () => {

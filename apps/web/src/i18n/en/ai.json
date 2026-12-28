@@ -5,7 +5,7 @@
     "manual": "Read the manual",
     "manualHint": "What never to put into an AI, and what to check before using a skill",
     "check": "Check my PC",
-    "checkHint": "Reads only the AI folders and settings on this PC. Nothing is changed or deleted.",
+    "checkHint": "Reads only this PC's AI folders, settings and basic Windows security status. Changes and deletes nothing.",
     "report": "Report an incident",
     "reportHint": "You ran something odd or entered the wrong information. It becomes a request to the IT team."
   },
@@ -66,13 +66,15 @@
     "readsList": {
       "a": "AI tool folders inside your own account folder (skills, settings, external connections)",
       "b": "What it cannot read without administrator rights is marked \"Cannot confirm\".",
-      "c": "Nothing is changed or deleted."
+      "c": "Nothing is changed or deleted.",
+      "windows": "On Windows it also looks at antivirus, firewall, update date and startup programs. It does not start a new virus scan."
     },
     "sends": "What it sends",
     "sendsList": {
       "a": "PC name, reasons and counts for each item, and the name and fingerprint (hash) of each skill",
       "b": "Never file contents, file paths, passwords or tokens.",
-      "c": "It shows everything first and sends only if you agree."
+      "c": "It shows everything first and sends only if you agree.",
+      "windows": "For startup programs, only the name and whether it is signed."
     },
     "download": "Get the check program",
     "platform": "Operating system of this PC",
@@ -106,7 +108,17 @@
       "CAUTION": "Not an immediate danger, but the IT team should look at it. You can keep working.",
       "DANGER": "A dangerous pattern was found. Cut the internet and call the IT team.",
       "UNKNOWN": "Some places could not be seen, so there is no verdict. This does not mean it is OK."
-    }
+    },
+    "windows": "Windows basics",
+    "ai": "AI security",
+    "signatureOn": "Antivirus signature date",
+    "updatedOn": "Last Windows update",
+    "antivirus": "Active antivirus",
+    "unseen": "Unknown",
+    "program": "Program",
+    "signature": "Signature",
+    "startupNote": "Starting by itself does not make a program dangerous. Scheduled tasks and services are not checked.",
+    "found": "Found by Defender"
   },
   "report": {
     "title": "Report an incident",

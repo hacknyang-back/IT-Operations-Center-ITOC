@@ -72,14 +72,14 @@ function Run() {
       <div className="hn-grid c2">
         <Panel title={t('check.reads')}>
           <ul className="m-0 grid list-disc gap-1.5 pl-5">
-            {(['a', 'b', 'c'] as const).map((k) => (
+            {(['a', 'windows', 'b', 'c'] as const).map((k) => (
               <li key={k}>{t(`check.readsList.${k}`)}</li>
             ))}
           </ul>
         </Panel>
         <Panel title={t('check.sends')}>
           <ul className="m-0 grid list-disc gap-1.5 pl-5">
-            {(['a', 'b', 'c'] as const).map((k) => (
+            {(['a', 'windows', 'b', 'c'] as const).map((k) => (
               <li key={k}>{t(`check.sendsList.${k}`)}</li>
             ))}
           </ul>

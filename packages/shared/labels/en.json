@@ -295,7 +295,12 @@
     "PERMISSIONS": "What the AI may run",
     "HOOKS": "Commands that run by themselves",
     "MCP": "External connections",
-    "SECRETS": "Keys written in settings"
+    "SECRETS": "Keys written in settings",
+    "DEFENDER": "Antivirus",
+    "DETECTIONS": "Antivirus detections",
+    "FIREWALL": "Firewall",
+    "UPDATES": "Windows updates",
+    "STARTUP": "Startup programs"
   },
   "aiReason": {
     "RUNS_DOWNLOAD": "Runs something straight from the internet",
@@ -314,7 +319,15 @@
     "CANNOT_READ": "Could not be read (no permission or unreadable)",
     "TOO_LARGE": "Too large or too many to look at everything",
     "BROKEN_FILE": "The file is damaged and could not be read",
-    "MISSING_ITEM": "This item is missing from the result"
+    "MISSING_ITEM": "This item is missing from the result",
+    "NO_ANTIVIRUS": "No antivirus is turned on",
+    "DETECTION_NOT_HANDLED": "Defender found something it could not remove",
+    "RECENT_DETECTION": "Defender found something in the last 30 days",
+    "SIGNATURES_OLD": "Antivirus signatures are more than 7 days old",
+    "FIREWALL_OFF": "Windows Firewall is off for some networks",
+    "UPDATES_OLD": "Last Windows update was more than 45 days ago",
+    "STARTUP_UNSIGNED": "An unsigned program starts by itself",
+    "SIGNATURE_UNKNOWN": "Some signatures could not be checked"
   },
   "checkLink": {
     "ADDRESS": "Address and PC name match the ledger",
@@ -343,5 +356,16 @@
     "APPROVED": "Approved",
     "REJECTED": "Rejected",
     "REVOKED": "Approval withdrawn"
+  },
+  "antivirus": {
+    "DEFENDER": "Microsoft Defender",
+    "OTHER": "Another antivirus",
+    "NONE": "None"
+  },
+  "signature": {
+    "SIGNED": "Signed",
+    "UNSIGNED": "Not signed",
+    "GONE": "File missing",
+    "UNKNOWN": "Unknown"
   }
 }

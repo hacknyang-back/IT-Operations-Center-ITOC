@@ -14,7 +14,16 @@ export type AiPlatform = (typeof AI_PLATFORMS)[number];
 
 /** 점검 프로그램이 보는 것. 하나라도 빠진 결과는 정상이 될 수 없다. */
 export const AI_CHECK_ITEMS = ['SKILLS', 'PERMISSIONS', 'HOOKS', 'MCP', 'SECRETS'] as const;
-export type AiCheckItem = (typeof AI_CHECK_ITEMS)[number];
+/** 윈도우 기본 보안. Windows에서 온 결과에만 있다. */
+export const WINDOWS_CHECK_ITEMS = [
+  'DEFENDER',
+  'DETECTIONS',
+  'FIREWALL',
+  'UPDATES',
+  'STARTUP',
+] as const;
+const ALL_CHECK_ITEMS = [...AI_CHECK_ITEMS, ...WINDOWS_CHECK_ITEMS] as const;
+export type CheckItem = (typeof ALL_CHECK_ITEMS)[number];
 
 /** 까닭마다 판정이 정해져 있다. PC가 "정상"이라고 적어 보내도 까닭이 있으면 그 판정을 따른다. */
 export const AI_REASONS = {
@@ -44,6 +53,17 @@ export const AI_REASONS = {
   LOCAL_CONNECTION: 'CAUTION',
   /** 열쇠로 보이는 값이 설정 파일에 그대로 적혀 있다 */
   SECRET_IN_SETTINGS: 'CAUTION',
+  /** 켜져 있는 백신이 하나도 없다. 다른 백신이 등록돼 있으면 붙이지 않는다 */
+  NO_ANTIVIRUS: 'DANGER',
+  /** Defender가 찾았지만 치우지 못했다 */
+  DETECTION_NOT_HANDLED: 'DANGER',
+  RECENT_DETECTION: 'CAUTION',
+  SIGNATURES_OLD: 'CAUTION',
+  FIREWALL_OFF: 'CAUTION',
+  UPDATES_OLD: 'CAUTION',
+  /** 저절로 켜지는 프로그램에 서명이 없다. 저절로 켜진다는 것만으로는 붙이지 않는다 */
+  STARTUP_UNSIGNED: 'CAUTION',
+  SIGNATURE_UNKNOWN: 'UNKNOWN',
   /** 권한이 없어 읽지 못했다 */
   CANNOT_READ: 'UNKNOWN',
   /** 너무 크거나 많아서 다 보지 못했다 */
@@ -82,6 +102,25 @@ export const CHECK_FRESH_DAYS = 30;
 
 const reasons = z.array(z.enum(AI_REASON_CODES)).max(AI_REASON_CODES.length);
 
+export const ANTIVIRUS = ['DEFENDER', 'OTHER', 'NONE'] as const;
+/** 저절로 켜지는 프로그램의 서명. GONE은 등록만 남고 파일이 없는 것이다. */
+export const SIGNATURES = ['SIGNED', 'UNSIGNED', 'GONE', 'UNKNOWN'] as const;
+/** 이보다 오래되면 주의로 본다. Defender 서명은 하루에도 여러 번, Windows 업데이트는 달마다 나온다. */
+export const SIGNATURE_FRESH_DAYS = 7;
+export const UPDATE_FRESH_DAYS = 45;
+
+/** 명령줄, 경로, 계정 이름이 들어갈 칸은 없다. 못 본 것은 null이다. */
+export const windowsFacts = z.strictObject({
+  antivirus: z.enum(ANTIVIRUS).nullable(),
+  /** 다른 백신을 쓸 때 그 이름 */
+  antivirusName: skillName.nullable(),
+  signatureOn: z.iso.date().nullable(),
+  detections: z.array(z.strictObject({ name: skillName, on: z.iso.date() })).max(20),
+  updatedOn: z.iso.date().nullable(),
+  startup: z.array(z.strictObject({ name: skillName, signature: z.enum(SIGNATURES) })).max(100),
+});
+export type WindowsFacts = z.infer<typeof windowsFacts>;
+
 export const checkCode = z.string().regex(/^[0-9A-HJKMNP-TV-Z]{4}(-[0-9A-HJKMNP-TV-Z]{4}){3}$/);
 
 /** 점검 프로그램이 보내는 것 전부. 파일 내용, 경로, 계정 이름, 비밀 값이 들어갈 칸은 없다. */
@@ -93,13 +132,13 @@ export const checkSubmission = z.strictObject({
   items: z
     .array(
       z.strictObject({
-        item: z.enum(AI_CHECK_ITEMS),
+        item: z.enum(ALL_CHECK_ITEMS),
         reasons,
         /** 이 항목에서 본 것의 수(스킬 수, 연결 수 등) */
         count: z.int().min(0).max(100_000),
       }),
     )
-    .max(AI_CHECK_ITEMS.length),
+    .max(ALL_CHECK_ITEMS.length),
   skills: z
     .array(
       z.strictObject({
@@ -110,11 +149,12 @@ export const checkSubmission = z.strictObject({
       }),
     )
     .max(MAX_SKILLS),
+  windows: windowsFacts.optional(),
 });
 export type CheckSubmission = z.infer<typeof checkSubmission>;
 
 export const checkedItem = z.object({
-  item: z.enum(AI_CHECK_ITEMS),
+  item: z.enum(ALL_CHECK_ITEMS),
   verdict: z.enum(AI_VERDICTS),
   reasons: z.array(z.enum(AI_REASON_CODES)),
   count: z.int(),
@@ -128,10 +168,41 @@ export const checkedSkill = z.object({
 });
 export type CheckedSkill = z.infer<typeof checkedSkill>;
 
+/** 며칠 지났는지. 앞날이면 PC의 시계가 틀린 것이라 믿을 수 없다. */
+function daysSince(date: string, now: Date) {
+  const days = (now.getTime() - Date.parse(date)) / 86_400_000;
+  return days < -1 ? null : days;
+}
+
+function windowsReasons(facts: WindowsFacts, now: Date) {
+  const old = (date: string | null, limit: number, reason: AiReason): AiReason[] => {
+    const days = date === null ? null : daysSince(date, now);
+    if (days === null) return ['CANNOT_READ'];
+    return days > limit ? [reason] : [];
+  };
+  const antivirus: Record<NonNullable<WindowsFacts['antivirus']>, () => AiReason[]> = {
+    DEFENDER: () => old(facts.signatureOn, SIGNATURE_FRESH_DAYS, 'SIGNATURES_OLD'),
+    OTHER: () => [],
+    NONE: () => ['NO_ANTIVIRUS'],
+  };
+  const has = (s: (typeof SIGNATURES)[number]) => facts.startup.some((p) => p.signature === s);
+  return {
+    DEFENDER: facts.antivirus ? antivirus[facts.antivirus]() : ['CANNOT_READ'],
+    DETECTIONS: facts.detections.length > 0 ? ['RECENT_DETECTION'] : [],
+    FIREWALL: [],
+    UPDATES: old(facts.updatedOn, UPDATE_FRESH_DAYS, 'UPDATES_OLD'),
+    STARTUP: [
+      ...(has('UNSIGNED') ? (['STARTUP_UNSIGNED'] as const) : []),
+      ...(has('UNKNOWN') ? (['SIGNATURE_UNKNOWN'] as const) : []),
+    ],
+  } satisfies Record<(typeof WINDOWS_CHECK_ITEMS)[number], AiReason[]>;
+}
+
 /** 서버가 다시 매긴 결과. approved는 승인 목록에 있는 해시다. */
 export function judge(
-  input: Pick<CheckSubmission, 'items' | 'skills'>,
+  input: Pick<CheckSubmission, 'platform' | 'items' | 'skills' | 'windows'>,
   approved: ReadonlySet<string>,
+  now = new Date(),
 ): { verdict: AiVerdict; items: CheckedItem[]; skills: CheckedSkill[] } {
   const skills = input.skills.map(({ name, hash, reasons: sent }) => {
     // 승인은 담당자가 내용을 본 뒤 그 해시에 준 것이다. 해시가 같으면 실행 파일이 있다는 주의는 이미 확인했다.
@@ -144,9 +215,13 @@ export function judge(
     const unique = [...new Set(own)];
     return { name, hash, reasons: unique, verdict: verdictOf(unique) };
   });
-  const items = AI_CHECK_ITEMS.map((item) => {
+  const onWindows = input.platform === 'WINDOWS';
+  const facts = onWindows && input.windows ? windowsReasons(input.windows, now) : null;
+  const items = (onWindows ? ALL_CHECK_ITEMS : AI_CHECK_ITEMS).map((item) => {
     const sent = input.items.filter((i) => i.item === item);
     const own: AiReason[] = sent.length === 1 ? [...(sent[0]?.reasons ?? [])] : ['MISSING_ITEM'];
+    const basic = WINDOWS_CHECK_ITEMS.find((w) => w === item);
+    if (basic) own.push(...(facts ? facts[basic] : (['MISSING_ITEM'] as const)));
     if (item === 'SKILLS') {
       // 세었다는 수와 보낸 목록이 다르면 빠뜨린 것이 있다.
       if (sent[0] && sent[0].count !== skills.length) own.push('TOO_LARGE');
@@ -185,6 +260,7 @@ export const checkProgress = z.object({
       createdAt: timestamp,
       items: z.array(checkedItem),
       skills: z.array(checkedSkill),
+      windows: windowsFacts.nullable(),
       ticketNo: z.string().nullable(),
     })
     .nullable(),
@@ -250,6 +326,7 @@ export const checkDetail = checkRow.extend({
   clientIp: z.string().nullable(),
   items: z.array(checkedItem),
   skills: z.array(checkedSkill),
+  windows: windowsFacts.nullable(),
   /** 이름이 같은 장비. 이름은 누구나 적을 수 있어 추천만 한다. */
   candidate: z.object({ id: z.int(), assetTag: z.string(), model: z.string() }).nullable(),
 });

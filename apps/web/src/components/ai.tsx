@@ -1,8 +1,18 @@
-import type { AiReason, AiVerdict, CheckedItem, CheckedSkill, PcState } from '@itoc/shared';
+import {
+  type AiReason,
+  type AiVerdict,
+  type CheckedItem,
+  type CheckedSkill,
+  type PcState,
+  WINDOWS_CHECK_ITEMS,
+  type WindowsFacts,
+} from '@itoc/shared';
 import { useQuery } from '@tanstack/react-query';
 import { Phone, Unplug } from 'lucide-react';
+import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { aiContextQuery } from '@/lib/ai';
+import { Facts } from './panel';
 
 const TONE: Record<PcState, string> = {
   OK: 'ok',
@@ -67,80 +77,155 @@ export function CheckResult({
   verdict,
   items,
   skills,
+  windows,
 }: {
   verdict: AiVerdict;
   items: readonly CheckedItem[];
   skills: readonly CheckedSkill[];
+  windows: WindowsFacts | null;
 }) {
   const { t } = useTranslation('ai');
-  const { t: te } = useTranslation('enums');
+  const basics = items.filter((i) => WINDOWS_CHECK_ITEMS.some((w) => w === i.item));
   return (
     <div className="grid gap-4">
       <p className={`hn-guard ${TONE[verdict]}`}>{t(`result.meaning.${verdict}`)}</p>
-      <div className="hn-table-wrap">
-        <table className="hn-table stack">
-          <thead>
-            <tr>
-              <th scope="col">{t('result.item')}</th>
-              <th scope="col">{t('result.verdict')}</th>
-              <th scope="col">{t('result.count')}</th>
-              <th scope="col">{t('result.reason')}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {items.map((i) => (
-              <tr key={i.item}>
-                <td className="font-semibold">{te(`aiItem.${i.item}`)}</td>
-                <td data-label={t('result.verdict')}>
-                  <StateBadge state={i.verdict} />
-                </td>
-                <td data-label={t('result.count')}>{i.count}</td>
-                <td data-label={t('result.reason')}>
-                  <Reasons reasons={i.reasons} />
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-      {skills.length > 0 && (
+      {basics.length > 0 && <h3 className="m-0 text-base font-bold">{t('result.ai')}</h3>}
+      <Items items={items.filter((i) => !basics.includes(i))} />
+      {skills.length > 0 && <SkillTable skills={skills} />}
+      {basics.length > 0 && (
+        <>
+          <h3 className="m-0 text-base font-bold">{t('result.windows')}</h3>
+          <Items items={basics} />
+          {windows && <Basics facts={windows} />}
+        </>
+      )}
+    </div>
+  );
+}
+
+/** PC가 보낸 날짜와 이름. 못 본 것은 비워 두지 않고 "확인 불가"로 적는다. */
+function Basics({ facts }: { facts: WindowsFacts }) {
+  const { t } = useTranslation('ai');
+  const { t: te } = useTranslation('enums');
+  const antivirus = facts.antivirus && te(`antivirus.${facts.antivirus}`);
+  const rows: [string, ReactNode][] = [
+    [
+      t('result.antivirus'),
+      antivirus ? [antivirus, facts.antivirusName].filter(Boolean).join(' · ') : t('result.unseen'),
+    ],
+    [t('result.updatedOn'), facts.updatedOn ?? t('result.unseen')],
+  ];
+  if (facts.antivirus === 'DEFENDER')
+    rows.push([t('result.signatureOn'), facts.signatureOn ?? t('result.unseen')]);
+  if (facts.detections.length > 0)
+    rows.push([
+      t('result.found'),
+      <span key="d" translate="no" className="break-all">
+        {facts.detections.map((d) => `${d.on} ${d.name}`).join(', ')}
+      </span>,
+    ]);
+  return (
+    <>
+      <Facts items={rows} />
+      {facts.startup.length > 0 && (
         <div className="hn-table-wrap">
           <table className="hn-table stack">
             <thead>
               <tr>
-                <th scope="col">{t('result.skill')}</th>
-                <th scope="col">{t('result.verdict')}</th>
-                <th scope="col">{t('result.reason')}</th>
-                <th scope="col">{t('result.hash')}</th>
+                <th scope="col">{t('result.program')}</th>
+                <th scope="col">{t('result.signature')}</th>
               </tr>
             </thead>
             <tbody>
-              {skills.map((s, n) => (
-                // 이름과 해시가 같은 스킬이 두 폴더에 있을 수 있다. 순서는 바뀌지 않는다.
+              {facts.startup.map((s, n) => (
+                // 같은 이름이 여러 곳에 등록될 수 있다. 순서는 바뀌지 않는다.
                 <tr key={`${n}-${s.name}`}>
                   <td className="break-all font-semibold" translate="no">
                     {s.name}
                   </td>
-                  <td data-label={t('result.verdict')}>
-                    <StateBadge state={s.verdict} />
-                  </td>
-                  <td data-label={t('result.reason')}>
-                    <Reasons reasons={s.reasons} />
-                  </td>
-                  <td
-                    data-label={t('result.hash')}
-                    className="font-mono text-xs"
-                    translate="no"
-                    title={s.hash ?? undefined}
-                  >
-                    {s.hash?.slice(0, 12) ?? '-'}
-                  </td>
+                  <td data-label={t('result.signature')}>{te(`signature.${s.signature}`)}</td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
       )}
+      <p className="text-sm text-fg-2">{t('result.startupNote')}</p>
+    </>
+  );
+}
+
+function Items({ items }: { items: readonly CheckedItem[] }) {
+  const { t } = useTranslation('ai');
+  const { t: te } = useTranslation('enums');
+  return (
+    <div className="hn-table-wrap">
+      <table className="hn-table stack">
+        <thead>
+          <tr>
+            <th scope="col">{t('result.item')}</th>
+            <th scope="col">{t('result.verdict')}</th>
+            <th scope="col">{t('result.count')}</th>
+            <th scope="col">{t('result.reason')}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {items.map((i) => (
+            <tr key={i.item}>
+              <td className="font-semibold">{te(`aiItem.${i.item}`)}</td>
+              <td data-label={t('result.verdict')}>
+                <StateBadge state={i.verdict} />
+              </td>
+              <td data-label={t('result.count')}>{i.count}</td>
+              <td data-label={t('result.reason')}>
+                <Reasons reasons={i.reasons} />
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+function SkillTable({ skills }: { skills: readonly CheckedSkill[] }) {
+  const { t } = useTranslation('ai');
+  return (
+    <div className="hn-table-wrap">
+      <table className="hn-table stack">
+        <thead>
+          <tr>
+            <th scope="col">{t('result.skill')}</th>
+            <th scope="col">{t('result.verdict')}</th>
+            <th scope="col">{t('result.reason')}</th>
+            <th scope="col">{t('result.hash')}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {skills.map((s, n) => (
+            // 이름과 해시가 같은 스킬이 두 폴더에 있을 수 있다. 순서는 바뀌지 않는다.
+            <tr key={`${n}-${s.name}`}>
+              <td className="break-all font-semibold" translate="no">
+                {s.name}
+              </td>
+              <td data-label={t('result.verdict')}>
+                <StateBadge state={s.verdict} />
+              </td>
+              <td data-label={t('result.reason')}>
+                <Reasons reasons={s.reasons} />
+              </td>
+              <td
+                data-label={t('result.hash')}
+                className="font-mono text-xs"
+                translate="no"
+                title={s.hash ?? undefined}
+              >
+                {s.hash?.slice(0, 12) ?? '-'}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
     </div>
   );
 }

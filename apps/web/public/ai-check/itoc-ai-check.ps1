@@ -19,7 +19,9 @@ param(
 $ErrorActionPreference = 'Stop'
 $Server = '__ITOC_SERVER__'
 $Code = '__ITOC_CODE__'
-$Version = '1.0.0'
+$Version = '1.1.0'
+# PowerShell 7에서 이 파일을 5.1로 부르면 7의 모듈 경로가 넘어와 기본 명령을 못 찾습니다.
+if ($PSVersionTable.PSVersion.Major -lt 6) { $env:PSModulePath = "$PSHOME\Modules;$env:ProgramFiles\WindowsPowerShell\Modules" }
 
 $MaxFiles = 2000
 $MaxBytes = 50MB
@@ -43,8 +45,10 @@ $Patterns = [ordered]@{
 }
 $SecretPattern = 'sk-ant-[A-Za-z0-9_-]{20,}|sk-[A-Za-z0-9]{32,}|gh[pousr]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{30,}|AKIA[0-9A-Z]{16}|xox[abpr]-[A-Za-z0-9-]{10,}|AIza[0-9A-Za-z_-]{35}'
 
+$AiItems = 'SKILLS', 'PERMISSIONS', 'HOOKS', 'MCP', 'SECRETS'
+$WindowsItems = 'DEFENDER', 'DETECTIONS', 'FIREWALL', 'UPDATES', 'STARTUP'
 $Found = @{}
-foreach ($name in 'SKILLS', 'PERMISSIONS', 'HOOKS', 'MCP', 'SECRETS') {
+foreach ($name in $AiItems + $WindowsItems) {
     $Found[$name] = @{ reasons = New-Object 'System.Collections.Generic.HashSet[string]'; count = 0 }
 }
 $Skills = New-Object 'System.Collections.Generic.List[object]'
@@ -289,7 +293,148 @@ function Invoke-Check {
     }
 }
 
+# ── 윈도우 기본 보안 ──
+# 읽기만 합니다. 백신 검사를 새로 돌리거나 설정을 바꾸지 않습니다. 못 본 것은 비워 보내고, ITOC가 "확인 불가"로 셉니다.
+
+function Format-Day($Date) { ([DateTime]$Date).ToString('yyyy-MM-dd', [Globalization.CultureInfo]::InvariantCulture) }
+
+# Windows 보안 센터에 등록된 다른 회사 제품. 서버용 Windows에는 보안 센터가 없습니다.
+function Get-OtherProducts([string]$Class) {
+    return , @(Get-CimInstance -Namespace 'root/SecurityCenter2' -ClassName $Class -ErrorAction Stop | Where-Object { $_.displayName -notmatch 'Defender|^Windows (방화벽|Firewall)' })
+}
+
+function Read-Antivirus($Facts) {
+    $others = $null
+    $defender = $null
+    try { $others = Get-OtherProducts 'AntiVirusProduct' } catch { $null = $_ }
+    try { $defender = Get-MpComputerStatus -ErrorAction Stop } catch { $null = $_ }
+    # productState의 이 자리가 1이면 켜져 있는 것입니다.
+    $active = @($others | Where-Object { $_ -and ([int]$_.productState -band 0x1000) })
+    if ($active.Count) {
+        $Facts.antivirus = 'OTHER'
+        $Facts.antivirusName = Get-SafeName $active[0].displayName
+    }
+    elseif ($defender -and $defender.AntivirusEnabled -and $defender.RealTimeProtectionEnabled) {
+        $Facts.antivirus = 'DEFENDER'
+        if ($defender.AntivirusSignatureLastUpdated) { $Facts.signatureOn = Format-Day $defender.AntivirusSignatureLastUpdated }
+    }
+    # 다른 백신이 하나라도 등록돼 있거나 보안 센터를 못 읽었으면 "없음"이라고 하지 않습니다.
+    elseif ($defender -and $null -ne $others -and $others.Count -eq 0) { $Facts.antivirus = 'NONE' }
+    if ($Facts.antivirus -and $Facts.antivirus -ne 'NONE') { $Found.DEFENDER.count = 1 }
+}
+
+function Read-Detections($Facts) {
+    # 1116 찾음, 1117 치움, 1118·1119 치우지 못함
+    $filter = @{ LogName = 'Microsoft-Windows-Windows Defender/Operational'; Id = 1116, 1117, 1118, 1119; StartTime = (Get-Date).AddDays(-30) }
+    try { $events = @(Get-WinEvent -FilterHashtable $filter -MaxEvents 200 -ErrorAction Stop) }
+    catch {
+        if ($_.FullyQualifiedErrorId -notlike 'NoMatchingEventsFound*') { Add-Reason 'DETECTIONS' 'CANNOT_READ' }
+        return
+    }
+    $seen = @{}
+    $list = New-Object 'System.Collections.Generic.List[object]'
+    foreach ($e in ($events | Sort-Object TimeCreated -Descending)) {
+        $data = @{}
+        foreach ($d in ([xml]$e.ToXml()).Event.EventData.Data) { $data[[string]$d.Name] = [string]$d.'#text' }
+        $key = $data['Detection ID']
+        if (-not $key) { $key = "$($data['Threat Name'])" }
+        if ($seen.ContainsKey($key)) { continue }
+        $seen[$key] = $true
+        if ($e.Id -eq 1118 -or $e.Id -eq 1119) { Add-Reason 'DETECTIONS' 'DETECTION_NOT_HANDLED' }
+        if ($list.Count -lt 20) { $list.Add([ordered]@{ name = (Get-SafeName $data['Threat Name']); on = (Format-Day $e.TimeCreated) }) }
+    }
+    $Found.DETECTIONS.count = $seen.Count
+    $Facts.detections = $list.ToArray()
+}
+
+function Read-Firewall {
+    try { $profiles = @(Get-NetFirewallProfile -PolicyStore ActiveStore -ErrorAction Stop) } catch { $profiles = @() }
+    if (-not $profiles.Count) { Add-Reason 'FIREWALL' 'CANNOT_READ'; return }
+    $off = @($profiles | Where-Object { "$($_.Enabled)" -ne 'True' })
+    $Found.FIREWALL.count = $profiles.Count - $off.Count
+    if (-not $off.Count) { return }
+    # 다른 방화벽을 쓰면 Windows 방화벽은 꺼져 있는 것이 보통입니다.
+    try { if (-not (Get-OtherProducts 'FirewallProduct').Count) { Add-Reason 'FIREWALL' 'FIREWALL_OFF' } }
+    catch { Add-Reason 'FIREWALL' 'CANNOT_READ' }
+}
+
+function Read-Updates($Facts) {
+    try {
+        $days = @(Get-HotFix -ErrorAction Stop | ForEach-Object { try { $_.InstalledOn } catch { $null = $_ } } | Where-Object { $_ })
+        $Found.UPDATES.count = $days.Count
+        if ($days.Count) { $Facts.updatedOn = Format-Day ($days | Sort-Object -Descending | Select-Object -First 1) }
+    }
+    catch { $null = $_ }
+}
+
+# 명령줄에서 실행 파일만 찾아 서명을 봅니다. 명령줄은 보내지 않습니다.
+function Get-Signature([string]$Line) {
+    $text = [Environment]::ExpandEnvironmentVariables($Line)
+    if ($text -match '^\s*"([^"]+)"') { $path = $Matches[1] }
+    elseif ($text -match '^\s*(.+?\.(exe|com|scr|bat|cmd|ps1|vbs|js))(\s|,|$)') { $path = $Matches[1] }
+    else { $path = $text.Trim() }
+    # 이런 프로그램은 다른 것을 대신 실행합니다. 이 프로그램의 서명은 진짜로 도는 것의 서명이 아닙니다.
+    if ([IO.Path]::GetFileName($path) -match '^(cmd|powershell|pwsh|wscript|cscript|mshta|rundll32|regsvr32|msiexec|python\w*|node|java\w*|conhost)(\.exe)?$') { return 'UNKNOWN' }
+    if (-not [IO.Path]::IsPathRooted($path)) { return 'UNKNOWN' }
+    try {
+        [void][IO.File]::GetAttributes($path)
+        $status = [string](Get-AuthenticodeSignature -LiteralPath $path -ErrorAction Stop).Status
+    }
+    catch { if (Test-Missing $_) { return 'GONE' } else { return 'UNKNOWN' } }
+    if ($status -eq 'Valid') { return 'SIGNED' }
+    if ('NotSigned', 'HashMismatch', 'NotTrusted' -contains $status) { return 'UNSIGNED' }
+    return 'UNKNOWN'
+}
+
+function Read-Startup($Facts) {
+    $list = New-Object 'System.Collections.Generic.List[object]'
+    $add = {
+        param($name, $line)
+        $Found.STARTUP.count++
+        # 명령줄은 이 PC에서만 봅니다. 위험한 모양이 있는지만 적습니다.
+        foreach ($r in (Find-Reasons $line)) { Add-Reason 'STARTUP' $r }
+        if ($list.Count -ge 100) { Add-Reason 'STARTUP' 'TOO_LARGE'; return }
+        $list.Add([ordered]@{ name = (Get-SafeName $name); signature = (Get-Signature $line) })
+    }
+    $run = 'Microsoft\Windows\CurrentVersion\Run'
+    foreach ($key in "HKCU:\Software\$run", "HKCU:\Software\${run}Once", "HKLM:\Software\$run", "HKLM:\Software\${run}Once", "HKLM:\Software\WOW6432Node\$run", "HKLM:\Software\WOW6432Node\${run}Once") {
+        try { $k = Get-Item -LiteralPath $key -ErrorAction Stop }
+        catch [Management.Automation.ItemNotFoundException] { continue }
+        catch { Add-Reason 'STARTUP' 'CANNOT_READ'; continue }
+        foreach ($name in $k.GetValueNames()) { if ($name) { & $add $name ([string]$k.GetValue($name)) } }
+    }
+    foreach ($place in 'Startup', 'CommonStartup') {
+        $folder = [Environment]::GetFolderPath($place)
+        if (-not $folder) { continue }
+        try { $files = @((New-Object IO.DirectoryInfo $folder).GetFiles()) }
+        catch { if (-not (Test-Missing $_)) { Add-Reason 'STARTUP' 'CANNOT_READ' }; continue }
+        foreach ($f in $files) {
+            if ($f.Name -eq 'desktop.ini') { continue }
+            $line = '"' + $f.FullName + '"'
+            if ($f.Extension -eq '.lnk') {
+                # 바로가기가 가리키는 곳을 읽습니다. 저장하지 않으므로 바뀌는 것은 없습니다.
+                try { $link = (New-Object -ComObject WScript.Shell).CreateShortcut($f.FullName); $line = '"' + $link.TargetPath + '" ' + $link.Arguments }
+                catch { $line = '' }
+            }
+            & $add $f.BaseName $line
+        }
+    }
+    $Facts.startup = $list.ToArray()
+}
+
+function Read-Windows {
+    $facts = [ordered]@{ antivirus = $null; antivirusName = $null; signatureOn = $null; detections = @(); updatedOn = $null; startup = @() }
+    Read-Antivirus $facts
+    Read-Detections $facts
+    Read-Firewall
+    Read-Updates $facts
+    Read-Startup $facts
+    return $facts
+}
+
 $Words = @{
+    DEFENDER = '백신'; DETECTIONS = '백신이 찾은 것'; FIREWALL = '방화벽'; UPDATES = 'Windows 업데이트'; STARTUP = '저절로 켜지는 프로그램'
+    DETECTION_NOT_HANDLED = 'Defender가 찾았지만 치우지 못한 것이 있음'; FIREWALL_OFF = 'Windows 방화벽이 꺼진 곳이 있음'
     SKILLS = 'AI 스킬'; PERMISSIONS = 'AI의 실행 권한'; HOOKS = '저절로 실행되는 명령'; MCP = '외부 연결'; SECRETS = '설정에 적힌 열쇠'
     OK = '정상'; CAUTION = '주의'; DANGER = '위험'; UNKNOWN = '확인 불가'
     RUNS_DOWNLOAD = '인터넷에서 받은 것을 곧바로 실행함'; HIDDEN_COMMAND = '알아볼 수 없게 감춘 명령을 실행함'
@@ -308,9 +453,10 @@ try {
     if (-not $PrintOnly) {
         Write-Host ''
         Write-Host '=== HackNyang ITOC · AI 점검 ===' -ForegroundColor Cyan
-        Write-Host '이 PC의 AI 관련 폴더와 설정만 읽습니다. 고치거나 지우지 않습니다. 잠시 기다려 주세요.'
+        Write-Host '이 PC의 AI 관련 폴더와 설정, 윈도우 기본 보안 상태만 읽습니다. 고치거나 지우지 않습니다. 잠시 기다려 주세요.'
     }
     Invoke-Check
+    $windows = Read-Windows
 
     $pcName = Get-SafeName ([Environment]::MachineName)
     $payload = [ordered]@{
@@ -318,17 +464,18 @@ try {
         programVersion = $Version
         platform       = 'WINDOWS'
         pcName         = $pcName
-        items          = @(foreach ($name in 'SKILLS', 'PERMISSIONS', 'HOOKS', 'MCP', 'SECRETS') {
+        items          = @(foreach ($name in $AiItems + $WindowsItems) {
                 [ordered]@{ item = $name; reasons = @($Found[$name].reasons | Sort-Object); count = $Found[$name].count }
             })
         skills         = $Skills.ToArray()
+        windows        = $windows
     }
     $json = $payload | ConvertTo-Json -Depth 6
     if ($PrintOnly) { $json; exit 0 }
 
     Write-Host ''
     Write-Host "PC 이름: $pcName"
-    foreach ($item in $payload.items) {
+    foreach ($item in ($payload.items | Where-Object { $AiItems -contains $_.item })) {
         # 스킬의 까닭은 스킬마다 아래에 적습니다. 여기서 "없음"이라고 하면 스킬이 모두 괜찮은 것처럼 보입니다.
         $why = if ($item.item -eq 'SKILLS' -and $payload.skills.Count) { '아래 목록을 보세요' } else { Show-Reasons $item.reasons }
         Write-Host ("  [{0}] {1}개 - {2}" -f $Words[$item.item], $item.count, $why)
@@ -337,6 +484,17 @@ try {
         $print = if ($s.hash) { $s.hash.Substring(0, 12) } else { '지문 없음' }
         Write-Host ("      스킬 {0} ({1}) - {2}" -f $s.name, $print, (Show-Reasons $s.reasons))
     }
+    Write-Host ''
+    Write-Host '윈도우 기본 보안'
+    $see = { param($value) if ($value) { $value } else { '확인 불가' } }
+    $antivirus = switch ($windows.antivirus) { 'DEFENDER' { 'Microsoft Defender' } 'OTHER' { $windows.antivirusName } 'NONE' { '켜져 있는 백신이 없음' } default { '확인 불가' } }
+    Write-Host "  [백신] $antivirus$(if ($windows.antivirus -eq 'DEFENDER') { ', 서명 날짜 ' + (& $see $windows.signatureOn) })"
+    Write-Host "  [백신이 찾은 것] 최근 30일 $($Found.DETECTIONS.count)건 - $(Show-Reasons $Found.DETECTIONS.reasons)"
+    Write-Host "  [방화벽] $(Show-Reasons $Found.FIREWALL.reasons)"
+    Write-Host "  [Windows 업데이트] 마지막 $(& $see $windows.updatedOn)"
+    Write-Host "  [저절로 켜지는 프로그램] $($Found.STARTUP.count)개 - $(Show-Reasons $Found.STARTUP.reasons)"
+    $signs = @{ SIGNED = '서명 있음'; UNSIGNED = '서명 없음'; GONE = '파일 없음'; UNKNOWN = '확인 불가' }
+    foreach ($s in $windows.startup) { Write-Host ("      {0} - {1}" -f $s.name, $signs[$s.signature]) }
     Write-Host ''
     Write-Host '아래가 ITOC로 보내는 내용의 전부입니다. 파일 내용, 비밀번호, 토큰은 들어 있지 않습니다.' -ForegroundColor Cyan
     Write-Host "보내는 곳: $Server"

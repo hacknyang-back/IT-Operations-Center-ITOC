@@ -29,6 +29,7 @@ import {
   TICKET_PRIORITIES,
   TICKET_STATUSES,
   USER_ROLES,
+  type WindowsFacts,
 } from '@itoc/shared';
 import { sql } from 'drizzle-orm';
 import {
@@ -732,6 +733,7 @@ export const aiChecks = pgTable(
     verdict: text({ enum: AI_VERDICTS }).notNull(),
     items: jsonb().$type<CheckedItem[]>().notNull(),
     skills: jsonb().$type<CheckedSkill[]>().notNull(),
+    windows: jsonb().$type<WindowsFacts>(),
     /** 어느 장비인지 확인했을 때만. 적어 보낸 PC 이름만으로는 잇지 않는다. */
     assetId: integer().references(() => assets.id),
     linkedBy: text({ enum: CHECK_LINKS }),

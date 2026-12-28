@@ -295,7 +295,12 @@
     "PERMISSIONS": "AI의 실행 권한",
     "HOOKS": "저절로 실행되는 명령",
     "MCP": "외부 연결",
-    "SECRETS": "설정에 적힌 열쇠"
+    "SECRETS": "설정에 적힌 열쇠",
+    "DEFENDER": "백신",
+    "DETECTIONS": "백신이 찾은 것",
+    "FIREWALL": "방화벽",
+    "UPDATES": "Windows 업데이트",
+    "STARTUP": "저절로 켜지는 프로그램"
   },
   "aiReason": {
     "RUNS_DOWNLOAD": "인터넷에서 받은 것을 곧바로 실행함",
@@ -314,7 +319,15 @@
     "CANNOT_READ": "권한이 없거나 읽을 수 없어 보지 못함",
     "TOO_LARGE": "너무 크거나 많아 다 보지 못함",
     "BROKEN_FILE": "형식이 깨져 읽지 못함",
-    "MISSING_ITEM": "결과에 이 항목이 없음"
+    "MISSING_ITEM": "결과에 이 항목이 없음",
+    "NO_ANTIVIRUS": "켜져 있는 백신이 없음",
+    "DETECTION_NOT_HANDLED": "Defender가 찾았지만 치우지 못한 것이 있음",
+    "RECENT_DETECTION": "최근 30일 안에 Defender가 찾은 것이 있음",
+    "SIGNATURES_OLD": "백신 서명이 7일 넘게 오래됨",
+    "FIREWALL_OFF": "Windows 방화벽이 꺼진 곳이 있음",
+    "UPDATES_OLD": "마지막 Windows 업데이트가 45일을 넘김",
+    "STARTUP_UNSIGNED": "서명이 없는 프로그램이 저절로 켜짐",
+    "SIGNATURE_UNKNOWN": "서명을 확인하지 못한 프로그램이 있음"
   },
   "checkLink": {
     "ADDRESS": "접속 주소와 PC 이름이 대장과 같음",
@@ -343,5 +356,16 @@
     "APPROVED": "승인",
     "REJECTED": "거절",
     "REVOKED": "승인 거둠"
+  },
+  "antivirus": {
+    "DEFENDER": "Microsoft Defender",
+    "OTHER": "다른 백신",
+    "NONE": "없음"
+  },
+  "signature": {
+    "SIGNED": "서명 있음",
+    "UNSIGNED": "서명 없음",
+    "GONE": "파일 없음",
+    "UNKNOWN": "확인 불가"
   }
 }
