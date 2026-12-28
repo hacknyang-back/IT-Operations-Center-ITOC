@@ -266,13 +266,20 @@ describe.each(hasPwsh ? [LINUX, WINDOWS] : [LINUX])('$file', { timeout: 60_000 }
         'bash ~/.claude/skills/synced/*/mem?/run.sh',
         'cd ~/.claude/skills/synced/acct-1 && bash */run.sh',
         'bash ~/.claude/skills/*/*/[a-m]emo/run.sh',
+        'bash ~/.claude/skills/synced/acct-1/{memo,x}/run.sh',
       ];
       for (const text of [...starred, 'bash .claude/skills/rep*/run.sh'])
         expect((await command(text)).code, text).toBe(2);
       await approve(memo);
       for (const text of starred) expect((await command(text)).code, text).toBe(0);
       // 스킬과 관계없는 별표와 대괄호는 막지 않는다.
-      for (const text of ['ls *', 'ls ~/.claude/*', '[ -f a.txt ] && echo ok', 'ls src/**/*.ts'])
+      for (const text of [
+        'ls *',
+        'ls ~/.claude/*',
+        '[ -f a.txt ] && echo ok',
+        'ls src/**/*.ts',
+        'mkdir -p src/{a,b}',
+      ])
         expect((await command(text)).code, text).toBe(0);
     });
 

@@ -421,6 +421,7 @@ def touched(text, cwd):
     bases = [os.path.abspath(cwd), os.path.realpath(cwd)]
     for m in re.finditer(r'(?:^|[\s;&|({])(?:cd|chdir|pushd|sl|Set-Location|Push-Location)\s+(?:(?:/d|-\w+)\s+)*([^\s;&|(){}]+)', text, re.I):
         bases.append(under(bases[-1], m.group(1)))
+    text = re.sub(r'(?<!\$)\{[^{}\s]*,[^{}\s]*\}', '*', text)  # {a,b}는 별표처럼 넓게 본다
     words = set(re.split(r'[\s;&|(){}<>`=,]+', text)) - {''}
     found = {}
     for base in dict.fromkeys(bases):

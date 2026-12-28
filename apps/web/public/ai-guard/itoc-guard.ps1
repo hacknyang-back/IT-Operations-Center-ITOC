@@ -484,6 +484,7 @@ function Get-Touched([string]$Text, [string]$Cwd) {
         $next = Join-Under $bases[-1] $m.Groups[1].Value
         if ($next) { $bases += $next }
     }
+    $Text = [regex]::Replace($Text, '(?<!\$)\{[^{}\s]*,[^{}\s]*\}', '*') # {a,b}는 별표처럼 넓게 봅니다.
     $words = @('.') + @([regex]::Split($Text, '[\s;&|(){}<>`=,]+') | Where-Object { $_ } | Select-Object -Unique)
     $found = @{}
     foreach ($folder in ($bases | Select-Object -Unique)) {
