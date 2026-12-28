@@ -31,7 +31,7 @@ import {
 } from '@itoc/shared';
 import { z } from 'zod';
 import { appSettings } from '../../db/schema.ts';
-import { type AuthOptions, requireDevice } from '../../plugins/auth.ts';
+import { type AuthOptions, requireDevice, requireSession } from '../../plugins/auth.ts';
 import {
   checkProgress,
   getCheck,
@@ -112,12 +112,12 @@ export const aiRoutes: FastifyPluginAsyncZod = async (app) => {
       config: read,
       schema: { querystring: checkListQuery, response: { 200: listOf(checkRow) } },
     },
-    async (req) => listChecks(db, req.query),
+    async (req) => listChecks(db, requireSession(req).user, req.query),
   );
   app.get(
     '/checks/:id',
     { config: read, schema: { params: idParams, response: { 200: checkDetail } } },
-    async (req) => getCheck(db, req.params.id),
+    async (req) => getCheck(db, requireSession(req).user, req.params.id),
   );
   app.post(
     '/checks/:id/link',

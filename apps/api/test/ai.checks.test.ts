@@ -355,6 +355,28 @@ describe('IT팀 화면', () => {
     expect(await stateOf()).toBe('STALE');
   });
 
+  it('담당자가 볼 수 없는 민감 요청은 점검 결과에도 번호가 나오지 않는다', async () => {
+    const pcName = `HIDDEN-${key}`;
+    const sent = await post('/checks', result(await getCode(), { ...DANGER, pcName }));
+    const { ticketNo } = sent.json<CheckReceipt>();
+    expect(ticketNo).toMatch(/^REQ-/);
+    const seenBy = async (headers: Record<string, string>) => {
+      const row = (await get('/checks', headers))
+        .json()
+        .items.find((i: { pcName: string }) => i.pcName === pcName);
+      const detail = (await get(`/checks/${row.id}`, headers)).json();
+      expect(detail).toMatchObject({ ticketId: row.ticketId, ticketNo: row.ticketNo });
+      return row.ticketNo;
+    };
+    expect(await seenBy(agent)).toBe(ticketNo);
+    await app.db
+      .update(tickets)
+      .set({ isSensitive: true })
+      .where(eq(tickets.ticketNo, ticketNo ?? ''));
+    expect(await seenBy(agent)).toBeNull();
+    expect(await seenBy(lead)).toBe(ticketNo);
+  });
+
   it('상태별 수를 더하면 사용 중인 PC 수와 같다', async () => {
     const body = (await get('/pcs')).json<{ total: number; counts: Record<string, number> }>();
     const all = Object.values(body.counts).reduce((a, b) => a + b, 0);

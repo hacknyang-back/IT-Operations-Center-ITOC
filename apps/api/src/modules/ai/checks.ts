@@ -31,7 +31,7 @@ import { accessCodeFor } from '../../lib/access-code.ts';
 import { writeAudit } from '../../lib/audit.ts';
 import { AppError } from '../../lib/errors.ts';
 import { lockKey } from '../../lib/locks.ts';
-import { isOpenTicket, likePattern } from '../tickets/filter.ts';
+import { isOpenTicket, likePattern, visibleTickets } from '../tickets/filter.ts';
 import { insertRequest, type Tx } from '../tickets/service.ts';
 import { approvedHashes } from './skills.ts';
 
@@ -387,11 +387,16 @@ const checkColumns = {
   assetId: aiChecks.assetId,
   assetTag: assets.assetTag,
   linkedBy: aiChecks.linkedBy,
-  ticketId: aiChecks.ticketId,
+  ticketId: tickets.id,
   ticketNo: tickets.ticketNo,
 };
 
-export async function listChecks(db: Db, query: CheckListQuery) {
+type Viewer = Parameters<typeof visibleTickets>[0];
+/** 볼 수 없는 요청은 번호도 싣지 않는다. 위험으로 생긴 요청이 나중에 민감으로 바뀔 수 있다. */
+const seenTicket = (viewer: Viewer) =>
+  and(eq(tickets.id, aiChecks.ticketId), visibleTickets(viewer));
+
+export async function listChecks(db: Db, viewer: Viewer, query: CheckListQuery) {
   const where = and(
     query.unlinked ? isNull(aiChecks.assetId) : undefined,
     query.assetId ? eq(aiChecks.assetId, query.assetId) : undefined,
@@ -401,7 +406,7 @@ export async function listChecks(db: Db, query: CheckListQuery) {
     .select(checkColumns)
     .from(aiChecks)
     .leftJoin(assets, eq(assets.id, aiChecks.assetId))
-    .leftJoin(tickets, eq(tickets.id, aiChecks.ticketId))
+    .leftJoin(tickets, seenTicket(viewer))
     .where(where)
     .orderBy(desc(aiChecks.id))
     .limit(query.pageSize)
@@ -412,7 +417,7 @@ export async function listChecks(db: Db, query: CheckListQuery) {
 const byName = (pcName: string) =>
   and(inUsePc(), sql`lower(${assets.hostname}) = lower(${pcName})`);
 
-export async function getCheck(db: Db, checkId: number) {
+export async function getCheck(db: Db, viewer: Viewer, checkId: number) {
   const [row] = await db
     .select({
       ...checkColumns,
@@ -424,7 +429,7 @@ export async function getCheck(db: Db, checkId: number) {
     })
     .from(aiChecks)
     .leftJoin(assets, eq(assets.id, aiChecks.assetId))
-    .leftJoin(tickets, eq(tickets.id, aiChecks.ticketId))
+    .leftJoin(tickets, seenTicket(viewer))
     .where(eq(aiChecks.id, checkId));
   if (!row) throw new AppError('NOT_FOUND');
   const same = row.assetId
