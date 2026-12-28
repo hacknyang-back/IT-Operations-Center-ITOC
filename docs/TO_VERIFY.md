@@ -45,11 +45,21 @@
 - [ ] 운영 서버를 올린 뒤 개발 VM에서 `scripts/security/run-all.sh`를 끝까지 실행하기(1시간 안팎). 이번에 실행하지 못한 분야는 `/trust` 화면과 [SECURITY_AND_TRUST.md](SECURITY_AND_TRUST.md)에 `BLOCKED`, `RETEST NEEDED`로 표시된다.
 - [ ] `sudo bash scripts/security/root-checks.sh`로 운영 첨부 파일의 악성코드 검사와 백업 복원 비교
 
-## 5. 부하
+## 5. AI 보안
+
+자동 시험은 우분투에서, 손으로 하는 시험은 우분투와 Windows Server 2022에서 했다.
+
+- [ ] 직원이 쓰는 Windows 10과 Windows 11에서 [Windows 시험 순서](AI_SECURITY_WINDOWS_TEST.md)를 처음부터 끝까지 하기. 점검 프로그램 1.4.0과 문지기 1.2.0은 어느 Windows에서도 아직 돌리지 않았다
+- [ ] Windows에서 문지기의 토큰 파일을 열어 토큰이 그대로 적혀 있지 않은지 보기
+- [ ] 관리자가 "계정 관리"에 IT팀 전화번호를 적고, 직원 화면의 매뉴얼에 그 번호가 나오는지 보기
+- [ ] 매뉴얼의 문구를 회사 규칙과 맞춰 보기
+- [ ] 수업 전날, 수업에 쓸 컴퓨터에서 [시연 안내](AI_SECURITY_DEMO.md)를 처음부터 끝까지 해 보기
+
+## 6. 부하
 
 - [ ] 운영과 같은 크기의 서버(2 vCPU, 4GB)에서 `scripts/perf.sh 10 10m`, `scripts/perf.sh 30 5m`. 목표는 응답 95%가 500ms 안, 오류 1% 미만이다. 운영 DB가 아니라 시험 DB(`itoc_test`)만 쓴다.
 
-## 6. 아직 손으로 써 보지 않은 기능
+## 7. 아직 손으로 써 보지 않은 기능
 
 [기능 목록](FEATURE_INVENTORY.md)에서 실측 판정이 `NOT TESTED`인 것. 자동 시험은 있지만 사람이 앱에서 직접 눌러 보지 않았다.
 

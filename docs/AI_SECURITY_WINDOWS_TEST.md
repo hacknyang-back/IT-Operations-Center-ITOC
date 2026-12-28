@@ -100,6 +100,8 @@ Remove-Item -Recurse "$env:USERPROFILE\.claude\skills\itoc-test-good", "$env:USE
 
 1-3의 지문은 64자가 모두 같았다(PASS). 점검 프로그램 1.3.0은 위 환경에서 끝까지 돌았다. **Windows 10과 Windows 11, Windows의 PowerShell 7에서는 NOT RUN이다.**
 
+2026-12-29에 점검 프로그램이 1.4.0, 문지기가 1.2.0이 됐다([고친 까닭](security/2026-12-29-ai-security-review.md)). 이 글의 결과는 그 앞의 1.3.0과 1.1.0으로 얻은 것이다. **바뀐 두 프로그램을 진짜 Windows에서 돌리는 것은 NOT RUN이다.** 우분투의 PowerShell 7에서는 자동 시험을 통과했다.
+
 ## 2. 문지기와 막은 기록
 
 문지기는 Claude Code가 스킬이나 명령을 실행하기 직전에 막는다. 무엇을 막고 무엇을 못 막는지는 [AI_SECURITY.md](AI_SECURITY.md)에 있다.

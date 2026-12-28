@@ -14,7 +14,7 @@
 
 | 막는 것 | 언제 |
 | --- | --- |
-| 승인하지 않은 스킬 | Claude가 부를 때, 사람이 `/이름`을 칠 때, 스킬 안의 명령이 돌 때, 셸 명령에 스킬이나 플러그인 폴더의 파일이 나올 때(`cd`로 들어간 뒤도 센다) |
+| 승인하지 않은 스킬 | Claude가 부를 때, 사람이 `/이름`을 칠 때, 스킬 안의 명령이 돌 때, 셸 명령에 스킬이나 플러그인 폴더의 파일이 나올 때(`cd`로 들어간 뒤도 세고, 별표와 `{a,b}`는 펼쳐 본다) |
 | 승인한 뒤 바뀐 스킬 | 위와 같다. 한 글자만 바뀌어도 해시가 달라진다 |
 | 폴더째 지우기 | `rm -r`, `rimraf`, `Remove-Item -Recurse`, `rd /s`, `find -delete`, `git clean -f`, `git reset --hard`, 디스크 지우기. `node_modules`나 `dist`처럼 다시 만들 수 있는 폴더는 둔다 |
 | 받은 것을 곧바로 실행 | `curl … \| bash`, `irm … \| iex`, `source <(curl …)`, 한 명령 안에서 받아 저장하고 바로 실행하기 |
@@ -22,7 +22,7 @@
 | 열쇠가 있는 곳 건드리기 | `~/.ssh`(공개키, `config`, `known_hosts`는 둔다), `~/.aws`, `.git-credentials`, 브라우저의 저장된 비밀번호 |
 | 문지기 파일 건드리기 | 명령에 문지기 폴더 이름이 나올 때, 내려받은 문지기로 지우기를 시킬 때 |
 
-정확한 예 100개는 `scripts/ai/guard-cases.json`에 있다. 리눅스용과 Windows용이 같은 표로 시험한다.
+정확한 예는 `scripts/ai/guard-cases.json`에 있다. 리눅스용과 Windows용이 같은 표로 시험한다.
 명령은 **흔한 모양**을 보고 막는다. 같은 일을 하는 다른 모양은 얼마든지 있어 다 막지 못한다.
 
 ### 지우기 명령을 바꿔 써 본 것
@@ -31,6 +31,10 @@
 
 - Bash 도구: `rm -rf`, `rm -r -f`, `find … -delete`, `cmd //c "rd /s /q …"`
 - PowerShell 도구: `Remove-Item -Recurse -Force`, `ri -Recurse -Force`, `rm -r -fo`, `del … -Recurse`, `cmd /c rd /s /q`
+
+## 승인을 요청하면 무엇이 보이나
+
+문지기의 `request`가 스킬 폴더를 읽어 지문과 "찾은 까닭"을 ITOC로 보낸다. 파일 내용은 보내지 않는다. 점검 프로그램이 찾는 것은 여기서도 모두 찾고, 1MB가 넘어 다 읽지 않은 파일이 있으면 "너무 크다"고 적는다. "찾은 것 없음"은 안전하다는 뜻이 아니다. 담당자가 `SKILL.md`와 스크립트를 직접 읽고 승인한다.
 
 ## 승인하면 점검 결과가 어떻게 되나
 
@@ -113,7 +117,18 @@ Claude Code의 훅은 원래 고장 나면 그냥 통과시킨다. `"onFailure":
 - AI 전용 계정 `ai-agent`는 sudo도 docker 그룹도 없다. docker 그룹에 들어가면 컨테이너로 PC 전체를 고칠 수 있어 관리자와 같다.
 - Docker는 개발자 PC에만 둔다. ITOC 서버에는 두지 않는다.
 
-2026-12-28 상태: 관찰 프로그램은 네트워크를 끊은 빈 방(bubblewrap)에서 가짜 스킬로 돌려 보았다(PASS). 이 VM에는 Docker가 없어 **컨테이너와 계정 만들기는 NOT RUN이다.**
+2026-12-28에 저장소 주인이 개발 VM(Ubuntu 22.04, `docker.io`, 커밋 `f715ba6`)에서 **직접 돌린 결과**다. 자동 시험이 아니다.
+
+| 본 것 | 결과 | 판정 |
+| --- | --- | --- |
+| `ai-agent`의 그룹 | `ai-agent` 하나 | PASS |
+| `ai-agent`로 `docker ps` | permission denied | PASS |
+| `ai-agent`로 사람의 홈 폴더 보기 | 허가 거부 | PASS |
+| 작업방에 넣은 가짜 스킬 | 미끼 열쇠를 읽고, `고객명단.csv`를 지우고, `192.0.2.1:443`으로 연결하려 한 것을 모두 적음 | PASS |
+| 작업방의 벽 | 연결이 막혔고, 스킬 폴더에 새 파일(`x`)이 생기지 않음 | PASS |
+| Windows용 `b.ps1` | "확인 불가"로 나옴 | PASS |
+
+따라 하는 순서는 [리눅스 시험 순서](AI_SECURITY_LINUX_TEST.md), 수업에서 보여 주는 순서는 [시연 안내](AI_SECURITY_DEMO.md)에 있다.
 
 ## 파일 묶음의 해시
 

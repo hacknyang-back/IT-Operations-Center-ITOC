@@ -152,6 +152,42 @@
       },
       "commit": "72ac830",
       "retest": "PASS"
+    },
+    {
+      "severity": "HIGH",
+      "text": {
+        "ko": "AI 보안의 문지기가 막는다고 한 명령이 조금만 다르게 써도 통과하는 등 약점 9건. v1.3.0을 공개하기 전 보안 검토에서 발견. 기록: docs/security/2026-12-28-ai-security-review.md",
+        "en": "Nine weaknesses in the new AI security feature, such as blocked commands passing the guard when written slightly differently. Found by the security review before v1.3.0 was published. Record: docs/security/2026-12-28-ai-security-review.md"
+      },
+      "commit": "de944e3",
+      "retest": "PASS"
+    },
+    {
+      "severity": "MEDIUM",
+      "text": {
+        "ko": "AI 스킬의 승인 창이 PC 점검보다 덜 찾아, 위험한 스킬이 \"찾은 것 없음\"으로 보일 수 있음. v1.3.0을 공개하기 전 두 번째 검토에서 발견. 기록: docs/security/2026-12-29-ai-security-review.md",
+        "en": "The approval dialog for AI skills looked for less than the PC check, so a dangerous skill could show \"nothing found\". Found by the second review before v1.3.0 was published. Record: docs/security/2026-12-29-ai-security-review.md"
+      },
+      "commit": "531155c",
+      "retest": "PASS"
+    },
+    {
+      "severity": "LOW",
+      "text": {
+        "ko": "볼 수 없는 민감 요청의 번호가 AI 점검 결과에 보임. 제목과 내용은 보이지 않음. v1.3.0을 공개하기 전 검토에서 발견",
+        "en": "The number of a sensitive request an agent may not open was shown in an AI check result. No title or text was shown. Found by the review before v1.3.0 was published"
+      },
+      "commit": "ebc2dff",
+      "retest": "PASS"
+    },
+    {
+      "severity": "LOW",
+      "text": {
+        "ko": "별표나 중괄호로 적은 경로로 부르면 승인하지 않은 AI 스킬의 파일이 문지기를 통과함. v1.3.0을 공개하기 전 검토에서 발견",
+        "en": "Files of an unapproved AI skill passed the guard when the path was written with a wildcard or braces. Found by the review before v1.3.0 was published"
+      },
+      "commit": "5cb68a5",
+      "retest": "PASS"
     }
   ],
   "risks": [
@@ -309,12 +345,22 @@
     },
     {
       "text": {
-        "ko": "v1.2.0을 설치한 운영 서버의 포트·프로세스 권한·HTTPS·백업·설치 파일",
-        "en": "Ports, process privileges, HTTPS, backups and installed files on a production server running v1.2.0"
+        "ko": "v1.3.0을 설치한 운영 서버의 포트·프로세스 권한·HTTPS·백업·설치 파일",
+        "en": "Ports, process privileges, HTTPS, backups and installed files on a production server running v1.3.0"
       },
       "plan": {
         "ko": "운영 서버를 올린 뒤 `scripts/security/run-all.sh 06 07 08 15`",
         "en": "After upgrading the production server, run `scripts/security/run-all.sh 06 07 08 15`"
+      }
+    },
+    {
+      "text": {
+        "ko": "AI 점검 프로그램과 문지기를 Windows 10과 11에서 돌리기, 마지막으로 고친 두 프로그램을 Windows에서 돌리기",
+        "en": "Running the AI check program and the guard on Windows 10 and 11, and running their last fixes on any Windows"
+      },
+      "plan": {
+        "ko": "직원과 같은 Windows에서 docs/AI_SECURITY_WINDOWS_TEST.md를 따라 한다",
+        "en": "Follow docs/AI_SECURITY_WINDOWS_TEST.md on the same Windows that employees use"
       }
     }
   ],
