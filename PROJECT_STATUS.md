@@ -5,12 +5,13 @@
 AI 스킬 공격에 대비해 직원의 PC 점검, 개발자 PC의 문지기, IT팀의 승인과 기록 화면, 대표용 보고서를 더했다. 막는 일은 PC가 하고 ITOC는 보여 주기만 한다. DB에는 테이블 5개와 요청 유형 하나가 추가되고 지우는 것은 없다. 내용은 [CHANGELOG.md](CHANGELOG.md), 결과는 [VERIFICATION.md](VERIFICATION.md)의 2026-12-29 기록, 막는 것과 못 막는 것은 [docs/AI_SECURITY.md](docs/AI_SECURITY.md), 수업에서 보여 주는 순서는 [docs/AI_SECURITY_DEMO.md](docs/AI_SECURITY_DEMO.md).
 
 - 2026-12-29에 [Release](https://github.com/hacknyang-back/IT-Operations-Center-ITOC/releases/tag/v1.3.0)로 발행한다. 올린 뒤 공개된 파일을 확인한 결과는 VERIFICATION.md에 이어서 적는다.
-- 코드가 마지막으로 바뀐 커밋은 `b3b0d17`이고 그 뒤로는 문서와 점검 결과만 바뀌었다(`scripts/code-commit.sh`로 확인).
+- 코드가 마지막으로 바뀐 커밋은 `de56551`이고 그 뒤로는 문서와 점검 결과만 바뀌었다(`scripts/code-commit.sh`로 확인).
 - 보안 점검 15개 분야 중 10개가 PASS다. 나머지 5개(05 일부, 06 일부, 07, 08 일부, 15)는 ITOC가 설치된 운영 서버와 root 권한이 있어야 해서 `BLOCKED`나 `NOT TESTED`로 남았다. 통과로 세지 않는다.
 
 발행한 뒤에 사람이 할 일(까닭과 순서는 [docs/TO_VERIFY.md](docs/TO_VERIFY.md)의 5번):
 
 - [ ] Windows 10과 Windows 11 PC에서 [시험 순서](docs/AI_SECURITY_WINDOWS_TEST.md)를 하기. 발행 직전에 고친 점검 프로그램 1.4.0과 문지기 1.2.0은 어느 Windows에서도 아직 돌리지 않았다
+- [ ] 전에 만든 작업방이 있는 VM에서 `sudo bash deploy/ai-room/setup.sh`를 다시 돌려 고친 관찰 프로그램을 넣기
 - [ ] 관리자가 "계정 관리"에 IT팀 전화번호를 적고, 매뉴얼의 문구를 회사 규칙과 맞춰 보기
 - [ ] 수업 전날 시연 안내를 처음부터 끝까지 해 보기
 
@@ -74,7 +75,7 @@ HackNyang ITOC v1.0.0 — Atlas. 리눅스·네트워크·데이터베이스를 
   1. 무엇이 무서운지부터 적었다: 남이 만든 스킬이 자료를 빼 가거나 지우는 일, AI가 실수로 지우는 일
   2. 막는 곳을 정했다. ITOC가 PC에 명령을 내리면 ITOC 하나가 뚫릴 때 모든 PC가 뚫린다. 그래서 PC가 스스로 막고 ITOC는 승인 목록과 기록만 맡는다
   3. 만든 뒤에는 일부러 꺼 보고, 고장 내 보고, 다르게 써 보았다. 막는 기능은 이때 빈틈이 나온다
-  4. 다른 눈으로 두 번 읽어 약점 16건을 고친 다음에 내보냈다 ([첫 검토](docs/security/2026-12-28-ai-security-review.md), [둘째 검토](docs/security/2026-12-29-ai-security-review.md))
+  4. 다른 눈으로 새 부분을 두 번, 저장소 전체를 한 번 읽어 약점 26건을 고친 다음에 내보냈다 ([전체 검토](docs/security/2026-12-29-full-security-review.md), [첫 검토](docs/security/2026-12-28-ai-security-review.md), [둘째 검토](docs/security/2026-12-29-ai-security-review.md))
 - [ ] 실사용 시험 — 2027년 2~3월 예정. 운영 서버를 v1.3.0으로 올리고, root가 있어야 하는 점검과 사람 손이 필요한 확인을 한다. 순서는 [docs/TO_VERIFY.md](docs/TO_VERIFY.md)
 
 ### 다음 할 것

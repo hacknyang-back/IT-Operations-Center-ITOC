@@ -1,5 +1,5 @@
 10 역할별 권한표와 모든 API 주소
-PASS · Vitest 5.1.2 · 코드 b3b0d17 · 2026-12-29
+PASS · Vitest 5.1.2 · 코드 de56551 · 2026-12-29
 
 passed  권한 매트릭스 공용 표의 모든 권한에 기대값이 있다
 passed  권한 매트릭스 ticket.readAll × AGENT → true
