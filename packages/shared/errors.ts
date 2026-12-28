@@ -63,6 +63,12 @@ export const ERRORS = {
     ko: '데이터베이스에 연결할 수 없습니다.',
     en: 'Cannot connect to the database.',
   },
+  // AI 보안
+  CHECK_CODE_INVALID: {
+    status: 410,
+    ko: '이 점검 코드는 쓸 수 없습니다. 이미 썼거나 시간이 지났습니다. 점검 프로그램을 새로 받아 주세요.',
+    en: 'This check code cannot be used. It was already used or has expired. Please download the check program again.',
+  },
   // 인증
   UNAUTHENTICATED: {
     status: 401,

@@ -20,6 +20,7 @@ interface Samples {
   subnet: number;
   address: string;
   ticketNo: string;
+  check: number;
 }
 
 /** 라우트마다 열 주소. 새 라우트를 여기에 넣지 않으면 감사가 실패한다. */
@@ -31,6 +32,10 @@ const ROUTES: Record<string, { roles: readonly Role[]; urls: (s: Samples) => str
     roles: ['직원'],
     urls: (s) => [`/requests/${s.ticketNo}`, '/requests/REQ-2020-99999'],
   },
+  '/ai/': { roles: ['직원'], urls: () => ['/ai'] },
+  '/ai/manual': { roles: ['직원'], urls: () => ['/ai/manual'] },
+  '/ai/check': { roles: ['직원'], urls: () => ['/ai/check'] },
+  '/ai/report': { roles: ['직원'], urls: () => ['/ai/report'] },
   '/login': { roles: ['직원'], urls: () => ['/login'] },
   '/change-password': { roles: ['admin'], urls: () => ['/change-password'] },
   '/dashboard': { roles: STAFF, urls: () => ['/dashboard'] },
@@ -43,7 +48,10 @@ const ROUTES: Record<string, { roles: readonly Role[]; urls: (s: Samples) => str
   '/notifications': { roles: STAFF, urls: () => ['/notifications'] },
   '/feedback': { roles: STAFF, urls: () => ['/feedback?view=todo', '/feedback?view=history'] },
   '/seats': { roles: STAFF, urls: () => ['/seats', '/seats?q=없는검색어'] },
-  '/reports': { roles: STAFF, urls: () => ['/reports?from=2026-11-01&to=2026-11-30'] },
+  '/reports': {
+    roles: STAFF,
+    urls: () => ['', '&view=ai'].map((v) => `/reports?from=2026-11-01&to=2026-11-30${v}`),
+  },
   '/assets/': { roles: STAFF, urls: () => ['/assets'] },
   '/assets/$id': { roles: STAFF, urls: (s) => [`/assets/${s.laptop}`, `/assets/${s.switch}`] },
   // 담당자와 팀장에게는 '페이지를 찾을 수 없습니다'가 나와야 한다.
@@ -61,6 +69,12 @@ const ROUTES: Record<string, { roles: readonly Role[]; urls: (s: Samples) => str
   '/trust': { roles: ['직원'], urls: () => ['/trust'] },
   // 담당자에게는 '페이지를 찾을 수 없습니다'여야 한다.
   '/security': { roles: STAFF, urls: () => ['/security'] },
+  '/ai-security/': {
+    roles: STAFF,
+    urls: () =>
+      ['pcs', 'results', 'skills', 'blocks', 'devices'].map((v) => `/ai-security?view=${v}`),
+  },
+  '/ai-security/$id': { roles: STAFF, urls: (s) => [`/ai-security/${s.check}`] },
   '/network/duplicates': { roles: STAFF, urls: () => ['/network/duplicates'] },
 };
 
@@ -241,6 +255,32 @@ test.beforeAll(async ({ browser, baseURL }, { workerIndex }) => {
     },
   });
   expect(created.status(), await created.text()).toBe(201);
+  const intake = (path: string, data: object) =>
+    employee.request.post(`/api/intake/ai${path}`, { headers: { 'x-itoc-client': 'web' }, data });
+  const { code } = await (await intake('/check-codes', { platform: 'WINDOWS' })).json();
+  const checked = await intake('/checks', {
+    code,
+    programVersion: '1.1.0',
+    platform: 'WINDOWS',
+    pcName: 'AUDIT-PC',
+    items: 'SKILLS PERMISSIONS HOOKS MCP SECRETS DEFENDER DETECTIONS FIREWALL UPDATES STARTUP'
+      .split(' ')
+      .map((item) => ({
+        item,
+        reasons: [],
+        count: item === 'SKILLS' ? 1 : 0,
+      })),
+    skills: [{ name: 'sample', hash: 'a'.repeat(64), reasons: ['HAS_SCRIPT'] }],
+    windows: {
+      antivirus: 'DEFENDER',
+      antivirusName: null,
+      signatureOn: '2026-01-02',
+      detections: [{ name: 'Virus_Sample', on: '2026-01-02' }],
+      updatedOn: null,
+      startup: [{ name: 'Sample', signature: 'UNSIGNED' }],
+    },
+  });
+  expect(checked.status(), await checked.text()).toBe(200);
   samples = {
     request: (await first('/api/tickets?kind=REQUEST&status=RESOLVED')).id,
     internal: (await first('/api/tickets?kind=INTERNAL')).id,
@@ -249,6 +289,7 @@ test.beforeAll(async ({ browser, baseURL }, { workerIndex }) => {
     subnet: subnets.find((s) => s.cidr === ip.subnetCidr)?.id ?? 0,
     address: ip.address,
     ticketNo: (await created.json()).ticketNo,
+    check: (await first('/api/ai/checks')).id,
   };
   expect(Object.values(samples).every(Boolean), JSON.stringify(samples)).toBe(true);
 });

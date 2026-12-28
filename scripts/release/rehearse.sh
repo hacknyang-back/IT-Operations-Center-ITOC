@@ -21,8 +21,10 @@ cleanup() {
 }
 trap cleanup EXIT
 
-"$PGBIN/initdb" -D "$W/pg" -U postgres -A scram-sha-256 --pwfile=<(echo rehearse) >/dev/null
-export PGPASSWORD=rehearse
+# 돌리는 동안 이 서버의 다른 계정이 접속하지 못하게 비밀번호를 매번 새로 만든다.
+PGPASSWORD=$(openssl rand -hex 24)
+export PGPASSWORD
+"$PGBIN/initdb" -D "$W/pg" -U postgres -A scram-sha-256 --pwfile=<(printf '%s\n' "$PGPASSWORD") >/dev/null
 "$PGBIN/pg_ctl" -D "$W/pg" -w -l "$W/pg.log" -o "-p $PGPORT -k $W -c listen_addresses=localhost" start >/dev/null
 
 # root가 있어야 하는 명령만 흉내 낸다. 나머지는 실제 설치와 같은 코드가 실행된다.

@@ -1,0 +1,4 @@
+02 운영 패키지
+PASS · pnpm audit 11.29.1 · 코드 de56551 · 2026-12-29
+
+{"info":0,"low":0,"moderate":0,"high":0,"critical":0}

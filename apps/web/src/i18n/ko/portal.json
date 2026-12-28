@@ -6,7 +6,8 @@
     "new": "요청하기",
     "lookup": "진행 조회",
     "staff": "IT팀 로그인",
-    "trust": "보안 검증"
+    "trust": "보안 검증",
+    "ai": "AI 사용"
   },
   "location": "위치",
   "locationHint": "예: 3층, 본관 3층 회의실",

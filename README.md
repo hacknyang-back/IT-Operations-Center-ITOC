@@ -6,7 +6,7 @@
   <p><em>A self-hosted IT operations center for a 200-person company: login-free help requests for employees,<br>
   and one workspace for tickets, assets, IP addresses and reports for the IT team.</em></p>
   <p>
-    <a href="https://github.com/hacknyang-back/IT-Operations-Center-ITOC/releases/tag/v1.2.1"><img src="https://img.shields.io/badge/version-1.2.1-5B5FEF" alt="버전 1.2.1"></a>
+    <a href="https://github.com/hacknyang-back/IT-Operations-Center-ITOC/releases/tag/v1.3.0"><img src="https://img.shields.io/badge/version-1.3.0-5B5FEF" alt="버전 1.3.0"></a>
     <img src="https://img.shields.io/badge/Ubuntu-22.04_LTS-E95420?logo=ubuntu&logoColor=white" alt="Ubuntu 22.04 LTS">
     <img src="https://img.shields.io/badge/Node.js-26-5FA04E?logo=nodedotjs&logoColor=white" alt="Node.js 26">
     <img src="https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black" alt="React 19">
@@ -32,6 +32,7 @@
 | **휴대폰** | IT팀이 자리를 비워도 접수 확인, 배정, 대화, 완료까지 한 손으로 합니다. |
 | **장비 대장** | PC·노트북·프린터·서버·네트워크 장비의 지급, 회수, 이력을 남기고 CSV로 한꺼번에 등록합니다. |
 | **IP·VLAN·서브넷 대장** | 주소 맵과 빈 IP 추천을 제공합니다. 중복 IP와 서브넷 겹침은 데이터베이스가 막습니다. 대장에 등록된 데이터 기준이며 실제 네트워크를 탐지하지 않습니다. |
+| **AI 보안** | 직원은 자기 PC의 AI 설정을 점검하고 사고를 신고합니다. 개발자 PC의 문지기는 IT팀이 승인하지 않은 AI 스킬과 폴더째 지우는 명령을 막고, 실제로 막은 것만 ITOC에 기록합니다. [무엇을 못 막는지](docs/AI_SECURITY.md)도 적었습니다. |
 | **대시보드와 보고서** | 모든 숫자에서 근거 목록을 열 수 있고, 같은 계산으로 Excel·CSV·PDF를 만듭니다. |
 | **함께 쓰기** | 같은 장비·IP·요청을 여러 명이 고치면 먼저 저장된 내용을 알려 주고, 모르고 덮어쓰지 않게 합니다. |
 | **권한과 감사 로그** | IT 담당자·팀장·관리자의 권한을 서버에서 검사합니다. 감사 로그는 수정하거나 지울 수 없습니다. |
@@ -93,6 +94,29 @@ flowchart LR
 
 예시 데이터로 실행해 찍은 v1.2.0의 실제 화면에서 마스코트 자리만 v1.2.1의 그림으로 바꾼 것입니다. IP는 예시용 사설 대역입니다.
 
+### AI 보안
+
+<table>
+  <tr>
+    <td width="50%" align="center"><img src="docs/images/ai-home.webp" alt="AI 사용 탭. 맨 위에 인터넷을 끊고 전화하라는 안내, 아래에 매뉴얼 보기, 내 PC 점검하기, 사고 신고하기"><br><b>직원의 "AI 사용" 탭</b> — 급한 사람이 먼저</td>
+    <td width="50%" align="center"><img src="docs/images/ai-check-result.webp" alt="점검 결과 화면. 항목마다 정상, 주의, 위험, 확인 불가"><br><b>점검 결과</b> — 못 본 것은 "확인 불가"</td>
+  </tr>
+  <tr>
+    <td width="50%" align="center"><img src="docs/images/ai-security-blocks.webp" alt="문지기가 막은 기록 목록. 까닭, 도구, 스킬 이름, PC"><br><b>막은 기록</b> — 실제로 막은 것만</td>
+    <td width="50%" align="center"><img src="docs/images/ai-report.webp" alt="대표용 AI 보안 보고서 미리보기. PC 점검 상태, 막은 수, 이 보고서로 알 수 없는 것"><br><b>대표용 한 장</b> — 알 수 없는 것도 함께</td>
+  </tr>
+</table>
+
+```mermaid
+flowchart LR
+  E["직원 PC<br>점검 프로그램(읽기만)"] -->|1회용 코드로 결과| I["ITOC"]
+  D["개발자 PC<br>문지기(여기서 막는다)"] -->|막은 기록| I
+  I -->|승인 목록| D
+  T["IT팀"] -->|스킬 승인| I
+```
+
+ITOC는 PC에 명령을 내리지 않고 원격으로 검사하지도 않습니다. 화면은 2026-12-28에 예시 데이터로 찍었습니다. Windows는 Windows Server 2022에서만 시험했고, Windows 10과 Windows 11에서는 아직 시험하지 않았습니다(NOT RUN). 수업에서 차례로 보여 주려면 [시연 안내](docs/AI_SECURITY_DEMO.md)를 봅니다.
+
 ## 시스템 구조
 
 ```mermaid
@@ -133,13 +157,13 @@ docs              설계·운영·학습 문서
 
 ```bash
 sudo apt update && sudo apt install -y git
-git clone --branch v1.2.1 https://github.com/hacknyang-back/IT-Operations-Center-ITOC.git ~/itoc
+git clone --branch v1.3.0 https://github.com/hacknyang-back/IT-Operations-Center-ITOC.git ~/itoc
 cd ~/itoc
 sudo bash scripts/setup-dev.sh                 # Node.js, PostgreSQL, nginx 등 준비. 방화벽(ufw)을 켠다
 pnpm install
 pnpm exec playwright install chromium          # PDF 보고서용
-scripts/release/build.sh                       # dist/itoc-1.2.1.tar.gz 생성
-sudo bash deploy/install.sh dist/itoc-1.2.1.tar.gz   # 예시 데이터로 시작. 빈 상태는 끝에 --empty
+scripts/release/build.sh                       # dist/itoc-1.3.0.tar.gz 생성
+sudo bash deploy/install.sh dist/itoc-1.3.0.tar.gz   # 예시 데이터로 시작. 빈 상태는 끝에 --empty
 ```
 
 설치가 끝나면 `https://<서버 IP>`로 접속합니다. 처음 로그인할 아이디는 `admin`이고, 비밀번호는 설치할 때 무작위로 만들어집니다.
@@ -184,21 +208,23 @@ Claude CLI로 이어서 개발하기: `cd ~/itoc && claude`를 실행하고 "PRO
 
 | 검사 | 판정 | 확인한 코드 |
 |---|---|---|
-| 타입 검사, 단위·API 테스트 320개, 브라우저 시험 48개(두 사람이 동시에 쓰는 시험 포함) | PASS | v1.2.1 (2026-12-26) |
-| 설치·업그레이드·롤백·백업·복원 예행(임시 환경) | PASS | v1.2.0 (2026-12-25) |
-| 전체 화면 감사(접근성·폭·언어) | PASS | v1.2.1 (2026-12-26) |
+| 타입 검사, 단위·API 테스트 413개, 브라우저 시험 51개(두 사람이 동시에 쓰는 시험 포함) | PASS | v1.3.0 (2026-12-29) |
+| 설치·업그레이드·롤백·백업·복원 예행(임시 환경) | PASS | v1.3.0 (2026-12-29) |
+| 전체 화면 감사(접근성·폭·언어) | PASS | v1.3.0 (2026-12-29) |
 | 동시 사용자 부하 시험: 10명 10분 | PASS | v1.2.0 (2026-12-25) |
 | 동시 사용자 부하 시험: 30명 5분 | PASS | v1.1.0 (2026-12-23) |
-| 보안 점검 15개 분야 중 10개(정적 분석, 패키지, 비밀정보, ZAP, 권한, 입력, 세션 등) | PASS | v1.2.0 (2026-12-25) |
+| 보안 점검 15개 분야 중 10개(정적 분석, 패키지, 비밀정보, ZAP, 권한, 입력, 세션 등) | PASS | v1.3.0 (2026-12-29) |
 | 나머지 5개 분야(운영 서버의 첨부 악성코드·포트·격리·설치 파일·HTTPS·백업) | BLOCKED, NOT TESTED | ITOC가 설치된 운영 서버와 root 권한이 있어야 함. 마지막 PASS는 `6392710` (2026-12-17) |
 
-앱의 보안 검증 화면(`/trust`)에도 같은 결과가 나옵니다. v1.2.1은 보안 점검을 다시 돌리지 않아 그 화면이 "빌드 불일치"라고 함께 알립니다. 사람이 직접 확인할 것은 [docs/TO_VERIFY.md](docs/TO_VERIFY.md)에 모았습니다.
+AI 보안의 점검 프로그램과 문지기는 우분투와 Windows Server 2022에서 시험했습니다. Windows 10과 Windows 11, 그리고 발행 직전에 고친 두 프로그램을 진짜 Windows에서 돌리는 것은 아직 하지 않았습니다(NOT RUN).
+
+앱의 보안 검증 화면(`/trust`)에도 같은 결과가 나옵니다. 사람이 직접 확인할 것은 [docs/TO_VERIFY.md](docs/TO_VERIFY.md)에 모았습니다.
 
 자세한 기록은 [검증 기록](VERIFICATION.md)과 [보안 점검 결과](docs/SECURITY_AND_TRUST.md), 취약점 신고와 알려진 한계는 [SECURITY.md](SECURITY.md)에 있습니다.
 
 ## 다운로드와 라이선스
 
-- **받기**: [v1.2.1 Release](https://github.com/hacknyang-back/IT-Operations-Center-ITOC/releases/tag/v1.2.1) — 소스 묶음과 SHA-256 체크섬. 설치는 위의 `git clone` 방법을 씁니다.
+- **받기**: [v1.3.0 Release](https://github.com/hacknyang-back/IT-Operations-Center-ITOC/releases/tag/v1.3.0) — 소스 묶음과 SHA-256 체크섬. 설치는 위의 `git clone` 방법을 씁니다.
 - **라이선스**: [Apache License 2.0](LICENSE). 포함된 공통 디자인과 글꼴의 라이선스는 [NOTICE](NOTICE)에 있습니다.
 - **저작권**: Copyright 2026 HackNyang
 
@@ -209,4 +235,5 @@ Claude CLI로 이어서 개발하기: `cd ~/itoc && claude`를 실행하고 "PRO
 | [설계](docs/DESIGN.md) · [결정 기록](docs/DECISIONS.md) | 데이터 구조, 권한, 지표와 그렇게 정한 이유 |
 | [직접 확인할 것](docs/TO_VERIFY.md) | 자동 시험으로 확인하지 못한 것과 알려진 한계 |
 | [기능 목록](docs/FEATURE_INVENTORY.md) · [편의 기능 표](docs/CONVENIENCE.md) | 기능별 화면·API·테스트, 편의 기능을 넣거나 넣지 않은 까닭 |
+| [AI 보안](docs/AI_SECURITY.md) · [수업 시연 안내](docs/AI_SECURITY_DEMO.md) · [Windows 시험](docs/AI_SECURITY_WINDOWS_TEST.md) · [리눅스 시험](docs/AI_SECURITY_LINUX_TEST.md) | 문지기가 막는 것과 못 막는 것, 수업에서 보여 주는 순서, 따라 하는 시험 순서 |
 | [변경 기록](CHANGELOG.md) · [프로젝트 상태](PROJECT_STATUS.md) · [개발 기록](DEV_LOG.md) | 릴리스 내용과 개발 과정 |

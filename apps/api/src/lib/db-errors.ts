@@ -27,6 +27,7 @@ export const CONSTRAINT_ERRORS: Record<string, ErrorCode> = {
   assets_serial_unique: 'SERIAL_TAKEN',
   one_open_assignment_per_asset: 'ASSET_ALREADY_ASSIGNED',
   employees_employee_no_unique: 'EMPLOYEE_NO_TAKEN',
+  ai_devices_name_unique: 'NAME_TAKEN',
   departments_code_unique: 'NAME_TAKEN',
   locations_place_unique: 'NAME_TAKEN',
   vlans_vlan_no_unique: 'VLAN_TAKEN',

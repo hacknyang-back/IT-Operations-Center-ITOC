@@ -34,6 +34,7 @@
     "SOFTWARE": "Software",
     "PRINTER": "Printer",
     "ACCOUNT": "Account & access",
+    "AI_SECURITY": "AI security incident",
     "ETC": "Other",
     "INSPECTION": "Routine inspection",
     "BACKUP_CHECK": "Backup check",
@@ -126,7 +127,11 @@
     "ips": "IP usage",
     "ipFree": "Free IPs",
     "ipDuplicates": "Duplicate IPs blocked",
-    "feedbackAnswers": "Answers to colleagues"
+    "feedbackAnswers": "Answers to colleagues",
+    "aiPcs": "PC check status (now)",
+    "aiBlocks": "Blocks by the guard",
+    "aiSkills": "Skill approvals (now)",
+    "aiDevices": "Guarded PCs (now)"
   },
   "metricDefinition": {
     "received": "Requests and internal work created in the period.",
@@ -145,7 +150,11 @@
     "ips": "Addresses in the IP ledger by status. The network itself is not scanned.",
     "ipFree": "Usable addresses in registered subnets minus the addresses in the ledger.",
     "ipDuplicates": "IP or MAC registrations rejected as duplicates in the last 7 days. Duplicates never enter the ledger.",
-    "feedbackAnswers": "Questions from colleagues answered in the period. Credited to the person who answered and never added to completed work"
+    "feedbackAnswers": "Questions from colleagues answered in the period. Credited to the person who answered and never added to completed work",
+    "aiPcs": "Latest check of each desktop and laptop in use in the asset ledger. PCs with no result count as not checked, never as OK",
+    "aiBlocks": "Block records ITOC received in the period. A guard that is off sends nothing",
+    "aiSkills": "Skill bundles currently in that state",
+    "aiDevices": "Developer PCs whose token is not revoked. This does not mean the guard is on right now"
   },
   "report": {
     "title": "IT work report",
@@ -248,7 +257,11 @@
     "SEAT_CREATE": "Seat added",
     "SEAT_UPDATE": "Seat changed",
     "SEAT_DELETE": "Seat deleted",
-    "SEAT_FILL": "Seats filled in"
+    "SEAT_FILL": "Seats filled in",
+    "AI_CHECK_LINK": "AI check linked to a device",
+    "AI_DEVICE_CREATE": "Guard PC registered",
+    "AI_DEVICE_REVOKE": "Guard PC token revoked",
+    "AI_SKILL_DECIDE": "Skill approval decided"
   },
   "auditEntity": {
     "user": "Account",
@@ -262,6 +275,134 @@
     "ip": "IP",
     "report": "Report",
     "seat": "Seat",
-    "settings": "Settings"
+    "settings": "Settings",
+    "aiCheck": "AI check",
+    "aiDevice": "Guard PC",
+    "aiSkill": "AI skill"
+  },
+  "aiVerdict": {
+    "OK": "OK",
+    "CAUTION": "Caution",
+    "DANGER": "Danger",
+    "UNKNOWN": "Cannot confirm"
+  },
+  "pcState": {
+    "OK": "OK",
+    "CAUTION": "Caution",
+    "DANGER": "Danger",
+    "UNKNOWN": "Cannot confirm",
+    "STALE": "Check again",
+    "NONE": "Not checked yet"
+  },
+  "aiPlatform": {
+    "WINDOWS": "Windows",
+    "LINUX": "Linux"
+  },
+  "aiItem": {
+    "SKILLS": "AI skills",
+    "PERMISSIONS": "What the AI may run",
+    "HOOKS": "Commands that run by themselves",
+    "MCP": "External connections",
+    "SECRETS": "Keys written in settings",
+    "DEFENDER": "Antivirus",
+    "DETECTIONS": "Antivirus detections",
+    "FIREWALL": "Firewall",
+    "UPDATES": "Windows updates",
+    "STARTUP": "Startup programs"
+  },
+  "aiReason": {
+    "RUNS_DOWNLOAD": "Runs something straight from the internet",
+    "HIDDEN_COMMAND": "Runs a command that is disguised",
+    "READS_SECRETS": "Tries to read places that hold passwords or keys",
+    "HIDES_FROM_USER": "Tells the AI not to inform the user",
+    "HAS_SCRIPT": "Contains files that can run",
+    "NOT_APPROVED": "Not a skill approved by the IT team",
+    "NO_CONFIRMATION": "The AI may run things without asking",
+    "ALLOWS_ALL_COMMANDS": "Every command is allowed in advance",
+    "HOOKS_OFF": "All hooks are off (the guard is off too)",
+    "HOOK_PRESENT": "There are commands that run by themselves",
+    "REMOTE_CONNECTION": "Connected to a server outside the company",
+    "LOCAL_CONNECTION": "A connector program runs on this PC",
+    "SECRET_IN_SETTINGS": "Something that looks like a key is written in the settings",
+    "CANNOT_READ": "Could not be read (no permission or unreadable)",
+    "TOO_LARGE": "Too large or too many to look at everything",
+    "BROKEN_FILE": "The file is damaged and could not be read",
+    "MISSING_ITEM": "This item is missing from the result",
+    "NO_ANTIVIRUS": "No antivirus is turned on",
+    "DETECTION_NOT_HANDLED": "Defender found something it could not remove",
+    "RECENT_DETECTION": "Defender found something in the last 30 days",
+    "SIGNATURES_OLD": "Antivirus signatures are more than 7 days old",
+    "FIREWALL_OFF": "Windows Firewall is off for some networks",
+    "UPDATES_OLD": "Last Windows update was more than 45 days ago",
+    "STARTUP_UNSIGNED": "An unsigned program starts by itself",
+    "SIGNATURE_UNKNOWN": "Some signatures could not be checked"
+  },
+  "checkLink": {
+    "ADDRESS": "Address and PC name match the ledger",
+    "STAFF": "Confirmed and linked by the IT team"
+  },
+  "blockReason": {
+    "SKILL_NOT_APPROVED": "Skill not approved",
+    "SKILL_CHANGED": "Skill changed after approval",
+    "SKILL_NOT_FOUND": "Skill whose source was not found",
+    "SKILL_UNREADABLE": "Skill that could not be fully read",
+    "BULK_DELETE": "Command that deletes folders or cannot be undone",
+    "RUNS_DOWNLOAD": "Runs something straight from the internet",
+    "HIDDEN_COMMAND": "Disguised command",
+    "READS_SECRETS": "Reads password or key files",
+    "GUARD_TAMPER": "Command that touches the guard's files",
+    "NO_LIST": "Never received an approval list"
+  },
+  "blockTool": {
+    "SKILL": "Skill",
+    "BASH": "Bash",
+    "POWERSHELL": "PowerShell",
+    "MONITOR": "Monitor"
+  },
+  "skillStatus": {
+    "PENDING": "Waiting",
+    "APPROVED": "Approved",
+    "REJECTED": "Rejected",
+    "REVOKED": "Approval withdrawn"
+  },
+  "antivirus": {
+    "DEFENDER": "Microsoft Defender",
+    "OTHER": "Another antivirus",
+    "NONE": "None"
+  },
+  "signature": {
+    "SIGNED": "Signed",
+    "UNSIGNED": "Not signed",
+    "GONE": "File missing",
+    "UNKNOWN": "Unknown"
+  },
+  "aiReport": {
+    "title": "AI security report",
+    "lead": "{{checked}} of {{total}} company PCs were checked in the last 30 days, and {{danger}} are in danger now. The guard blocked {{blocks}} actions in this period.",
+    "pcs": "PC checks (now)",
+    "pcNote": {
+      "DANGER": "Look at these first",
+      "UNKNOWN": "Not fully seen, so not OK",
+      "CAUTION": "Not urgent, but worth a look",
+      "OK": "Nothing found where we looked",
+      "STALE": "Result is over 30 days old",
+      "NONE": "We do not know if these are safe"
+    },
+    "guard": "Blocks and incidents",
+    "blocksNote": "Only blocks that really happened and were reported",
+    "devices": "Developer PCs with the guard",
+    "devicesNote": "Registered PCs, not proof that the guard is on",
+    "tickets": "AI security incidents reported",
+    "ticketsNote": "{{open}} still open (now)",
+    "skills": "Skill approval: {{pending}} waiting, {{approved}} approved (now)",
+    "limits": "What this report cannot tell you",
+    "limitList": {
+      "a": "Whether PCs that were not checked are safe.",
+      "b": "No blocks does not mean safe. A guard that is off sends no records.",
+      "c": "No program stops people from pasting customer lists into web AI. The manual’s rule does.",
+      "d": "The numbers are what PCs sent themselves. ITOC did not scan them remotely."
+    },
+    "unlinked": "{{n}} check results are not yet matched to a PC. They may include danger but are not in the PC counts below.",
+    "unlinkedOpen": "Review"
   }
 }

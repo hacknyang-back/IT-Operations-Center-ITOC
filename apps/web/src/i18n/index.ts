@@ -1,6 +1,7 @@
 import { LABELS } from '@itoc/shared';
 import i18n from 'i18next';
 import { initReactI18next } from 'react-i18next';
+import enAi from './en/ai.json';
 import enAdmin from './en/admin.json';
 import enChat from './en/chat.json';
 import enCommon from './en/common.json';
@@ -12,6 +13,7 @@ import enReports from './en/reports.json';
 import enSeats from './en/seats.json';
 import enTickets from './en/tickets.json';
 import enTrust from './en/trust.json';
+import koAi from './ko/ai.json';
 import koAdmin from './ko/admin.json';
 import koChat from './ko/chat.json';
 import koCommon from './ko/common.json';
@@ -26,6 +28,7 @@ import koTrust from './ko/trust.json';
 
 const ko = {
   admin: koAdmin,
+  ai: koAi,
   chat: koChat,
   common: koCommon,
   auth: koAuth,
@@ -41,6 +44,7 @@ const ko = {
 // 한국어 파일의 키가 기준이다. 영어에 빠진 키가 있으면 타입 오류가 난다.
 const en: typeof ko = {
   admin: enAdmin,
+  ai: enAi,
   chat: enChat,
   common: enCommon,
   auth: enAuth,

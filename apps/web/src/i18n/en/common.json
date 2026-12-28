@@ -18,7 +18,8 @@
     "audit": "Audit log",
     "security": "Security & Trust",
     "feedback": "Ask a colleague",
-    "seats": "Seat map"
+    "seats": "Seat map",
+    "aiSecurity": "AI security"
   },
   "theme": {
     "toDark": "Switch to dark mode",

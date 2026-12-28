@@ -12,6 +12,7 @@ import { z } from 'zod';
 import { createDb, type Db } from './db/client.ts';
 import { CONSTRAINT_ERRORS, dbError, FOREIGN_KEY_VIOLATION, isBusy } from './lib/db-errors.ts';
 import { AppError } from './lib/errors.ts';
+import { aiGuardRoutes, aiIntakeRoutes, aiRoutes } from './modules/ai/routes.ts';
 import { assetRoutes } from './modules/assets/routes.ts';
 import { auditRoutes } from './modules/audit/routes.ts';
 import { authRoutes } from './modules/auth/routes.ts';
@@ -121,6 +122,9 @@ export function buildApp(
   app.register(authRoutes, { prefix: '/api/auth', ...auth });
   app.register(ticketRoutes, { prefix: '/api', attachmentDir, minFreeBytes });
   app.register(intakeRoutes, { prefix: '/api/intake', attachmentDir, minFreeBytes, ...auth });
+  app.register(aiIntakeRoutes, { prefix: '/api/intake/ai', ...auth });
+  app.register(aiRoutes, { prefix: '/api/ai' });
+  app.register(aiGuardRoutes, { prefix: '/api/ai-guard' });
   app.register(assetRoutes, { prefix: '/api' });
   app.register(directoryRoutes, { prefix: '/api' });
   app.register(networkRoutes, { prefix: '/api' });

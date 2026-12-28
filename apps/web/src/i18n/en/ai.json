@@ -1,0 +1,290 @@
+{
+  "home": {
+    "title": "Using AI",
+    "lead": "Rules for using AI at work, and what to do when something looks wrong. No sign-in needed.",
+    "manual": "Read the manual",
+    "manualHint": "What is fine, what to ask about, what never to do, and what to do if it already happened",
+    "check": "Check my PC",
+    "checkHint": "Reads only this PC's AI folders, settings and basic Windows security status. Changes and deletes nothing.",
+    "report": "Report an incident",
+    "reportHint": "You ran something odd or entered the wrong information. It becomes a request to the IT team."
+  },
+  "emergency": {
+    "title": "Already ran something suspicious? Do this before any check",
+    "unplug": "Cut the internet.",
+    "unplugHow": "Pull the network cable or turn Wi-Fi off.",
+    "call": "Call the IT team.",
+    "keep": "Do not turn the PC off. The traces of what happened could be lost. You can report from another PC or a phone."
+  },
+  "manual": {
+    "title": "Company AI Security Manual v1.0",
+    "facts": {
+      "target": "Applies to",
+      "targetValue": "All employees",
+      "account": "Account to use",
+      "accountValue": "The work AI account approved by the company",
+      "owner": "Managed by",
+      "ownerValue": "Information security officer",
+      "since": "Effective",
+      "sinceValue": "December 28, 2026"
+    },
+    "staff": "All staff",
+    "dev": "Developers and AI skill users",
+    "allowed": {
+      "title": "1. Fine to do",
+      "staffTitle": "All staff - entering material into an AI",
+      "staff": {
+        "a": "Company material already public on the website",
+        "b": "Public technical documents and general work questions",
+        "c": "Sample data with no personal information or company secrets"
+      },
+      "dev": {
+        "a": "Skills on the company's approved list",
+        "b": "A version whose files are all identical to when it was approved",
+        "c": "Use in the work environment the company designated"
+      }
+    },
+    "ask": {
+      "title": "2. Stop and ask first",
+      "staff": {
+        "a": "Quotes and contract material from business partners",
+        "b": "Documents that may or may not be public",
+        "c": "Company source code and internal work material"
+      },
+      "dev": {
+        "a": "Updates to an approved skill",
+        "b": "New skills and requests for extra permissions",
+        "c": "Executable files whose content cannot be checked",
+        "d": "Features that communicate with outside servers"
+      },
+      "note": "Do not use these until the information security officer approves."
+    },
+    "never": {
+      "title": "3. Never do",
+      "staff": {
+        "a": "Company work with a personal AI account",
+        "b": "Entering customers' personal information or employee pay data",
+        "c": "Entering passwords, API keys or authentication tokens"
+      },
+      "dev": {
+        "a": "Installing or running unapproved skills on your own",
+        "b": "Using skills that demand to run without user confirmation",
+        "c": "Granting administrator rights on your own",
+        "d": "Turning off the company's security settings on your own"
+      }
+    },
+    "done": {
+      "title": "4. If it already happened",
+      "who": "Report to",
+      "whoValue": "Information security officer",
+      "how": "How to report",
+      "phoneUnset": "The IT team's phone number has not been registered yet.",
+      "phoneFailed": "Could not load the IT team's phone number. Refresh the page.",
+      "installedTitle": "You only installed a suspicious skill",
+      "installed": {
+        "a": "Do not run it.",
+        "b": "Do not delete the related files or records.",
+        "c": "Report it to the security officer."
+      },
+      "ranTitle": "You ran it, or do not know whether it ran",
+      "ran": {
+        "a": "Cut the wired and wireless network connections.",
+        "b": "Call the security officer immediately.",
+        "c": "Write down where it came from, when it ran and what you were doing.",
+        "d": "Follow the officer's guidance to change passwords and end sign-in sessions from another, safe device."
+      },
+      "leakedTitle": "You entered company material by mistake",
+      "leaked": {
+        "a": "Stop entering and sending anything more.",
+        "b": "Write down the AI service, the account, the kind of material and the time.",
+        "c": "Report it to the security officer immediately."
+      }
+    },
+    "unsure": {
+      "title": "5. When these rules do not give an answer",
+      "list": {
+        "a": "If it is hard to judge, stop the work.",
+        "b": "Ask the information security officer.",
+        "c": "Questions that keep coming up go into the next revision."
+      }
+    },
+    "more": "Also good to know",
+    "command": {
+      "title": "Do not run commands you do not know",
+      "a": "If a website or an AI says \"copy and paste this command\", stop and ask the IT team.",
+      "b": "A page that offers to fix an error if you open a run window may be an attack.",
+      "c": "The IT team never asks you to paste commands by chat or mail."
+    },
+    "check": {
+      "title": "What the check program does",
+      "a": "It looks for well-known dangerous patterns in AI skills, AI settings and external connections.",
+      "b": "The result is OK, Caution, Danger or Cannot confirm. Cannot confirm means it was not seen, not that it is fine.",
+      "c": "It shows everything it will send and asks first.",
+      "note": "OK means \"nothing found in the places it looked\". It is not an antivirus and does not find every malicious skill."
+    }
+  },
+  "check": {
+    "title": "Check my PC",
+    "lead": "Looks only at the PC you are using now.",
+    "first": "Did you just run something suspicious?",
+    "firstHint": "After running an unknown skill or command, do windows open by themselves, have files disappeared, or are you asked to sign in again?",
+    "yes": "Yes, I ran it",
+    "no": "No, just check",
+    "notNow": "Do not run the check now. Cut the internet and call, then report from another PC or a phone.",
+    "back": "Start over",
+    "reads": "What it reads",
+    "readsList": {
+      "a": "AI tool folders inside your own account folder (skills, settings, external connections)",
+      "b": "What it cannot read without administrator rights is marked \"Cannot confirm\".",
+      "c": "Nothing is changed or deleted.",
+      "windows": "On Windows it also looks at antivirus, firewall, update date and startup programs. It does not start a new virus scan."
+    },
+    "sends": "What it sends",
+    "sendsList": {
+      "a": "PC name, reasons and counts for each item, and the name and fingerprint (hash) of each skill",
+      "b": "Never file contents, file paths, passwords or tokens.",
+      "c": "It shows everything first and sends only if you agree.",
+      "windows": "On Windows it also sends the antivirus name and definition date, the names and dates of what it detected in the last 30 days, the last update date, and the name of each startup program and whether it is signed."
+    },
+    "download": "Get the check program",
+    "platform": "Operating system of this PC",
+    "get": "Download",
+    "once": "The file can send one result within {{minutes}} minutes. Do not give it to anyone else.",
+    "WINDOWS": {
+      "a": "Right-click the downloaded itoc-ai-check.ps1 and choose \"Run with PowerShell\". On Windows 11 it may be under \"Show more options\".",
+      "b": "Read what will be sent, press Y and then Enter.",
+      "c": "Come back to this page to see the result."
+    },
+    "LINUX": {
+      "a": "In a terminal, go to the download folder and run bash itoc-ai-check.sh",
+      "b": "Read what will be sent, press y and then Enter.",
+      "c": "Come back to this page to see the result."
+    },
+    "waiting": "Waiting for the result. Please send it by {{time}}.",
+    "expired": "The time is up. Please download the check program again."
+  },
+  "result": {
+    "title": "Check result",
+    "item": "Looked at",
+    "verdict": "Verdict",
+    "count": "Count",
+    "reason": "Reason",
+    "skill": "Skill",
+    "hash": "Fingerprint",
+    "approved": "Approved",
+    "nothing": "Nothing found",
+    "onlyApproved": "Found only in approved skills (see the table below)",
+    "ticket": "The IT team has been told. Request number",
+    "meaning": {
+      "OK": "Nothing dangerous was found in the places it looked. This does not mean there is no risk at all.",
+      "CAUTION": "Not an immediate danger, but the IT team should look at it. You can keep working.",
+      "DANGER": "A dangerous pattern was found. Cut the internet and call the IT team.",
+      "UNKNOWN": "Some places could not be seen, so there is no verdict. This does not mean it is OK."
+    },
+    "windows": "Windows basics",
+    "ai": "AI security",
+    "signatureOn": "Antivirus signature date",
+    "updatedOn": "Last Windows update",
+    "antivirus": "Active antivirus",
+    "unseen": "Unknown",
+    "program": "Program",
+    "signature": "Signature",
+    "startupNote": "Starting by itself does not make a program dangerous. Scheduled tasks and services are not checked.",
+    "found": "Found by Defender"
+  },
+  "report": {
+    "title": "Report an incident",
+    "lead": "This is not about blame. The sooner you tell us, the more we can stop.",
+    "problemHint": "Write what you ran or entered, and when. Do not write any password."
+  },
+  "staff": {
+    "title": "AI security",
+    "lead": "Results that PCs checked and sent themselves. ITOC does not scan PCs remotely or send them commands.",
+    "views": "Views",
+    "pcs": "PCs",
+    "results": "Check results",
+    "countNote": "Counts desktops and laptops in use in the device ledger. PCs with no result, or one older than 30 days, are not counted as OK.",
+    "unlinked": "{{count}} results could not be matched to a PC.",
+    "unlinkedOpen": "Review",
+    "searchHint": "Asset tag, PC name, user",
+    "state": "State",
+    "asset": "Device",
+    "pcName": "PC name",
+    "user": "User",
+    "checkedAt": "Last check",
+    "never": "No result",
+    "noPcs": "No PC matches.",
+    "onlyUnlinked": "Only results not matched to a PC",
+    "ticket": "Request",
+    "receivedAt": "Received",
+    "notLinked": "Needs review",
+    "noResults": "No results yet.",
+    "untrusted": "These values came from the PC. The sender wrote the PC name, so it is not trusted as is.",
+    "about": "Received",
+    "program": "Check program",
+    "address": "Sender address",
+    "linkedBy": "Why linked",
+    "link": "Which device is this?",
+    "linkHint": "The sender's address does not match the IP ledger, so it was not linked automatically. Ask the employee, then link it. The audit log records it.",
+    "candidate": "A device with the same PC name is selected. Only the name may match, so please confirm.",
+    "linkButton": "Link to this device",
+    "askLead": "The device is not known yet. A lead or an administrator can link it.",
+    "skills": "Skill approval",
+    "blocks": "Blocked",
+    "devices": "Guarded PCs"
+  },
+  "skill": {
+    "lead": "Approval is tied to the fingerprint (hash) of the whole file bundle. Change one character and the approval no longer applies. PCs pick up changes within a minute.",
+    "name": "Skill",
+    "hash": "Fingerprint",
+    "files": "Files",
+    "requestedFrom": "Requested from",
+    "found": "Found by the guard",
+    "note": "Request note",
+    "decision": "Decision",
+    "decide": "Decide",
+    "title": "Decide on this skill",
+    "why": "Reason",
+    "whyHint": "Write what you saw when you ran it in the closed room, and anything you could not see.",
+    "check": "Before you approve: run it in the closed room (a container with no network) and read the files yourself. The room cannot show what Windows-only scripts do, so treat those as unknown.",
+    "danger": "Dangerous patterns were found. If you approve, they stay visible but this skill no longer makes a PC count as dangerous. Read the matching lines yourself before deciding.",
+    "nothingFound": "Nothing found (this does not mean it is safe)",
+    "none": "No skills match.",
+    "askLead": "A team lead or administrator decides."
+  },
+  "block": {
+    "lead": "Only blocks that a developer PC's guard actually made and reported. No records does not mean safe: a guard that is off sends nothing.",
+    "when": "Blocked at",
+    "reason": "Reason",
+    "device": "PC",
+    "tool": "Tool",
+    "badge": "Blocked",
+    "none": "No blocks recorded.",
+    "noneHint": "There was nothing to block, the guard is off, or the records have not arrived yet.",
+    "from": "Received from",
+    "to": "Received to"
+  },
+  "device": {
+    "lead": "Register the developer PCs that will run the guard. Each PC has its own token, shown only once.",
+    "add": "Register PC",
+    "name": "PC name",
+    "nameHint": "Use a name you will recognize.",
+    "platform": "Operating system",
+    "blocks": "Blocks",
+    "version": "Guard",
+    "seen": "Last contact",
+    "never": "No contact yet",
+    "seenNote": "Last contact is when the guard last fetched the approval list. If it is old, AI was not used, ITOC could not be reached, or the guard is off. ITOC cannot tell which.",
+    "revoked": "Token revoked",
+    "revoke": "Revoke token",
+    "revokeSure": "Revoke the token for {{name}}. That PC keeps blocking with its last list, but can no longer fetch a new list or send records.",
+    "none": "No PCs registered.",
+    "created": "Registered. This is the only time the token is shown",
+    "token": "PC token",
+    "tokenHint": "Type it in on that PC. Do not send it by chat or email. This window closes only when you press \"I have copied it\", and you cannot see the token again.",
+    "download": "Download the guard",
+    "run": "Command to run on that PC",
+    "runHint": "Run it in the download folder and it will ask for the token. No administrator rights needed.",
+    "done": "I have copied it"
+  }
+}

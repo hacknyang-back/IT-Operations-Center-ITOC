@@ -3,17 +3,22 @@ import {
   type CurrentUser,
   type DailyCount,
   type FeedbackFilter,
+  type BlockListQuery,
   IP_STATUSES,
   type Metric,
   type MetricName,
+  PC_STATES,
   RECURRING_MIN,
   type TicketFilter,
   type TicketStatus,
   WORKING_STATUSES,
 } from '@itoc/shared';
-import { and, count, desc, eq, isNotNull, type SQL, sql } from 'drizzle-orm';
+import { and, count, desc, eq, isNotNull, isNull, type SQL, sql } from 'drizzle-orm';
 import type { Db } from '../../db/client.ts';
 import {
+  aiBlocks,
+  aiDevices,
+  aiSkills,
   assets,
   auditLogs,
   categories,
@@ -23,6 +28,8 @@ import {
   tickets,
   workLogs,
 } from '../../db/schema.ts';
+import { listPcs } from '../ai/checks.ts';
+import { blockConditions } from '../ai/guard.ts';
 import { assetConditions } from '../assets/service.ts';
 import { listSubnets } from '../network/service.ts';
 import { feedbackConditions } from '../tickets/feedback.ts';
@@ -43,6 +50,7 @@ const LIST_PATH = {
   subnets: '/network',
   ipDuplicates: '/network/duplicates',
   feedback: '/feedback',
+  ai: '/ai-security',
 } as const;
 
 export function toMetric(
@@ -294,4 +302,51 @@ export const duplicateConditions = ({ from, to }: { from?: string; to?: string }
 export async function countIpDuplicates(db: Reader, period: { from: string; to: string }) {
   const [row] = await db.select({ n: count() }).from(auditLogs).where(duplicateConditions(period));
   return row?.n ?? 0;
+}
+
+// ── AI 보안 ──
+
+/** 사용 중인 PC의 지금 상태. 결과가 없는 PC는 NONE이고 정상으로 세지 않는다. */
+export async function aiPcMetrics(db: Parameters<typeof listPcs>[0], at: Date) {
+  const { counts, unlinked } = await listPcs(db, { page: 1, pageSize: 1 });
+  const of = (state: (typeof PC_STATES)[number]) =>
+    toMetric('aiPcs', counts[state], at, { view: 'pcs', state }, 'ai');
+  return {
+    unlinked,
+    total: PC_STATES.reduce((n, s) => n + counts[s], 0),
+    pcs: {
+      DANGER: of('DANGER'),
+      UNKNOWN: of('UNKNOWN'),
+      CAUTION: of('CAUTION'),
+      OK: of('OK'),
+      STALE: of('STALE'),
+      NONE: of('NONE'),
+    },
+  };
+}
+
+/** 문지기가 실제로 막고 보낸 기록의 수. 많은 까닭부터 */
+export async function aiBlockMetrics(db: Reader, at: Date, period: { from: string; to: string }) {
+  const rows = await db
+    .select({ reason: aiBlocks.reason, n: count() })
+    .from(aiBlocks)
+    .where(blockConditions(period))
+    .groupBy(aiBlocks.reason)
+    .orderBy(desc(count()), aiBlocks.reason);
+  const of = (n: number, filter: Partial<BlockListQuery> = {}) =>
+    toMetric('aiBlocks', n, at, { view: 'blocks', ...period, ...filter }, 'ai');
+  return {
+    blocks: of(rows.reduce((n, r) => n + r.n, 0)),
+    blocksByReason: rows.map((r) => ({ reason: r.reason, count: of(r.n, { reason: r.reason }) })),
+  };
+}
+
+export async function aiSkillMetric(db: Reader, at: Date, status: 'PENDING' | 'APPROVED') {
+  const [row] = await db.select({ n: count() }).from(aiSkills).where(eq(aiSkills.status, status));
+  return toMetric('aiSkills', row?.n ?? 0, at, { view: 'skills', status }, 'ai');
+}
+
+export async function aiDeviceMetric(db: Reader, at: Date) {
+  const [row] = await db.select({ n: count() }).from(aiDevices).where(isNull(aiDevices.revokedAt));
+  return toMetric('aiDevices', row?.n ?? 0, at, { view: 'devices' }, 'ai');
 }

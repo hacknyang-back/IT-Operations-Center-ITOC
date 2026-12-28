@@ -11,6 +11,7 @@ registerIcons({
   laptop: ['M5.5 5h13v10h-13z', 'M3 18.5h18'],
   hands: ['M4 5.5h16v10H12l-4.5 4v-4H4z', 'M9.8 9a2.2 2.2 0 1 1 3 2c-.6.3-.8.6-.8 1.2M12 13.6v.1'],
   seat: ['M7 4.5h10v8H7z', 'M4.5 10v6h15v-6M12 16v4M8.5 20h7'],
+  robot: ['M5 9h14v10H5z', 'M12 5.5V9M9.5 5.5h5M9.5 13v2M14.5 13v2M2.5 12.5v3M21.5 12.5v3'],
   network: ['M9 4h6v5H9zM3.5 15.5h6v5h-6zM14.5 15.5h6v5h-6z', 'M12 9v3.5M6.5 15.5v-3h11v3'],
 });
 
@@ -24,6 +25,7 @@ export const NAV = [
   { id: 'network', href: '/network', icon: 'network', permission: 'network.read' },
   { id: 'employees', href: '/employees', icon: 'user', permission: 'employee.read' },
   { id: 'seats', href: '/seats', icon: 'seat', permission: 'employee.read' },
+  { id: 'aiSecurity', href: '/ai-security', icon: 'robot', permission: 'ai.read' },
   { id: 'users', href: '/users', icon: 'settings', permission: 'user.manage' },
   { id: 'audit', href: '/audit', icon: 'list', permission: 'audit.read' },
   { id: 'security', href: '/security', icon: 'shield', permission: 'audit.read' },

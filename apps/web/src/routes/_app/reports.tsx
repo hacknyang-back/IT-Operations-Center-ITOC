@@ -2,6 +2,7 @@ import {
   periods,
   type Preset,
   REPORT_FORMATS,
+  REPORT_VIEWS,
   type Report,
   reportFilter,
   type ReportFilter,
@@ -13,6 +14,8 @@ import { createFileRoute, Link, redirect } from '@tanstack/react-router';
 import { Building2, ChartLine, CircleCheck, Download, History, Tags, Users } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+import { z } from 'zod';
+import { AiReportPreview } from '@/components/ai-report';
 import { FilterSelect } from '@/components/filters';
 import { Field, FormError } from '@/components/form';
 import { MetricCard, MetricInfo, MetricValue } from '@/components/metric';
@@ -21,16 +24,17 @@ import { Time } from '@/components/ticket-bits';
 import { TrendChart } from '@/components/trend-chart';
 import { formatDateTime, formatMinutes, toSeoulInput } from '@/lib/format';
 import { categoryLabel } from '@/lib/labels';
-import { reportExportsQuery, reportPreviewQuery } from '@/lib/reports';
+import { aiReportPreviewQuery, reportExportsQuery, reportPreviewQuery } from '@/lib/reports';
 import { agentsQuery, categoriesQuery, departmentsQuery, toQuery } from '@/lib/tickets';
 
 export const Route = createFileRoute('/_app/reports')({
-  validateSearch: reportFilter.partial(),
+  validateSearch: reportFilter.extend({ view: z.enum(REPORT_VIEWS) }).partial(),
   beforeLoad: ({ search }) => {
     const today = toSeoulInput(new Date()).slice(0, 10);
     if (!search.from || !search.to)
       throw redirect({ to: '/reports', search: { ...search, ...periods(today).thisWeek } });
-    return { today, filter: { ...search, from: search.from, to: search.to } };
+    const { view, ...filter } = search;
+    return { today, view, filter: { ...filter, from: search.from, to: search.to } };
   },
   component: Reports,
 });
@@ -41,15 +45,18 @@ const PRESETS: readonly Preset[] = ['today', 'thisWeek', 'lastWeek', 'thisMonth'
 function Reports() {
   const { t } = useTranslation('reports');
   const { t: te } = useTranslation('enums');
-  const { user, today, filter } = Route.useRouteContext();
+  const { user, today, view, filter } = Route.useRouteContext();
   const navigate = Route.useNavigate();
   const { data: agents = [] } = useQuery(agentsQuery);
   const { data: categories = [] } = useQuery(categoriesQuery);
   const { data: departments = [] } = useQuery(departmentsQuery);
   const valid = reportQuery.safeParse(filter).success;
-  const preview = useQuery({ ...reportPreviewQuery(filter), enabled: valid });
+  const preview = useQuery({ ...reportPreviewQuery(filter), enabled: valid && !view });
+  const period = { from: filter.from, to: filter.to };
+  const ai = useQuery({ ...aiReportPreviewQuery(period), enabled: valid && view === 'ai' });
+  const shown = view ? ai : preview;
   const set = (change: Partial<ReportFilter>) =>
-    void navigate({ search: { ...filter, ...change }, replace: true });
+    void navigate({ search: { view, ...filter, ...change }, replace: true });
 
   return (
     <>
@@ -58,7 +65,18 @@ function Reports() {
           <h1 className="hn-h1">{t('report.title')}</h1>
           <p className="hn-lead">{t('report.lead')}</p>
         </div>
-        {valid && (
+        {valid && view === 'ai' && (
+          <a
+            href={`/api/reports/ai-security/export?${toQuery(period)}`}
+            className="hn-btn"
+            aria-label={`${t('report.download')} PDF`}
+            download
+          >
+            <Download className="hn-i sm" aria-hidden />
+            PDF
+          </a>
+        )}
+        {valid && !view && (
           <div className="flex flex-wrap gap-2">
             {REPORT_FORMATS.map((format) => (
               <a
@@ -75,17 +93,30 @@ function Reports() {
           </div>
         )}
       </div>
+      <nav className="hn-seg mr-2 mb-3 max-w-full flex-wrap" aria-label={t('report.views')}>
+        {([undefined, ...REPORT_VIEWS] as const).map((v) => (
+          <Link
+            key={v ?? 'work'}
+            to="/reports"
+            search={{ ...filter, view: v }}
+            activeOptions={{ exact: true }}
+            aria-current={view === v ? 'true' : undefined}
+          >
+            {t(`report.${v ?? 'work'}`)}
+          </Link>
+        ))}
+      </nav>
       <nav className="hn-seg mb-3 max-w-full flex-wrap" aria-label={t('report.presets')}>
         {PRESETS.map((preset) => {
-          const period = periods(today)[preset];
+          const range = periods(today)[preset];
           return (
             <Link
               key={preset}
               to="/reports"
-              search={{ ...filter, ...period }}
+              search={{ view, ...filter, ...range }}
               activeOptions={{ exact: true }}
               aria-current={
-                period.from === filter.from && period.to === filter.to ? 'true' : undefined
+                range.from === filter.from && range.to === filter.to ? 'true' : undefined
               }
             >
               {t(`report.${preset}`)}
@@ -108,49 +139,54 @@ function Reports() {
           min={filter.from}
           onChange={(e) => e.currentTarget.value && set({ to: e.currentTarget.value })}
         />
-        {user.role !== 'AGENT' && (
-          <FilterSelect
-            label={te('report.agent')}
-            value={filter.agentId}
-            onChange={(v) => set({ agentId: v ? Number(v) : undefined })}
-            options={agents.map((a) => [a.id, a.name])}
-            isName
-          />
+        {!view && (
+          <>
+            {user.role !== 'AGENT' && (
+              <FilterSelect
+                label={te('report.agent')}
+                value={filter.agentId}
+                onChange={(v) => set({ agentId: v ? Number(v) : undefined })}
+                options={agents.map((a) => [a.id, a.name])}
+                isName
+              />
+            )}
+            <FilterSelect
+              label={te('report.department')}
+              value={filter.departmentId}
+              onChange={(v) => set({ departmentId: v === 'none' ? v : v ? Number(v) : undefined })}
+              options={[
+                ['none', te('report.noDepartment')],
+                ...departments.map((d) => [d.id, d.name] as const),
+              ]}
+              isName
+            />
+            <FilterSelect
+              label={te('report.category')}
+              value={filter.categoryId}
+              onChange={(v) => set({ categoryId: v ? Number(v) : undefined })}
+              options={categories.map((c) => [c.id, categoryLabel(c.code, c.name)])}
+            />
+            <FilterSelect
+              label={te('report.kind')}
+              value={filter.kind}
+              onChange={(v) => set({ kind: TICKET_KINDS.find((k) => k === v) })}
+              options={TICKET_KINDS.map((k) => [k, te(`kind.${k}`)])}
+            />
+          </>
         )}
-        <FilterSelect
-          label={te('report.department')}
-          value={filter.departmentId}
-          onChange={(v) => set({ departmentId: v === 'none' ? v : v ? Number(v) : undefined })}
-          options={[
-            ['none', te('report.noDepartment')],
-            ...departments.map((d) => [d.id, d.name] as const),
-          ]}
-          isName
-        />
-        <FilterSelect
-          label={te('report.category')}
-          value={filter.categoryId}
-          onChange={(v) => set({ categoryId: v ? Number(v) : undefined })}
-          options={categories.map((c) => [c.id, categoryLabel(c.code, c.name)])}
-        />
-        <FilterSelect
-          label={te('report.kind')}
-          value={filter.kind}
-          onChange={(v) => set({ kind: TICKET_KINDS.find((k) => k === v) })}
-          options={TICKET_KINDS.map((k) => [k, te(`kind.${k}`)])}
-        />
       </div>
       {!valid && (
         <p role="alert" className="hn-guard err">
           {t('report.invalidPeriod')}
         </p>
       )}
-      <FormError error={preview.error} />
+      <FormError error={view ? ai.error : preview.error} />
       <div
-        className={`hn-grid ${preview.isPlaceholderData ? 'opacity-50' : ''}`}
-        aria-busy={preview.isPlaceholderData}
+        className={`hn-grid ${shown.isPlaceholderData ? 'opacity-50' : ''}`}
+        aria-busy={shown.isPlaceholderData}
       >
-        {valid && preview.data && <Preview report={preview.data} />}
+        {valid && view === 'ai' && ai.data && <AiReportPreview report={ai.data} />}
+        {valid && !view && preview.data && <Preview report={preview.data} />}
         <ExportHistory />
       </div>
     </>
@@ -384,6 +420,9 @@ function ExportHistory() {
                     >
                       {e.params.from} ~ {e.params.to}
                     </Link>
+                    {e.params.view && (
+                      <span className="hn-badge ml-1">{t(`report.${e.params.view}`)}</span>
+                    )}
                   </td>
                   <td data-label={t('report.format')}>{e.format.toUpperCase()}</td>
                   <td data-label={t('report.rows')} className="tabular-nums">

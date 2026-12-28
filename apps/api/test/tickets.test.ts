@@ -265,6 +265,37 @@ describe('조회 범위', () => {
     expect(await reissueThenReassign(false)).toEqual({ status: 204, codes: [null] });
   });
 
+  it('민감 요청을 대신 등록한 담당자가 받은 확인코드는 다른 사람이 맡으면 쓸 수 없다', async () => {
+    const afterAssign = async (isSensitive: boolean, assigneeId: number) => {
+      const res = await send('POST', '/tickets', as.agent2, request({ isSensitive }));
+      const { id, ticketNo, accessCode } = res.json();
+      await assign(id, assigneeId);
+      const access = await app.inject({
+        method: 'POST',
+        url: '/api/intake/access',
+        headers: { 'x-itoc-client': 'web' },
+        payload: { ticketNo, accessCode, remember: false },
+      });
+      return access.statusCode;
+    };
+    expect(await afterAssign(true, agentUser.id)).toBe(403);
+    expect(await afterAssign(true, agent2User.id)).toBe(204);
+    expect(await afterAssign(false, agentUser.id)).toBe(204);
+  });
+
+  it('더 볼 수 없게 된 민감 요청의 알림은 보이지 않는다', async () => {
+    const title = `잘못 배정한 민감 요청 ${key}`;
+    const id = await create({ isSensitive: true, title });
+    await assign(id, agent2User.id);
+    const before = await notices(as.agent2);
+    expect(before.items.filter((n) => n.ticketId === id)).toHaveLength(1);
+    await assign(id);
+    const after = await notices(as.agent2);
+    expect(JSON.stringify(after)).not.toContain(title);
+    expect(after.unread).toBe(before.unread - 1);
+    expect((await notices(as.agent)).items.filter((n) => n.ticketId === id)).toHaveLength(1);
+  });
+
   it('장비의 다른 요청은 최근 5건만 보인다', async () => {
     const ids: number[] = [];
     for (let i = 0; i < 7; i++) ids.push(await create({ assetIds: [printer] }));

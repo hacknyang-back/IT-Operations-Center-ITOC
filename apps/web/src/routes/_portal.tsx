@@ -39,6 +39,9 @@ function PortalLayout() {
           <Link to="/lookup" className="hn-btn ghost sm">
             {t('nav.lookup')}
           </Link>
+          <Link to="/ai" className="hn-btn ghost sm">
+            {t('nav.ai')}
+          </Link>
         </nav>
         <span className="flex-1" />
         {mine.length > 0 && <EndLookup />}

@@ -1,9 +1,10 @@
 import type { FastifyPluginAsyncZod } from '@fastify/type-provider-zod';
 import { notificationList, readNotificationsRequest } from '@itoc/shared';
-import { and, count, desc, eq, isNull, lte, sql } from 'drizzle-orm';
+import { and, count, desc, eq, isNull, lte, or, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { notifications, tickets } from '../../db/schema.ts';
 import { requireSession } from '../../plugins/auth.ts';
+import { visibleTickets } from '../tickets/filter.ts';
 
 export const notificationRoutes: FastifyPluginAsyncZod = async (app) => {
   const unreadOf = (userId: number) =>
@@ -13,8 +14,15 @@ export const notificationRoutes: FastifyPluginAsyncZod = async (app) => {
     '/notifications',
     { config: { access: 'ticket.readAll' }, schema: { response: { 200: notificationList } } },
     async (req) => {
-      const me = requireSession(req).user.id;
-      const [unread] = await app.db.select({ n: count() }).from(notifications).where(unreadOf(me));
+      const { user } = requireSession(req);
+      const visible = visibleTickets(user);
+      // 더 볼 수 없게 된 민감 요청의 알림은 제목과 번호도 보이지 않게 뺀다.
+      const shown = visible && or(isNull(notifications.ticketId), visible);
+      const [unread] = await app.db
+        .select({ n: count() })
+        .from(notifications)
+        .leftJoin(tickets, eq(tickets.id, notifications.ticketId))
+        .where(and(unreadOf(user.id), shown));
       const items = await app.db
         .select({
           id: notifications.id,
@@ -27,7 +35,7 @@ export const notificationRoutes: FastifyPluginAsyncZod = async (app) => {
         })
         .from(notifications)
         .leftJoin(tickets, eq(tickets.id, notifications.ticketId))
-        .where(eq(notifications.userId, me))
+        .where(and(eq(notifications.userId, user.id), shown))
         .orderBy(desc(notifications.id))
         .limit(50);
       return notificationList.parse({ unread: unread?.n ?? 0, items });

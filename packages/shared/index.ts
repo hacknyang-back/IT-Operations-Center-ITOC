@@ -14,3 +14,4 @@ export * from './reports.ts';
 export * from './users.ts';
 export * from './seats.ts';
 export * from './trust.ts';
+export * from './ai.ts';

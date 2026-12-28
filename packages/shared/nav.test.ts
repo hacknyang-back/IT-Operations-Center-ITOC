@@ -22,6 +22,7 @@ it('역할마다 공통 틀이 받아들이는 메뉴를 만든다', () => {
     'network',
     'employees',
     'seats',
+    'aiSecurity',
   ];
   expect(Object.fromEntries(menus)).toEqual({
     AGENT: [...work, 'portal'],

@@ -62,7 +62,10 @@
     "rows": "Rows",
     "checksum": "SHA-256",
     "currentNote": "Open and overdue are current values regardless of the period, so they are not added to period figures.",
-    "reopen": "View with these filters"
+    "reopen": "View with these filters",
+    "views": "Choose report",
+    "work": "Work",
+    "ai": "AI security"
   },
   "duplicates": {
     "title": "Blocked duplicate IPs",

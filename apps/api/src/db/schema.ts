@@ -1,7 +1,15 @@
 // docs/DESIGN.md 6장 기준. EXCLUDE·트리거·trgm 인덱스·권한 회수·기준 데이터는 db/migrations의 커스텀 SQL에 있다.
 import {
+  AI_PLATFORMS,
+  type AiReason,
+  AI_VERDICTS,
   ASSET_STATUSES,
   ASSET_TYPES,
+  BLOCK_REASONS,
+  BLOCK_TOOLS,
+  CHECK_LINKS,
+  type CheckedItem,
+  type CheckedSkill,
   DATA_MODES,
   DEFAULT_AUTO_CLOSE_HOURS,
   FEEDBACK_NOTIFICATIONS,
@@ -13,6 +21,7 @@ import {
   REPORT_FORMATS,
   SEAT_COLUMNS,
   SEAT_ROWS,
+  SKILL_STATUSES,
   THEMES,
   TICKET_CHANNELS,
   TICKET_EVENT_TYPES,
@@ -20,6 +29,7 @@ import {
   TICKET_PRIORITIES,
   TICKET_STATUSES,
   USER_ROLES,
+  type WindowsFacts,
 } from '@itoc/shared';
 import { sql } from 'drizzle-orm';
 import {
@@ -662,6 +672,8 @@ export const appSettings = pgTable(
     /** 1.1로 되돌렸을 때만 읽는다. autoCloseHours를 바꿀 때 날짜로 올려 함께 적는다. */
     autoCloseDays: integer().notNull().default(7),
     autoCloseHours: integer().notNull().default(DEFAULT_AUTO_CLOSE_HOURS),
+    /** 사고가 났을 때 직원이 걸 IT팀 전화 */
+    helpPhone: text(),
     updatedBy: integer().references(() => users.id),
     updatedAt: tstz()
       .notNull()
@@ -689,3 +701,115 @@ export const maintenancePlans = pgTable('maintenance_plans', {
   isActive: boolean().notNull().default(true),
   ...mutable(),
 });
+
+// ── AI 보안 ──────────────────────────────────────────────────────
+
+/** 점검 프로그램을 받을 때 주는 1회용 코드. 원본은 주지 않고 해시만 남긴다. */
+export const aiCheckCodes = pgTable(
+  'ai_check_codes',
+  {
+    id: text().primaryKey(), // sha256(코드)
+    platform: text({ enum: AI_PLATFORMS }).notNull(),
+    clientIp: inet().notNull(),
+    expiresAt: tstz().notNull(),
+    usedAt: tstz(),
+    createdAt: createdAt(),
+  },
+  (t) => [index().on(t.createdAt), index().on(t.clientIp, t.createdAt)],
+);
+
+/** PC가 보낸 점검 결과. 본인 확인을 거치지 않은 값이며 판정은 서버가 다시 매긴 것이다. */
+export const aiChecks = pgTable(
+  'ai_checks',
+  {
+    id: bigserial({ mode: 'number' }).primaryKey(),
+    codeHash: text().notNull().unique('ai_checks_code_unique'),
+    /** 받은 내용의 해시. 응답을 못 받아 똑같이 다시 보낸 것인지 가린다. */
+    digest: text().notNull(),
+    platform: text({ enum: AI_PLATFORMS }).notNull(),
+    programVersion: text().notNull(),
+    pcName: text().notNull(),
+    clientIp: inet(),
+    verdict: text({ enum: AI_VERDICTS }).notNull(),
+    items: jsonb().$type<CheckedItem[]>().notNull(),
+    skills: jsonb().$type<CheckedSkill[]>().notNull(),
+    windows: jsonb().$type<WindowsFacts>(),
+    /** 어느 장비인지 확인했을 때만. 적어 보낸 PC 이름만으로는 잇지 않는다. */
+    assetId: integer().references(() => assets.id),
+    linkedBy: text({ enum: CHECK_LINKS }),
+    /** 같은 PC의 같은 위험인지. 열린 요청이 있으면 새로 만들지 않는다. */
+    dangerKey: text(),
+    ticketId: bigint({ mode: 'number' }).references(() => tickets.id),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    check('ai_checks_link', sql`(${t.assetId} IS NULL) = (${t.linkedBy} IS NULL)`),
+    index().on(t.assetId, t.createdAt),
+    index().on(t.createdAt),
+    index().on(t.dangerKey),
+  ],
+);
+
+/** 문지기를 설치한 개발자 PC. 토큰 원본은 등록할 때 한 번만 보여 주고 해시만 남긴다. */
+export const aiDevices = pgTable('ai_devices', {
+  id: serial().primaryKey(),
+  name: text().notNull().unique('ai_devices_name_unique'),
+  platform: text({ enum: AI_PLATFORMS }).notNull(),
+  assetId: integer().references(() => assets.id),
+  tokenHash: text().notNull().unique('ai_devices_token_unique'),
+  guardVersion: text(),
+  /** 문지기가 마지막으로 연락한 시각. 지금 켜져 있다는 뜻은 아니다. */
+  lastSeenAt: tstz(),
+  revokedAt: tstz(),
+  createdBy: integer()
+    .notNull()
+    .references(() => users.id),
+  createdAt: createdAt(),
+});
+
+/** 스킬 승인. 이름이 아니라 파일 묶음의 해시로 승인하므로 한 글자만 바뀌어도 다른 스킬이다. */
+export const aiSkills = pgTable(
+  'ai_skills',
+  {
+    id: serial().primaryKey(),
+    name: text().notNull(),
+    hash: text().notNull().unique('ai_skills_hash_unique'),
+    status: text({ enum: SKILL_STATUSES }).notNull().default('PENDING'),
+    fileCount: integer().notNull(),
+    reasons: jsonb().$type<AiReason[]>().notNull(),
+    note: text(),
+    requestedBy: integer().references(() => aiDevices.id),
+    decidedBy: integer().references(() => users.id),
+    decidedAt: tstz(),
+    decisionNote: text(),
+    ...mutable(),
+  },
+  (t) => [
+    check('ai_skills_decided', sql`${t.status} = 'PENDING' OR ${t.decidedBy} IS NOT NULL`),
+    index().on(t.status),
+  ],
+);
+
+/** 문지기가 실제로 막은 기록. 명령 내용은 받지 않는다. */
+export const aiBlocks = pgTable(
+  'ai_blocks',
+  {
+    id: bigserial({ mode: 'number' }).primaryKey(),
+    deviceId: integer()
+      .notNull()
+      .references(() => aiDevices.id),
+    uid: uuid().notNull(),
+    reason: text({ enum: BLOCK_REASONS }).notNull(),
+    tool: text({ enum: BLOCK_TOOLS }).notNull(),
+    skillName: text(),
+    skillHash: text(),
+    /** PC의 시계 */
+    occurredAt: tstz().notNull(),
+    receivedAt: tstz().notNull().defaultNow(),
+  },
+  (t) => [
+    unique('ai_blocks_uid_unique').on(t.deviceId, t.uid),
+    index().on(t.receivedAt),
+    index().on(t.deviceId, t.receivedAt),
+  ],
+);

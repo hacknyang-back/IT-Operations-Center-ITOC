@@ -54,5 +54,11 @@
     "unit": "Unit",
     "HOUR": "Hours",
     "DAY": "Days"
+  },
+  "helpPhone": {
+    "title": "Number to call in an incident",
+    "lead": "Shown to employees under \"Using AI\". Anyone on the network can see it, so use an internal number only.",
+    "phone": "Phone number",
+    "empty": "Not set. Employees only see \"call the IT team\", and the manual says the number is not registered yet."
   }
 }

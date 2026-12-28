@@ -18,6 +18,8 @@ export const PERMISSIONS = {
   'network.write': ['ADMIN'],
   'user.manage': ['ADMIN'],
   'audit.read': ['LEAD', 'ADMIN'],
+  'ai.read': STAFF,
+  'ai.manage': ['LEAD', 'ADMIN'], // 스킬 승인, 개발자 PC 토큰, 점검 결과를 장비와 잇기
 } as const satisfies Record<string, readonly UserRole[]>;
 
 export type Permission = keyof typeof PERMISSIONS;

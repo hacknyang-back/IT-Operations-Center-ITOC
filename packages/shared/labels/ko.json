@@ -34,6 +34,7 @@
     "SOFTWARE": "소프트웨어",
     "PRINTER": "프린터·복합기",
     "ACCOUNT": "계정·권한",
+    "AI_SECURITY": "AI 보안 사고",
     "ETC": "기타",
     "INSPECTION": "정기 점검",
     "BACKUP_CHECK": "백업 검증",
@@ -126,7 +127,11 @@
     "ips": "IP 사용 현황",
     "ipFree": "미할당 IP",
     "ipDuplicates": "중복 IP 차단",
-    "feedbackAnswers": "동료 피드백 답변"
+    "feedbackAnswers": "동료 피드백 답변",
+    "aiPcs": "PC 점검 상태(현재)",
+    "aiBlocks": "문지기가 막은 수",
+    "aiSkills": "스킬 승인(현재)",
+    "aiDevices": "문지기 PC(현재)"
   },
   "metricDefinition": {
     "received": "기간 안에 접수된 요청과 자체 업무(접수 시각 기준)",
@@ -145,7 +150,11 @@
     "ips": "IP 대장에 등록된 상태별 주소 수. 실제 네트워크를 탐지한 값이 아니다",
     "ipFree": "등록된 서브넷의 사용 가능한 주소 수에서 대장에 등록된 주소 수를 뺀 값",
     "ipDuplicates": "최근 7일에 중복이라 거부된 IP·MAC 등록 시도. 대장에는 중복이 저장되지 않는다",
-    "feedbackAnswers": "기간 안에 동료의 부탁에 답한 수. 답한 사람의 몫으로 세고 완료 건수와 더하지 않는다"
+    "feedbackAnswers": "기간 안에 동료의 부탁에 답한 수. 답한 사람의 몫으로 세고 완료 건수와 더하지 않는다",
+    "aiPcs": "장비 대장에서 사용 중인 데스크톱과 노트북의 마지막 점검 결과. 결과가 없으면 아직 점검 안 함으로 세고 정상에 넣지 않는다",
+    "aiBlocks": "기간 안에 ITOC가 받은 막은 기록의 수. 문지기가 꺼져 있으면 기록이 오지 않는다",
+    "aiSkills": "지금 그 상태인 스킬 묶음의 수",
+    "aiDevices": "토큰을 거두지 않은 개발자 PC의 수. 문지기가 지금 켜져 있다는 뜻은 아니다"
   },
   "report": {
     "title": "IT 업무 보고서",
@@ -248,7 +257,11 @@
     "SEAT_CREATE": "자리 추가",
     "SEAT_UPDATE": "자리 수정",
     "SEAT_DELETE": "자리 삭제",
-    "SEAT_FILL": "자리 한꺼번에 놓기"
+    "SEAT_FILL": "자리 한꺼번에 놓기",
+    "AI_CHECK_LINK": "AI 점검 결과를 장비와 이음",
+    "AI_DEVICE_CREATE": "문지기 PC 등록",
+    "AI_DEVICE_REVOKE": "문지기 PC 토큰 거둠",
+    "AI_SKILL_DECIDE": "스킬 승인 결정"
   },
   "auditEntity": {
     "user": "계정",
@@ -262,6 +275,134 @@
     "ip": "IP",
     "report": "보고서",
     "seat": "자리",
-    "settings": "설정"
+    "settings": "설정",
+    "aiCheck": "AI 점검",
+    "aiDevice": "문지기 PC",
+    "aiSkill": "AI 스킬"
+  },
+  "aiVerdict": {
+    "OK": "정상",
+    "CAUTION": "주의",
+    "DANGER": "위험",
+    "UNKNOWN": "확인 불가"
+  },
+  "pcState": {
+    "OK": "정상",
+    "CAUTION": "주의",
+    "DANGER": "위험",
+    "UNKNOWN": "확인 불가",
+    "STALE": "다시 점검 필요",
+    "NONE": "아직 점검 안 함"
+  },
+  "aiPlatform": {
+    "WINDOWS": "Windows",
+    "LINUX": "Linux"
+  },
+  "aiItem": {
+    "SKILLS": "AI 스킬",
+    "PERMISSIONS": "AI의 실행 권한",
+    "HOOKS": "저절로 실행되는 명령",
+    "MCP": "외부 연결",
+    "SECRETS": "설정에 적힌 열쇠",
+    "DEFENDER": "백신",
+    "DETECTIONS": "백신이 찾은 것",
+    "FIREWALL": "방화벽",
+    "UPDATES": "Windows 업데이트",
+    "STARTUP": "저절로 켜지는 프로그램"
+  },
+  "aiReason": {
+    "RUNS_DOWNLOAD": "인터넷에서 받은 것을 곧바로 실행함",
+    "HIDDEN_COMMAND": "알아볼 수 없게 감춘 명령을 실행함",
+    "READS_SECRETS": "비밀번호·열쇠 파일이 있는 곳을 읽으려 함",
+    "HIDES_FROM_USER": "사용자에게 알리지 말라고 AI에 시킴",
+    "HAS_SCRIPT": "실행 파일이 들어 있음",
+    "NOT_APPROVED": "IT팀이 승인한 스킬이 아님",
+    "NO_CONFIRMATION": "AI가 묻지 않고 실행하게 되어 있음",
+    "ALLOWS_ALL_COMMANDS": "모든 명령을 미리 허락해 둠",
+    "HOOKS_OFF": "훅을 모두 꺼 둠(문지기도 꺼짐)",
+    "HOOK_PRESENT": "저절로 실행되는 명령이 있음",
+    "REMOTE_CONNECTION": "회사 밖 서버와 이어진 연결이 있음",
+    "LOCAL_CONNECTION": "PC에서 도는 연결 프로그램이 있음",
+    "SECRET_IN_SETTINGS": "열쇠로 보이는 값이 설정에 그대로 적혀 있음",
+    "CANNOT_READ": "권한이 없거나 읽을 수 없어 보지 못함",
+    "TOO_LARGE": "너무 크거나 많아 다 보지 못함",
+    "BROKEN_FILE": "형식이 깨져 읽지 못함",
+    "MISSING_ITEM": "결과에 이 항목이 없음",
+    "NO_ANTIVIRUS": "켜져 있는 백신이 없음",
+    "DETECTION_NOT_HANDLED": "Defender가 찾았지만 치우지 못한 것이 있음",
+    "RECENT_DETECTION": "최근 30일 안에 Defender가 찾은 것이 있음",
+    "SIGNATURES_OLD": "백신 서명이 7일 넘게 오래됨",
+    "FIREWALL_OFF": "Windows 방화벽이 꺼진 곳이 있음",
+    "UPDATES_OLD": "마지막 Windows 업데이트가 45일을 넘김",
+    "STARTUP_UNSIGNED": "서명이 없는 프로그램이 저절로 켜짐",
+    "SIGNATURE_UNKNOWN": "서명을 확인하지 못한 프로그램이 있음"
+  },
+  "checkLink": {
+    "ADDRESS": "접속 주소와 PC 이름이 대장과 같음",
+    "STAFF": "IT팀이 확인해 이음"
+  },
+  "blockReason": {
+    "SKILL_NOT_APPROVED": "승인하지 않은 스킬",
+    "SKILL_CHANGED": "승인한 뒤 내용이 바뀐 스킬",
+    "SKILL_NOT_FOUND": "어디서 온 것인지 찾지 못한 스킬",
+    "SKILL_UNREADABLE": "다 읽지 못한 스킬",
+    "BULK_DELETE": "폴더째 지우거나 되돌릴 수 없는 명령",
+    "RUNS_DOWNLOAD": "인터넷에서 받은 것을 곧바로 실행",
+    "HIDDEN_COMMAND": "알아볼 수 없게 감춘 명령",
+    "READS_SECRETS": "비밀번호·열쇠 파일 읽기",
+    "GUARD_TAMPER": "문지기 파일을 건드리는 명령",
+    "NO_LIST": "승인 목록을 받은 적이 없음"
+  },
+  "blockTool": {
+    "SKILL": "스킬",
+    "BASH": "Bash",
+    "POWERSHELL": "PowerShell",
+    "MONITOR": "Monitor"
+  },
+  "skillStatus": {
+    "PENDING": "확인 기다림",
+    "APPROVED": "승인",
+    "REJECTED": "거절",
+    "REVOKED": "승인 거둠"
+  },
+  "antivirus": {
+    "DEFENDER": "Microsoft Defender",
+    "OTHER": "다른 백신",
+    "NONE": "없음"
+  },
+  "signature": {
+    "SIGNED": "서명 있음",
+    "UNSIGNED": "서명 없음",
+    "GONE": "파일 없음",
+    "UNKNOWN": "확인 불가"
+  },
+  "aiReport": {
+    "title": "AI 보안 보고서",
+    "lead": "회사 PC {{total}}대 가운데 {{checked}}대가 최근 30일 안에 점검했고, 지금 위험한 PC는 {{danger}}대입니다. 이 기간에 문지기가 {{blocks}}번 막았습니다.",
+    "pcs": "PC 점검(지금)",
+    "pcNote": {
+      "DANGER": "바로 확인할 PC",
+      "UNKNOWN": "다 보지 못한 PC. 정상이 아님",
+      "CAUTION": "급하지 않지만 볼 것이 있음",
+      "OK": "본 곳에서 찾은 것이 없음",
+      "STALE": "결과가 30일을 넘음",
+      "NONE": "위험한지 알 수 없음"
+    },
+    "guard": "막은 일과 사고",
+    "blocksNote": "실제로 막고 보낸 기록만 셈",
+    "devices": "문지기를 단 개발자 PC",
+    "devicesNote": "등록한 수. 지금 켜져 있다는 뜻은 아님",
+    "tickets": "AI 보안 사고 접수",
+    "ticketsNote": "아직 끝나지 않은 것 {{open}}건(현재)",
+    "skills": "스킬 승인: 확인을 기다리는 것 {{pending}}개, 승인한 것 {{approved}}개(현재)",
+    "limits": "이 보고서로 알 수 없는 것",
+    "limitList": {
+      "a": "점검하지 않은 PC가 안전한지는 알 수 없습니다.",
+      "b": "막은 기록이 없다고 안전한 것은 아닙니다. 문지기가 꺼져 있으면 기록도 오지 않습니다.",
+      "c": "고객 명단을 웹 AI에 붙여 넣는 일은 프로그램이 막지 않습니다. 매뉴얼의 규칙으로 막습니다.",
+      "d": "숫자는 PC가 스스로 보낸 결과입니다. ITOC가 PC를 원격으로 검사한 것이 아닙니다."
+    },
+    "unlinked": "어느 PC인지 아직 확인하지 못한 점검 결과가 {{n}}건 있습니다. 위험이 들어 있을 수 있지만 아래 PC 수에는 넣지 못했습니다.",
+    "unlinkedOpen": "확인하기"
   }
 }

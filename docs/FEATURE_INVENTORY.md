@@ -2,7 +2,7 @@
 
 구현된 기능만 등록한다. 실측은 실제 앱을 브라우저로 직접 조작해 확인한 것으로, 자동 테스트와 따로 센다. 지금까지의 실측은 시험 DB(`itoc_test`)의 예시 데이터로 했고, 적힌 커밋 시점의 결과다. Phase 7에서 최종 커밋으로 전수 실측한다.
 
-요약(2026-12-24): 기능 54개 중 27개 실측 PASS, 27개 NOT TESTED. 자동 테스트는 화면·API 기능 47개에 모두 있고, 운영 기능 4개는 예행 스크립트로 확인한다.
+요약(2026-12-29): 기능 63개 중 33개 실측 PASS, 30개 NOT TESTED. AI 보안 기능(F-AI)의 실측은 개발 서버(`itoc_dev`)와 Chromium으로 했다.
 
 | ID | 기능 | 역할 | 화면 경로 | API | 자동 테스트 | 실측 판정 | 날짜·커밋 | 비고 |
 |---|---|---|---|---|---|---|---|---|
@@ -60,6 +60,15 @@
 | F-OPS-02 | 업그레이드(실패 시 자동 복귀)·롤백 | 서버 관리자 | 없음 | deploy/upgrade.sh, rollback.sh | scripts/release/rehearse.sh | NOT TESTED |  | 예행만 통과 |
 | F-OPS-03 | 매일 백업, 복원 비교 | 시스템·서버 관리자 | 없음 | deploy/backup.sh, restore.sh | scripts/release/rehearse.sh | NOT TESTED |  | 예행만 통과 |
 | F-OPS-04 | 운영 점검 `itoc doctor` | 서버 관리자 | 없음 | deploy/itoc | scripts/release/rehearse.sh | NOT TESTED |  | 예행만 통과 |
+| F-AI-01 | "AI 사용" 탭: 매뉴얼, 급한 사람에게 "인터넷을 끊고 전화" 먼저 | 직원 | /ai, /ai/manual | GET /api/intake/ai/context | ai.checks.test.ts, e2e/ai-security.spec.ts | PASS | 2026-12-29 · 282f29b | 매뉴얼 v1.0, 전화번호가 있을 때와 없을 때, PC와 휴대폰 너비 |
+| F-AI-02 | 내 PC 점검(1회용 코드, 내려받기, 결과 보기) | 직원 | /ai/check | /api/intake/ai/check-codes, /checks | ai.checks.test.ts, ai.check-program.test.ts | PASS | 2026-12-28 · 7d5ee20 | 우분투와 Windows Server 2022(2026-12-28 · f715ba6). Windows 10과 11은 NOT TESTED |
+| F-AI-03 | AI 사고 신고 | 직원 | /ai/report | POST /api/intake/tickets | intake.test.ts | NOT TESTED |  | 기존 접수를 그대로 쓴다 |
+| F-AI-04 | PC 현황, 점검 결과, 장비와 잇기 | IT팀(잇기는 팀장·관리자) | /ai-security | /api/ai/pcs, /checks | ai.checks.test.ts | NOT TESTED |  | 목록은 브라우저로 보았고, 잇기는 자동 시험만 |
+| F-AI-05 | 스킬 승인·거절·거두기 | 팀장·관리자 | /ai-security?view=skills | /api/ai/skills | ai.guard.test.ts | PASS | 2026-12-28 · de944e3 |  |
+| F-AI-06 | 문지기와 막은 기록 | 개발자, IT팀 | /ai-security?view=blocks | /api/ai-guard/* | ai.guard-program.test.ts | PASS | 2026-12-28 · de944e3 | 진짜 Claude Code로 우분투와 Windows Server 2022(2026-12-28 · f715ba6). Windows 10과 11은 NOT TESTED |
+| F-AI-07 | 문지기 PC 등록, 토큰 거두기 | 팀장·관리자 | /ai-security?view=devices | /api/ai/devices | ai.guard.test.ts | NOT TESTED |  | 등록은 브라우저로 했고, 거두기는 자동 시험만 |
+| F-AI-08 | 대표용 AI 보안 보고서 | 보고서 권한 | /reports?view=ai | GET /api/reports/ai-security(/export) | reports.test.ts | PASS | 2026-12-28 · 60355e2 | PDF 한 장 |
+| F-AI-09 | AI 전용 계정과 닫힌 작업방 | 담당자 | 없음 | deploy/ai-room/ | 없음 | PASS | 2026-12-28 · f715ba6 | 저장소 주인이 개발 VM(Ubuntu 22.04, docker.io)에서 직접 돌림 |
 
 ## 결함
 
@@ -84,3 +93,7 @@
 | D-17 | 낮음 | 담당자가 보는 동료의 업무량에, 자기는 볼 수 없는 민감 요청이 섞여 셈 | 독립 검토 | `72ac830` |
 | D-18 | 낮음 | v1.1.1에서 올린 첨부가 마지막 메시지면 보아도 안 읽음으로 남음, 직원과 자리를 동시에 고치면 1초 안팎 기다림(공개 전) | 독립 검토 | `72ac830` |
 | D-19 | 낮음 | 자리 배치도의 자리 버튼에서 화면 낭독기가 읽는 이름에 IP가 빠지고, 영어 화면에서 구역 이름이 번역될 수 있음(공개 전) | 전체 화면 감사 | `762d38b` |
+| D-20 | 높음 | AI 보안 기능의 약점 9건(높음 1, 중간 7, 낮음 1, 공개 전). 내용은 [검토 기록](security/2026-12-28-ai-security-review.md) | 보안 검토 | v1.3.0 |
+| D-21 | 중간 | AI 보안 기능의 약점 7건(중간 1, 낮음 6, 공개 전). 승인 창이 PC 점검보다 덜 찾음, 별표·중괄호 경로의 스킬이 통과함 등. 내용은 [검토 기록](security/2026-12-29-ai-security-review.md) | 보안 검토 | `ebc2dff`..`5cb68a5` |
+| D-22 | 낮음 | "AI 보안"의 PC 현황 안내에서 링크가 색으로만 구분됨(공개 전) | 전체 화면 감사 | `38f8062` |
+| D-23 | 중간 | 저장소 전체 검토에서 찾은 보안 약점 10건(중간 3, 낮음 7). 5건은 v1.2.1에도 있음. 내용은 [검토 기록](security/2026-12-29-full-security-review.md) | 보안 검토 | `de56551` |

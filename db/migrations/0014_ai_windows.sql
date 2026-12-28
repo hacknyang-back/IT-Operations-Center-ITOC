@@ -1,0 +1,1 @@
+ALTER TABLE "ai_checks" ADD COLUMN "windows" jsonb;
