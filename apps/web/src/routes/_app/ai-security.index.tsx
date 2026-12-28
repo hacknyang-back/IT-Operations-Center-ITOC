@@ -114,7 +114,7 @@ function Pcs() {
             <Link
               to="/ai-security"
               search={{ view: 'results', unlinked: true }}
-              className="text-brand-text"
+              className="text-brand-text underline"
             >
               {t('staff.unlinkedOpen')}
             </Link>
