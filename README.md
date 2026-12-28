@@ -216,6 +216,8 @@ Claude CLI로 이어서 개발하기: `cd ~/itoc && claude`를 실행하고 "PRO
 | 보안 점검 15개 분야 중 10개(정적 분석, 패키지, 비밀정보, ZAP, 권한, 입력, 세션 등) | PASS | v1.2.0 (2026-12-25) |
 | 나머지 5개 분야(운영 서버의 첨부 악성코드·포트·격리·설치 파일·HTTPS·백업) | BLOCKED, NOT TESTED | ITOC가 설치된 운영 서버와 root 권한이 있어야 함. 마지막 PASS는 `6392710` (2026-12-17) |
 
+v1.3.0(가지 `feature/ai-security`, 발행 전)은 단위·API 테스트 384개와 AI 보안의 사건 시험만 했습니다(2026-12-28). 나머지 검사와 Windows 11 시험은 아직 하지 않았습니다(NOT RUN).
+
 앱의 보안 검증 화면(`/trust`)에도 같은 결과가 나옵니다. v1.2.1은 보안 점검을 다시 돌리지 않아 그 화면이 "빌드 불일치"라고 함께 알립니다. 사람이 직접 확인할 것은 [docs/TO_VERIFY.md](docs/TO_VERIFY.md)에 모았습니다.
 
 자세한 기록은 [검증 기록](VERIFICATION.md)과 [보안 점검 결과](docs/SECURITY_AND_TRUST.md), 취약점 신고와 알려진 한계는 [SECURITY.md](SECURITY.md)에 있습니다.

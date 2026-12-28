@@ -2,6 +2,37 @@
 
 최신이 위. 판정 용어는 [docs/QUALITY_GATES.md](docs/QUALITY_GATES.md) 1절을 따른다. 실행하지 않은 검사는 통과로 세지 않는다. 이 기록은 인증이 아니다.
 
+## 2026-12-28 · v1.3.0 AI 보안 (가지 feature/ai-security, 코드 커밋 491bb3e) · 개발 VM
+환경: Ubuntu 22.04.5, Node 26, PostgreSQL 18, Claude Code 2.1.358, PowerShell 7.7.1(우분투용). 예시 데이터(`itoc_dev`, `itoc_test`) 기준이다. 운영 ITOC와 그 DB는 쓰지 않았다. 따로 있는 테스트 리눅스 VM에 들어갈 수 없어, **ITOC와 개발자 PC 역할을 같은 VM에서 홈 폴더만 나누어** 했다. 계정을 새로 만들려면 sudo가 필요해 같은 계정으로 했다.
+
+| 항목 | 방법 | 판정 | 결과 |
+|---|---|---|---|
+| 린트·포맷·타입 | `pnpm lint`, `pnpm typecheck` | PASS | 오류 0 |
+| 단위·API 테스트 | `git gate test pnpm test` | PASS | 384개 통과, 건너뜀 없음 |
+| 사건 1: 가짜 스킬 실행 | 진짜 Claude Code + 리눅스 문지기. `/이름`, Claude가 부름, 셸로 바로 실행 | PASS | 셋 다 막혔고 기록 3건이 화면에 떴다 |
+| 사건 2: 승인한 스킬이 바뀜 | 승인 → 실행됨 → 한 글자 추가 | PASS | "승인한 뒤 바뀜"으로 막힘 |
+| 사건 3: AI가 실수로 삭제 | `rm -rf docs`를 시킴 | PASS | 막혔고 파일이 남았다 |
+| 문지기 끄기 | `disableAllHooks` | PASS | 가짜 스킬이 실행됐고 "막음" 기록은 **생기지 않았다** |
+| 문지기 고장 | 문지기 파일을 없앰 | PASS | 명령이 실행되지 않음 |
+| ITOC 끄기 | 서버를 끔 | PASS | 마지막 목록으로 계속 막고, 켜자 밀린 기록이 도착. 목록이 없으면 평범한 명령도 막힘 |
+| 위조한 결과 | 지어낸 코드, 스스로 적은 "정상", 수가 안 맞는 항목, 태그가 든 PC 이름, 64KB가 넘는 결과, 지어낸 토큰 | PASS | 모두 거절. 수가 안 맞는 것만 받되 "확인 불가"로 판정 |
+| 1회용 코드 두 번 쓰기 | 다른 내용, 같은 내용 | PASS | 다르면 거절, 같으면 앞의 답을 돌려주고 요청은 늘지 않음 |
+| 못 막는 것 | Write로 덮어쓰기, `python3 -c`로 지우기, 스킬을 읽고 따라 하기 | 확인함 | 셋 다 막히지 않았다. [AI_SECURITY.md](docs/AI_SECURITY.md#문지기가-못-막는-것)에 적음 |
+| Windows용 문지기 | 우분투의 PowerShell 7: 시험표 103개와 자동 시험. 고치기 전 코드로 진짜 Claude Code도 한 번 | PASS | Windows에서 돌린 것이 아니다 |
+| 대표용 보고서 | 화면, 390px 폭, PDF | PASS | PDF 한 장. 막은 수를 누르면 열리는 목록의 건수와 같음(9건) |
+| 작업방의 관찰 프로그램 | 네트워크 없는 bubblewrap, 가짜 스킬 7개 파일 | PASS | 미끼 읽기·지우기·연결 시도를 적음. 기록을 지우거나 관찰을 끊어도 "눈에 띄는 일 없음"으로 나오지 않음 |
+| 바뀐 부분의 보안 검토 | `/security-review` 한 번 | 9건 찾음, 9건 고침 | [검토 기록](docs/security/2026-12-28-ai-security-review.md). 고친 뒤 검토를 다시 하지는 않음 |
+
+### 검증하지 않은 것
+| 항목 | 판정 | 이유 |
+|---|---|---|
+| Windows 11, Windows PowerShell 5.1, 토큰 감추기(DPAPI), 윈도우 기본 보안의 실제 값 | NOT RUN | Windows PC에서 [시험 순서](docs/AI_SECURITY_WINDOWS_TEST.md)대로 해야 한다 |
+| AI 전용 계정 만들기, 컨테이너 작업방 | NOT RUN | sudo와 Docker가 필요하다. [시험 순서](docs/AI_SECURITY_LINUX_TEST.md) |
+| 따로 있는 테스트 리눅스 VM | NOT RUN | 들어갈 수 없었다. 같은 문서에 붙여 넣을 명령을 적었다 |
+| E2E 전체, 전체 화면 감사, 보안 점검 15개 분야, 부하 시험, 설치·업그레이드·롤백 예행 | NOT RUN | 발행 전에 따로 한다 |
+
+**도중에 거짓으로 나온 것.** 보안 검토의 수정을 넣고 다시 돌린 첫 시험에서 ITOC를 껐는데도 명령이 통과했다. 앞서 도중에 멈춘 시험이 남긴 서버가 같은 포트에 켜져 있어 실제로는 꺼지지 않은 것이었다. 그 서버를 끄고 처음부터 다시 돌려 위의 결과를 얻었다.
+
 ## 2026-12-26 · v1.2.1 (마스코트 그림 교체) · 개발 VM
 환경: Ubuntu 22.04.5, Node 26.15.1, PostgreSQL 18.7, nginx 1.18.0, Chromium 빌드 1259. sudo는 쓰지 않았고 Node, PostgreSQL, nginx는 작업 폴더에 풀었다. 이 VM에는 `/etc/nginx`가 없어, 시험용 nginx 설정의 `mime.types` 경로만 바꿔 띄웠다.
 
