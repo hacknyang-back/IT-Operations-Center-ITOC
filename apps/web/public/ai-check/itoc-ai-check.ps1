@@ -19,7 +19,7 @@ param(
 $ErrorActionPreference = 'Stop'
 $Server = '__ITOC_SERVER__'
 $Code = '__ITOC_CODE__'
-$Version = '1.2.0'
+$Version = '1.3.0'
 # PowerShell 7에서 이 파일을 5.1로 부르면 7의 모듈 경로가 넘어와 기본 명령을 못 찾습니다.
 if ($PSVersionTable.PSVersion.Major -lt 6) { $env:PSModulePath = "$PSHOME\Modules;$env:ProgramFiles\WindowsPowerShell\Modules" }
 
@@ -111,6 +111,11 @@ function Get-SafeName([string]$Name) {
     if ($safe) { $safe } else { '_' }
 }
 
+# Claude Code가 플러그인을 쓰는 동안 적어 두는 표시. 켤 때마다 바뀌어 지문에서 뺍니다. 모양이 정확히 같을 때만입니다.
+function Test-UseMark([string]$Rel, [byte[]]$Bytes) {
+    return $Rel -cmatch '^\.in_use/[0-9]+\z' -and $Bytes.Length -le 200 -and [Text.Encoding]::UTF8.GetString($Bytes) -cmatch '^\{"pid":[0-9]+,"procStart[A-Za-z]{0,10}":"?[0-9A-Za-z .:+-]{0,64}"?\}\s*\z'
+}
+
 # 폴더 안의 모든 파일을 이름순으로 늘어놓고 "해시  이름"을 이어 붙인 글의 SHA-256입니다.
 # ITOC 서버, 문지기, 리눅스용 점검 프로그램도 똑같이 계산합니다. 한 글자만 달라도 값이 바뀝니다.
 function Read-Skill([string]$Folder) {
@@ -135,6 +140,7 @@ function Read-Skill([string]$Folder) {
                 if ($rows.Count -ge $MaxFiles -or $total -gt $MaxBytes) { throw 'TOO_LARGE' }
                 $bytes = [IO.File]::ReadAllBytes($entry.FullName)
                 $rel = $entry.FullName.Substring($base.Length).TrimStart('\', '/').Replace('\', '/')
+                if (Test-UseMark $rel $bytes) { continue }
                 # 이름이 앞, 해시가 뒤인 줄로 모아 이름순으로 세웁니다.
                 $rows.Add($rel + "`0" + [BitConverter]::ToString($sha.ComputeHash($bytes)).Replace('-', '').ToLowerInvariant())
                 if ($ScriptTypes -contains $entry.Extension.ToLowerInvariant()) { [void]$reasons.Add('HAS_SCRIPT') }
@@ -196,14 +202,8 @@ function Add-Commands([string]$Path) {
     }
 }
 
-# 플러그인은 폴더 전체(plugins\cache\장터\플러그인\버전)가 한 묶음입니다. 문지기도 이 묶음의 해시로 승인을 봅니다.
-function Add-Plugins([string]$Path) {
-    foreach ($market in (Get-Folders $Path)) {
-        foreach ($plugin in (Get-Folders $market)) {
-            foreach ($version in (Get-Folders $plugin)) { Add-Skill $version (Split-Path $plugin -Leaf) }
-        }
-    }
-}
+# 점으로 시작하는 폴더는 Claude Code가 받는 중인 것이라 불리지 않습니다.
+function Get-Visible([string]$Path) { return @(Get-Folders $Path | Where-Object { -not (Split-Path $_ -Leaf).StartsWith('.') }) }
 
 # ITOC 문지기가 넣은 훅은 세지 않습니다. 파일과 넣는 값이 정확히 같을 때만입니다.
 function Test-Guard($Hook) {
@@ -216,7 +216,7 @@ function Test-Guard($Hook) {
 function Read-Commands($Item, $Value) {
     # 훅이나 연결에 적힌 명령을 한 줄로 이어 위험한 모양이 있는지만 봅니다.
     if ($null -eq $Value) { return }
-    $line = (@(Get-Value $Value 'command') + @(Get-Value $Value 'args') | Where-Object { $_ }) -join ' '
+    $line = (@(Get-Value $Value 'command') + @(Get-Value $Value 'args') + @(Get-Value $Value 'powershell') | Where-Object { $_ }) -join ' '
     foreach ($r in (Find-Reasons $line)) { Add-Reason $Item $r }
 }
 
@@ -259,18 +259,67 @@ function Read-Settings([string]$Path, [string[]]$Items, [scriptblock]$Use) {
     catch { foreach ($i in $Items) { Add-Reason $i 'BROKEN_FILE' } }
 }
 
+# 플러그인은 폴더 전체가 한 묶음입니다. 문지기도 이 묶음의 해시로 승인을 봅니다.
+# 플러그인에 든 훅과 연결도 설정에 적은 것과 똑같이 저절로 돌므로 함께 셉니다.
+function Add-Plugin([string]$Folder, [string]$Name) {
+    $own = @{ name = $Name; hooks = @('hooks\hooks.json'); servers = @('.mcp.json') }
+    Read-Settings (Join-Path $Folder '.claude-plugin\plugin.json') ('HOOKS', 'MCP') {
+        param($text)
+        $map = ConvertTo-Map $text
+        if ($map -isnot [Collections.IDictionary]) { throw 'BROKEN_FILE' }
+        # 계정에서 내려온 것은 폴더 이름이 번호입니다. 부르는 이름은 plugin.json에 있습니다.
+        if (-not $own.name) { $own.name = [string](Get-Value $map 'name') }
+        # 바로 적었거나, 적어 둔 파일의 이름입니다.
+        foreach ($v in @(Get-Value $map 'hooks')) { if ($v -is [string]) { $own.hooks += $v } else { Read-PluginHooks $v } }
+        foreach ($v in @(Get-Value $map 'mcpServers')) { if ($v -is [string]) { $own.servers += $v } else { Read-Servers $v } }
+    }
+    foreach ($file in ($own.hooks | ForEach-Object { [IO.Path]::GetFullPath((Join-Path $Folder $_)) } | Select-Object -Unique)) {
+        Read-Settings $file ('HOOKS') { param($text) Read-PluginHooks (ConvertTo-Map $text) }
+    }
+    foreach ($file in ($own.servers | ForEach-Object { [IO.Path]::GetFullPath((Join-Path $Folder $_)) } | Select-Object -Unique)) {
+        Read-Settings $file ('MCP') {
+            param($text)
+            $map = ConvertTo-Map $text
+            $inner = Get-Value $map 'mcpServers'
+            if ($null -ne $inner) { Read-Servers $inner } else { Read-Servers $map }
+        }
+    }
+    Add-Skill $Folder $(if ($own.name) { $own.name } else { Split-Path $Folder -Leaf })
+}
+
+function Read-PluginHooks($Map) {
+    $inner = Get-Value $Map 'hooks'
+    if ($null -ne $inner) { Read-Hooks $inner } else { Read-Hooks $Map }
+}
+
+# 장터에서 받은 것은 plugins\cache\장터\플러그인\버전, 계정에서 내려온 것은 plugins\synced\계정\번호에 있습니다.
+function Add-Plugins([string]$Root) {
+    foreach ($market in (Get-Folders (Join-Path $Root 'cache'))) {
+        foreach ($plugin in (Get-Folders $market)) {
+            foreach ($version in (Get-Folders $plugin)) { Add-Plugin $version (Split-Path $plugin -Leaf) }
+        }
+    }
+    foreach ($account in (Get-Visible (Join-Path $Root 'synced'))) {
+        foreach ($folder in (Get-Visible $account)) { Add-Plugin $folder '' }
+    }
+}
+
 function Invoke-Check {
     # 1. 스킬
     foreach ($root in '.claude\skills', '.codex\skills', '.agents\skills', '.gemini\skills', '.cursor\skills') {
         foreach ($folder in (Get-Folders (Join-Path $HomeDir $root))) {
             if ((Split-Path $folder -Leaf) -eq 'synced' -and $root -eq '.claude\skills') {
-                foreach ($inner in (Get-Folders $folder)) { Add-Skill $inner }
+                # 계정마다 폴더가 하나씩 있고 그 안에 스킬이 있습니다. 폴더 이름은 계정 번호라 보내지 않습니다.
+                foreach ($inner in (Get-Visible $folder)) {
+                    if ([IO.File]::Exists((Join-Path $inner 'SKILL.md'))) { Add-Skill $inner }
+                    else { foreach ($skill in (Get-Visible $inner)) { Add-Skill $skill } }
+                }
             }
             else { Add-Skill $folder }
         }
     }
     Add-Commands (Join-Path $HomeDir '.claude\commands')
-    Add-Plugins (Join-Path $HomeDir '.claude\plugins\cache')
+    Add-Plugins (Join-Path $HomeDir '.claude\plugins')
 
     # 2. Claude Code 설정: 권한, 훅, 연결
     foreach ($file in '.claude\settings.json', '.claude\settings.local.json') {

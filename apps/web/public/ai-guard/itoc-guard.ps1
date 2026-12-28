@@ -29,7 +29,7 @@ $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 # PowerShell 7 창에서 켠 Claude Code가 이 파일을 5.1로 부르면 7의 모듈 경로가 넘어와 기본 명령을 못 찾습니다.
 if ($PSVersionTable.PSVersion.Major -lt 6) { $env:PSModulePath = "$PSHOME\Modules;$env:ProgramFiles\WindowsPowerShell\Modules" }
-$Version = '1.0.0'
+$Version = '1.1.0'
 $DefaultServer = '__ITOC_SERVER__'
 $Needs = [version]'2.1.332'   # PreSkillShellCommand가 생긴 버전. onFailure는 2.1.295부터입니다.
 $HomeDir = if ($env:USERPROFILE) { $env:USERPROFILE } else { $env:HOME }
@@ -137,6 +137,12 @@ function Get-SafeName([string]$Name) {
 
 function Get-Hex([byte[]]$Bytes) { [BitConverter]::ToString($Bytes).Replace('-', '').ToLowerInvariant() }
 
+# Claude Code는 플러그인을 쓰는 동안 .in_use 폴더에 자기 번호를 적어 둡니다. 켤 때마다 바뀌어 지문에서 뺍니다.
+# 이름과 내용이 정확히 그 모양일 때만 뺍니다. 다른 것이 적혀 있으면 보통 파일로 셉니다.
+function Test-UseMark([string]$Rel, [byte[]]$Bytes) {
+    return $Rel -cmatch '^\.in_use/[0-9]+\z' -and $Bytes.Length -le 200 -and [Text.Encoding]::UTF8.GetString($Bytes) -cmatch '^\{"pid":[0-9]+,"procStart[A-Za-z]{0,10}":"?[0-9A-Za-z .:+-]{0,64}"?\}\s*\z'
+}
+
 # 점검 프로그램과 같은 계산입니다. 다 읽지 못하면 hash가 비어 있습니다.
 function Get-Bundle([string]$Path) {
     $rows = New-Object 'System.Collections.Generic.List[string]'
@@ -165,7 +171,9 @@ function Get-Bundle([string]$Path) {
             $total += $f.Length
             if ($total -gt $MaxBytes) { return @{ hash = $null; files = $files.Count } }
             $rel = $f.FullName.Substring($root.Length).TrimStart('\', '/').Replace('\', '/')
-            $rows.Add($rel + "`0" + (Get-Hex $sha.ComputeHash([IO.File]::ReadAllBytes($f.FullName))))
+            $bytes = [IO.File]::ReadAllBytes($f.FullName)
+            if (Test-UseMark $rel $bytes) { continue }
+            $rows.Add($rel + "`0" + (Get-Hex $sha.ComputeHash($bytes)))
         }
         if (-not $rows.Count) { return @{ hash = $null; files = 0 } }
         $sorted = $rows.ToArray()
@@ -175,7 +183,7 @@ function Get-Bundle([string]$Path) {
             $cut = $row.LastIndexOf([char]0)
             [void]$list.Append($row.Substring($cut + 1)).Append('  ').Append($row.Substring(0, $cut)).Append("`n")
         }
-        return @{ hash = (Get-Hex $sha.ComputeHash($Utf8.GetBytes($list.ToString()))); files = $files.Count }
+        return @{ hash = (Get-Hex $sha.ComputeHash($Utf8.GetBytes($list.ToString()))); files = $rows.Count }
     }
     catch { return @{ hash = $null; files = $rows.Count } }
 }
@@ -217,13 +225,31 @@ function Get-Title([string]$Folder) {
     return $null
 }
 
+# claude.ai 계정에서 내려온 스킬과 플러그인은 synced 폴더 안에 계정마다 폴더가 하나씩 있고, 그 안에 있습니다.
+# 앞서는 스킬이 synced 바로 아래에 있었습니다. 점으로 시작하는 폴더는 받는 중인 것이라 불리지 않습니다.
+function Get-Visible([string]$Path) { @(Get-Entries $Path | Where-Object { $_ -is [IO.DirectoryInfo] -and -not $_.Name.StartsWith('.') }) }
+function Get-SyncedSkills([string]$Root) {
+    foreach ($d in (Get-Visible (Join-Path $Root 'skills/synced'))) {
+        if ([IO.File]::Exists((Join-Path $d.FullName 'SKILL.md'))) { $d } else { Get-Visible $d.FullName }
+    }
+}
+function Get-SyncedPlugins([string]$Root) { foreach ($d in (Get-Visible (Join-Path $Root 'plugins/synced'))) { Get-Visible $d.FullName } }
+
+# 플러그인을 부르는 이름. synced에서는 폴더 이름이 번호라 plugin.json을 봅니다.
+function Get-PluginName([string]$Folder) {
+    try { $name = Get-Value (ConvertFrom-JsonText ([IO.File]::ReadAllText((Join-Path $Folder '.claude-plugin/plugin.json')))) 'name' } catch { $name = $null }
+    if ($name -is [string] -and $name) { return $name }
+    return Split-Path $Folder -Leaf
+}
+
 function Get-AllSkills([string]$Cwd) {
     foreach ($root in (Get-ClaudeDirs $Cwd)) {
         $skills = Join-Path $root 'skills'
-        foreach ($f in @(Get-Entries $skills) + @(Get-Entries (Join-Path $skills 'synced'))) {
+        $synced = @(Get-SyncedSkills $root)
+        foreach ($f in @(Get-Entries $skills) + $synced) {
             if ($f -is [IO.DirectoryInfo] -and $f.Name -ne 'synced') {
                 $names = @($f.Name, (Get-Title $f.FullName))
-                if ($f.Parent.Name -eq 'synced') { $names += 'anthropic-skills:' + $f.Name }
+                if ($synced -contains $f) { $names += 'anthropic-skills:' + $f.Name }
                 [pscustomobject]@{ names = $names; path = $f.FullName; name = $f.Name; folder = $f.Parent.Name }
             }
         }
@@ -248,6 +274,7 @@ function Find-Skill([string]$Name, [string]$Cwd) {
     foreach ($market in (Get-Entries (Join-Path (Get-ConfigDir) 'plugins/cache'))) {
         foreach ($v in (Get-Entries (Join-Path $market.FullName $prefix))) { $found.Add($v.FullName) }
     }
+    foreach ($p in (Get-SyncedPlugins (Get-ConfigDir))) { if ((Get-PluginName $p.FullName) -eq $prefix) { $found.Add($p.FullName) } }
     # 앞에 붙은 폴더는 지금 폴더가 아니라 그 위 어디에서 센 것일 수 있습니다.
     foreach ($root in (Get-ClaudeDirs $Cwd)) {
         $nested = Join-Path (Join-Path ([IO.Path]::GetDirectoryName($root)) $prefix) '.claude'
@@ -275,7 +302,7 @@ function Test-Skill([string]$Name, [string]$Cwd, $Listed) {
     $found = @(Find-Skill $Name $Cwd)
     if (-not $found.Count -and $Bundled -cnotcontains $Name) { return New-Block 'SKILL_NOT_FOUND' $Name $null }
     $label = $Name.Substring($Name.LastIndexOf(':') + 1)
-    if ($Name.Contains(':') -and @($found | Where-Object { $_.Replace('\', '/').Contains('/plugins/cache/') }).Count) { $label = $Name.Substring(0, $Name.LastIndexOf(':')) }
+    if ($Name.Contains(':') -and @($found | Where-Object { $_ -match '[\\/]plugins[\\/](cache|synced)[\\/]' }).Count) { $label = $Name.Substring(0, $Name.LastIndexOf(':')) }
     foreach ($path in $found) {
         $block = Test-Bundle $path $label $Listed
         if ($block) { return $block }
@@ -385,12 +412,20 @@ function Get-Owner([string]$Path) {
         if (-not $Path.StartsWith("$root/", [StringComparison]::OrdinalIgnoreCase)) { continue }
         $inner = @($Path.Substring($root.Length + 1).Split('/'))
         if ($inner.Count -ge 5 -and $inner[0] -eq 'plugins' -and $inner[1] -eq 'cache') { return @{ name = $inner[3]; path = "$root/" + ($inner[0..4] -join '/') } }
+        if ($inner.Count -ge 4 -and $inner[0] -eq 'plugins' -and $inner[1] -eq 'synced') {
+            $folder = "$root/" + ($inner[0..3] -join '/')
+            if ([IO.Directory]::Exists($folder)) { return @{ name = Get-PluginName $folder; path = $folder } }
+            # 플러그인 폴더 밖에 놓인 파일은 누구의 것인지 알 수 없어 계정 폴더 전체를 봅니다.
+            if ([IO.File]::Exists($Path)) { return @{ name = 'synced'; path = "$root/" + ($inner[0..2] -join '/') } }
+        }
         if ($inner[0] -eq 'commands' -and $Path -match '\.md$') { return @{ name = [regex]::Replace($inner[-1], '\.md$', '', 'IgnoreCase'); path = $Path } }
         if ($inner[0] -eq 'skills') {
-            $depth = if ($inner.Count -gt 1 -and $inner[1] -eq 'synced') { 3 } else { 2 }
+            $synced = $inner.Count -gt 1 -and $inner[1] -eq 'synced'
+            $depth = if (-not $synced) { 2 } elseif ($inner.Count -gt 2 -and [IO.File]::Exists("$root/skills/synced/$($inner[2])/SKILL.md")) { 3 } else { 4 }
             if ($inner.Count -ge $depth) {
                 $folder = "$root/" + ($inner[0..($depth - 1)] -join '/')
                 if ([IO.Directory]::Exists($folder)) { return @{ name = $inner[$depth - 1]; path = $folder } }
+                if ($depth -eq 4 -and [IO.File]::Exists($Path)) { return @{ name = 'synced'; path = "$root/" + ($inner[0..2] -join '/') } }
             }
         }
     }
@@ -780,7 +815,8 @@ function Send-Request {
     $path = (Resolve-Path -LiteralPath $Target).ProviderPath.TrimEnd('\', '/')
     $bundle = Get-Bundle $path
     if (-not $bundle.hash) { return Stop-With '파일을 다 읽지 못했습니다. 바로가기가 들어 있거나 너무 큰 묶음은 승인할 수 없습니다.' }
-    $name = Get-SafeName ([regex]::Replace((Split-Path $path -Leaf), '\.md$', ''))
+    # 플러그인은 폴더 이름이 버전이나 번호라, 부르는 이름으로 요청합니다.
+    $name = Get-SafeName $(if ([IO.File]::Exists((Join-Path $path '.claude-plugin/plugin.json'))) { Get-PluginName $path } else { [regex]::Replace((Split-Path $path -Leaf), '\.md$', '') })
     Write-Host "이름: $name`n지문: $($bundle.hash)`n파일: $($bundle.files)개"
     $found = New-Object 'System.Collections.Generic.HashSet[string]'
     $files = if ([IO.File]::Exists($path)) { @(New-Object IO.FileInfo $path) } else { @((New-Object IO.DirectoryInfo $path).GetFiles('*', 'AllDirectories')) }

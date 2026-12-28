@@ -34,7 +34,7 @@ import urllib.request
 import uuid
 from datetime import datetime, timezone
 
-VERSION = '1.0.0'
+VERSION = '1.1.0'
 SERVER = '__ITOC_SERVER__'
 NEEDS = (2, 1, 332)  # PreSkillShellCommand가 생긴 버전. onFailure는 2.1.295부터다.
 HOME = os.path.expanduser('~')
@@ -80,6 +80,15 @@ def safe(name):
     return re.sub(r'[^A-Za-z0-9가-힣._-]', '_', name)[:60] or '_'
 
 
+# Claude Code는 플러그인을 쓰는 동안 .in_use 폴더에 자기 번호를 적어 둔다. 켤 때마다 바뀌어 지문에서 뺀다.
+# 이름과 내용이 정확히 그 모양일 때만 뺀다. 다른 것이 적혀 있으면 보통 파일로 센다.
+USE_MARK = re.compile(rb'\{"pid":[0-9]+,"procStart[A-Za-z]{0,10}":"?[0-9A-Za-z .:+-]{0,64}"?\}\s*')
+
+
+def use_mark(rel, data):
+    return len(data) <= 200 and bool(re.fullmatch(r'\.in_use/[0-9]+', rel.replace(os.sep, '/')) and USE_MARK.fullmatch(data))
+
+
 def bundle(path):
     """(해시, 파일 수). 점검 프로그램과 같은 계산이다. 다 읽지 못하면 해시가 None이다."""
     base, rows, total = os.path.realpath(path), [], 0
@@ -105,7 +114,10 @@ def bundle(path):
                 if len(rows) >= MAX_FILES or total > MAX_BYTES:
                     return None, len(rows)
                 with open(full, 'rb') as f:
-                    rows.append((os.path.relpath(full, base), hashlib.sha256(f.read()).hexdigest()))
+                    data = f.read()
+                rel = os.path.relpath(full, base)
+                if not use_mark(rel, data):
+                    rows.append((rel, hashlib.sha256(data).hexdigest()))
         rows.sort(key=lambda r: r[0].encode('utf-16-be'))
         listing = ''.join(f'{digest}  {rel}\n' for rel, digest in rows)
         return (hashlib.sha256(listing.encode('utf-8')).hexdigest() if rows else None), len(rows)
@@ -149,15 +161,40 @@ def entries(path):
         return []
 
 
+def visible(path):
+    """점으로 시작하는 폴더는 받는 중인 것이라 불리지 않는다."""
+    return [p for p in entries(path) if os.path.isdir(p) and not os.path.basename(p).startswith('.')]
+
+
+def synced_skills(root):
+    """claude.ai 계정에서 내려온 스킬. 계정마다 폴더가 하나씩 있고 그 안에 있다. 앞서는 synced 바로 아래에 있었다."""
+    for folder in visible(os.path.join(root, 'skills', 'synced')):
+        yield from [folder] if os.path.isfile(os.path.join(folder, 'SKILL.md')) else visible(folder)
+
+
+def synced_plugins(root):
+    for account in visible(os.path.join(root, 'plugins', 'synced')):
+        yield from visible(account)
+
+
+def plugin_name(folder):
+    """플러그인을 부르는 이름. synced에서는 폴더 이름이 번호라 plugin.json을 본다."""
+    try:
+        with open(os.path.join(folder, '.claude-plugin', 'plugin.json'), encoding='utf-8-sig') as f:
+            name = json.load(f).get('name')
+    except (OSError, ValueError, AttributeError, RecursionError):
+        name = None
+    return name if isinstance(name, str) and name else os.path.basename(folder.rstrip('/'))
+
+
 def all_skills(cwd):
     """(부르는 이름들, 묶음의 경로)"""
     for root in claude_dirs(cwd):
-        folders = entries(os.path.join(root, 'skills'))
-        folders += entries(os.path.join(root, 'skills', 'synced'))
-        for folder in folders:
+        synced = list(synced_skills(root))
+        for folder in entries(os.path.join(root, 'skills')) + synced:
             if os.path.isdir(folder) and os.path.basename(folder) != 'synced':
                 names = {os.path.basename(folder), title(folder)}
-                if os.path.basename(os.path.dirname(folder)) == 'synced':
+                if folder in synced:
                     names.add('anthropic-skills:' + os.path.basename(folder))
                 yield names, folder
         for here, _, files in os.walk(os.path.join(root, 'commands')):
@@ -172,6 +209,7 @@ def plugins(name):
     """플러그인은 폴더 전체가 한 묶음이다. 스킬 폴더만 보면 옆에 있는 실행 파일이 바뀐 것을 놓친다."""
     for market in entries(os.path.join(config_dir(), 'plugins', 'cache')):
         yield from entries(os.path.join(market, name))
+    yield from (p for p in synced_plugins(config_dir()) if plugin_name(p) == name)
 
 
 def locate(name, cwd):
@@ -202,7 +240,7 @@ def check_skill(name, cwd, listed):
     found = locate(name, cwd)
     if not found and name not in BUNDLED:
         raise Blocked('SKILL_NOT_FOUND', name)
-    label = name.rsplit(':', 1)[0] if ':' in name and any('/plugins/cache/' in p for p in found) else name.rsplit(':', 1)[-1]
+    label = name.rsplit(':', 1)[0] if ':' in name and any(re.search(r'[\\/]plugins[\\/](cache|synced)[\\/]', p) for p in found) else name.rsplit(':', 1)[-1]
     for path in found:
         check_bundle(path, label, listed)
 
@@ -320,13 +358,24 @@ def owner(path):
         inner = path[len(root) + 1:].split('/')
         if inner[:2] == ['plugins', 'cache'] and len(inner) >= 5:
             return inner[3], '/'.join([root, *inner[:5]])
+        loose = '/'.join([root, *inner[:3]])  # 스킬이나 플러그인 폴더 밖에 놓인 파일은 누구의 것인지 알 수 없어 계정 폴더 전체를 본다
+        if inner[:2] == ['plugins', 'synced'] and len(inner) >= 4:
+            folder = '/'.join([root, *inner[:4]])
+            if os.path.isdir(folder):
+                return plugin_name(folder), folder
+            if os.path.isfile(path):
+                return 'synced', loose
         if inner[0] == 'commands' and path.endswith('.md'):
             return inner[-1][:-3], path
         if inner[0] == 'skills':
-            depth = 3 if inner[1:2] == ['synced'] else 2
+            depth = 2
+            if inner[1:2] == ['synced']:
+                depth = 3 if os.path.isfile(os.path.join(loose, 'SKILL.md')) else 4
             folder = '/'.join([root, *inner[:depth]])
             if len(inner) >= depth and os.path.isdir(folder):
                 return inner[depth - 1], folder
+            if depth == 4 and len(inner) >= 4 and os.path.isfile(path):
+                return 'synced', loose
     return None
 
 
@@ -718,7 +767,8 @@ def request(args):
     digest, files = bundle(path)
     if digest is None:
         return stop('파일을 다 읽지 못했습니다. 바로가기가 들어 있거나 너무 큰 묶음은 승인할 수 없습니다.')
-    name = os.path.basename(path)
+    # 플러그인은 폴더 이름이 버전이나 번호라, 부르는 이름으로 요청한다.
+    name = plugin_name(path) if os.path.isfile(os.path.join(path, '.claude-plugin', 'plugin.json')) else os.path.basename(path)
     print(f'이름: {safe(name)}\n지문: {digest}\n파일: {files}개')
     found = set()
     base = path if os.path.isdir(path) else os.path.dirname(path)

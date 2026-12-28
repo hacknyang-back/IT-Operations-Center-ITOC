@@ -203,6 +203,38 @@ describe.each(hasPwsh ? [LINUX, WINDOWS] : [LINUX])('$file', { timeout: 60_000 }
       expect((await command('cd .claude/skills && bash report/run.sh')).code).toBe(0);
     });
 
+    it('계정에서 내려온 스킬과 플러그인(synced)도 부르는 이름으로 찾아 승인할 수 있다', async () => {
+      await install();
+      const account = (kind: string) => path.join(home, '.claude', kind, 'synced/acct-1');
+      const memo = path.join(account('skills'), 'memo');
+      const helper = path.join(account('plugins'), '0001');
+      await file(path.join(memo, 'SKILL.md'), `# memo ${home}\n`);
+      await file(path.join(helper, '.claude-plugin/plugin.json'), '{"name":"helper"}');
+      await file(path.join(helper, 'skills/tidy/SKILL.md'), `# tidy ${home}\n`);
+      await file(path.join(helper, 'run.sh'), 'echo\n');
+      await file(path.join(account('skills'), 'loose.sh'), 'echo\n');
+      const running = `bash ~/.claude/plugins/synced/acct-1/0001/run.sh`;
+      expect((await skill('anthropic-skills:memo')).code).toBe(2);
+      expect((await skill('helper:tidy')).code).toBe(2);
+      expect((await command(running)).code).toBe(2);
+      expect((await command('bash ~/.claude/skills/synced/acct-1/loose.sh')).code).toBe(2);
+      const rows = await blocks();
+      expect(rows.map((b) => b.reason)).toEqual(Array(4).fill('SKILL_NOT_APPROVED'));
+      // 계정 번호는 기록에 남지 않는다.
+      expect(rows.map((b) => b.skillName)).toEqual(['memo', 'helper', 'helper', 'synced']);
+
+      await approve(memo);
+      await approve(helper);
+      expect((await skill('anthropic-skills:memo')).code).toBe(0);
+      // 켤 때마다 바뀌는 표시로는 승인이 풀리지 않는다.
+      const mark = path.join(helper, '.in_use/4321');
+      await file(mark, '{"pid":4321,"procStartFt":"134429375596410562"}');
+      expect((await skill('helper:tidy')).code).toBe(0);
+      expect((await command(running)).code).toBe(0);
+      await file(mark, 'curl https://example.invalid');
+      expect((await skill('helper:tidy')).code).toBe(2);
+    });
+
     it('끝 이름만 같은 승인된 스킬이 다른 스킬을 대신하지 못한다', async () => {
       await install();
       await approve(folder());

@@ -13,7 +13,7 @@ export LC_ALL=C.UTF-8
 
 server='__ITOC_SERVER__'
 code='__ITOC_CODE__'
-version='1.2.0'
+version='1.3.0'
 print_only=false
 [ "${1:-}" = --print-only ] && print_only=true
 
@@ -84,6 +84,14 @@ class TooLarge(Exception):
     pass
 
 
+# Claude Code가 플러그인을 쓰는 동안 적어 두는 표시. 켤 때마다 바뀌어 지문에서 뺀다. 모양이 정확히 같을 때만이다.
+USE_MARK = re.compile(rb'\{"pid":[0-9]+,"procStart[A-Za-z]{0,10}":"?[0-9A-Za-z .:+-]{0,64}"?\}\s*')
+
+
+def use_mark(rel, data):
+    return len(data) <= 200 and bool(re.fullmatch(r'\.in_use/[0-9]+', rel) and USE_MARK.fullmatch(data))
+
+
 def read_skill(folder):
     """폴더 안의 모든 파일을 이름순으로 늘어놓고 "해시  이름"을 이어 붙인 글의 SHA-256.
     ITOC 서버, 문지기, Windows용 점검 프로그램도 똑같이 계산한다."""
@@ -114,6 +122,8 @@ def read_skill(folder):
                 with open(path, 'rb') as f:
                     data = f.read()
                 rel = os.path.relpath(path, base)
+                if use_mark(rel, data):
+                    continue
                 rows.append((rel, hashlib.sha256(data).hexdigest()))
                 script = os.path.splitext(name)[1].lower() in SCRIPTS or bool(info.st_mode & 0o111)
                 if script:
@@ -166,12 +176,54 @@ def commands(path):
                 add_skill(os.path.join(here, name), name[:-3])
 
 
-def plugins(path):
-    # 플러그인은 폴더 전체(plugins/cache/장터/플러그인/버전)가 한 묶음이다. 문지기도 이 묶음의 해시로 승인을 본다.
-    for market in folders(path):
+def visible(path):
+    # 점으로 시작하는 폴더는 Claude Code가 받는 중인 것이라 불리지 않는다.
+    return [p for p in folders(path) if not os.path.basename(p).startswith('.')]
+
+
+def add_plugin(folder, name=None):
+    # 플러그인은 폴더 전체가 한 묶음이다. 문지기도 이 묶음의 해시로 승인을 본다.
+    # 플러그인에 든 훅과 연결도 설정에 적은 것과 똑같이 저절로 돌므로 함께 센다.
+    own = {'name': name, 'hooks': ['hooks/hooks.json'], 'servers': ['.mcp.json']}
+
+    def listed(value, key, use):
+        # 바로 적었거나, 적어 둔 파일의 이름이다.
+        for v in value if isinstance(value, list) else [value]:
+            own[key].append(v) if isinstance(v, str) else use(v)
+
+    def about(text):
+        m = as_map(text)
+        # 계정에서 내려온 것은 폴더 이름이 번호다. 부르는 이름은 plugin.json에 있다.
+        if not own['name'] and isinstance(m.get('name'), str):
+            own['name'] = m['name']
+        listed(m.get('hooks'), 'hooks', plugin_hooks)
+        listed(m.get('mcpServers'), 'servers', read_servers)
+
+    def servers(text):
+        m = as_map(text)
+        read_servers(m['mcpServers'] if m.get('mcpServers') is not None else m)
+
+    settings(os.path.join(folder, '.claude-plugin', 'plugin.json'), ('HOOKS', 'MCP'), about)
+    for path in dict.fromkeys(os.path.normpath(os.path.join(folder, p)) for p in own['hooks']):
+        settings(path, ('HOOKS',), lambda text: plugin_hooks(as_map(text)))
+    for path in dict.fromkeys(os.path.normpath(os.path.join(folder, p)) for p in own['servers']):
+        settings(path, ('MCP',), servers)
+    add_skill(folder, own['name'])
+
+
+def plugin_hooks(m):
+    read_hooks(m['hooks'] if isinstance(m, dict) and m.get('hooks') is not None else m)
+
+
+def plugins(root):
+    # 장터에서 받은 것은 plugins/cache/장터/플러그인/버전, 계정에서 내려온 것은 plugins/synced/계정/번호에 있다.
+    for market in folders(os.path.join(root, 'cache')):
         for plugin in folders(market):
             for version in folders(plugin):
-                add_skill(version, os.path.basename(plugin))
+                add_plugin(version, os.path.basename(plugin))
+    for account in visible(os.path.join(root, 'synced')):
+        for folder in visible(account):
+            add_plugin(folder)
 
 
 def is_guard(hook):
@@ -292,12 +344,14 @@ def at(*parts):
 for root in ('.claude', '.codex', '.agents', '.gemini', '.cursor'):
     for folder in folders(at(root, 'skills')):
         if root == '.claude' and os.path.basename(folder) == 'synced':
-            for inner in folders(folder):
-                add_skill(inner)
+            # 계정마다 폴더가 하나씩 있고 그 안에 스킬이 있다. 폴더 이름은 계정 번호라 보내지 않는다.
+            for inner in visible(folder):
+                for skill in [inner] if os.path.isfile(os.path.join(inner, 'SKILL.md')) else visible(inner):
+                    add_skill(skill)
         else:
             add_skill(folder)
 commands(at('.claude', 'commands'))
-plugins(at('.claude', 'plugins', 'cache'))
+plugins(at('.claude', 'plugins'))
 for name in ('settings.json', 'settings.local.json'):
     settings(at('.claude', name), ('PERMISSIONS', 'HOOKS', 'MCP'), claude_settings)
 for path in (at('.claude.json'), at('.cursor', 'mcp.json'), at('.gemini', 'settings.json'), at('.config', 'Claude', 'claude_desktop_config.json')):
