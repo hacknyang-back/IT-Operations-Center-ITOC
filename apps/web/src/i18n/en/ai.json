@@ -173,6 +173,7 @@
     "hash": "Fingerprint",
     "approved": "Approved",
     "nothing": "Nothing found",
+    "onlyApproved": "Found only in approved skills (see the table below)",
     "ticket": "The IT team has been told. Request number",
     "meaning": {
       "OK": "Nothing dangerous was found in the places it looked. This does not mean there is no risk at all.",

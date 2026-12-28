@@ -72,7 +72,7 @@ async function sendCheck(request: APIRequestContext, hash: string) {
     headers,
     data: {
       code,
-      programVersion: '1.3.0',
+      programVersion: '1.4.0',
       platform: 'WINDOWS',
       pcName: 'E2E-AI',
       items: [...AI_CHECK_ITEMS, ...WINDOWS_CHECK_ITEMS].map((item) => ({

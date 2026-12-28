@@ -59,10 +59,11 @@ export function Emergency() {
   );
 }
 
-function Reasons({ reasons }: { reasons: readonly AiReason[] }) {
+function Reasons({ reasons, nothing }: { reasons: readonly AiReason[]; nothing?: string }) {
   const { t } = useTranslation('enums');
   const { t: ta } = useTranslation('ai');
-  if (reasons.length === 0) return <span className="text-fg-2">{ta('result.nothing')}</span>;
+  if (reasons.length === 0)
+    return <span className="text-fg-2">{nothing ?? ta('result.nothing')}</span>;
   return (
     <ul className="m-0 list-none p-0">
       {reasons.map((r) => (
@@ -90,7 +91,7 @@ export function CheckResult({
     <div className="grid gap-4">
       <p className={`hn-guard ${TONE[verdict]}`}>{t(`result.meaning.${verdict}`)}</p>
       {basics.length > 0 && <h3 className="m-0 text-base font-bold">{t('result.ai')}</h3>}
-      <Items items={items.filter((i) => !basics.includes(i))} />
+      <Items items={items.filter((i) => !basics.includes(i))} skills={skills} />
       {skills.length > 0 && <SkillTable skills={skills} />}
       {basics.length > 0 && (
         <>
@@ -155,7 +156,13 @@ function Basics({ facts }: { facts: WindowsFacts }) {
   );
 }
 
-function Items({ items }: { items: readonly CheckedItem[] }) {
+function Items({
+  items,
+  skills = [],
+}: {
+  items: readonly CheckedItem[];
+  skills?: readonly CheckedSkill[];
+}) {
   const { t } = useTranslation('ai');
   const { t: te } = useTranslation('enums');
   return (
@@ -178,7 +185,15 @@ function Items({ items }: { items: readonly CheckedItem[] }) {
               </td>
               <td data-label={t('result.count')}>{i.count}</td>
               <td data-label={t('result.reason')}>
-                <Reasons reasons={i.reasons} />
+                <Reasons
+                  reasons={i.reasons}
+                  // 승인한 스킬에서 찾은 것은 판정에 넣지 않을 뿐, 찾지 못한 것이 아니다.
+                  nothing={
+                    i.item === 'SKILLS' && skills.some((s) => s.reasons.length > 0)
+                      ? t('result.onlyApproved')
+                      : undefined
+                  }
+                />
               </td>
             </tr>
           ))}

@@ -13,7 +13,7 @@ export LC_ALL=C.UTF-8
 
 server='__ITOC_SERVER__'
 code='__ITOC_CODE__'
-version='1.3.0'
+version='1.4.0'
 print_only=false
 [ "${1:-}" = --print-only ] && print_only=true
 
@@ -184,12 +184,17 @@ def visible(path):
 def add_plugin(folder, name=None):
     # 플러그인은 폴더 전체가 한 묶음이다. 문지기도 이 묶음의 해시로 승인을 본다.
     # 플러그인에 든 훅과 연결도 설정에 적은 것과 똑같이 저절로 돌므로 함께 센다.
-    own = {'name': name, 'hooks': ['hooks/hooks.json'], 'servers': ['.mcp.json']}
+    own = {'name': name, 'hooks': ['hooks/hooks.json'], 'servers': ['.mcp.json'], 'remote': []}
 
     def listed(value, key, use):
         # 바로 적었거나, 적어 둔 파일의 이름이다.
         for v in value if isinstance(value, list) else [value]:
-            own[key].append(v) if isinstance(v, str) else use(v)
+            if not isinstance(v, str):
+                use(v)
+            elif re.match('https?://', v, re.I):  # 주소에서 받아 오는 것. 열어 보지 않고 있다는 것만 적는다
+                own['remote'].append(key)
+            else:
+                own[key].append(v)
 
     def about(text):
         m = as_map(text)
@@ -208,6 +213,9 @@ def add_plugin(folder, name=None):
         settings(path, ('HOOKS',), lambda text: plugin_hooks(as_map(text)))
     for path in dict.fromkeys(os.path.normpath(os.path.join(folder, p)) for p in own['servers']):
         settings(path, ('MCP',), servers)
+    for key in own['remote']:
+        found['MCP' if key == 'servers' else 'HOOKS']['count'] += 1
+        add(*(('MCP', 'REMOTE_CONNECTION') if key == 'servers' else ('HOOKS', 'CANNOT_READ')))
     add_skill(folder, own['name'])
 
 
@@ -265,7 +273,10 @@ def read_servers(servers):
 
 def settings(path, items, use):
     try:
-        if os.path.getsize(path) > 20 << 20:
+        info = os.stat(path)
+        if not stat.S_ISREG(info.st_mode):
+            raise PermissionError(path)  # 장치나 파이프를 열면 끝나지 않을 수 있다
+        if info.st_size > 20 << 20:
             for i in (*items, 'SECRETS'):
                 add(i, 'TOO_LARGE')
             return
@@ -273,7 +284,7 @@ def settings(path, items, use):
             text = f.read()
     except (FileNotFoundError, NotADirectoryError):
         return
-    except OSError:
+    except (OSError, ValueError):
         for i in (*items, 'SECRETS'):
             add(i, 'CANNOT_READ')
         return

@@ -172,6 +172,7 @@
     "skill": "스킬",
     "hash": "지문",
     "nothing": "찾은 것 없음",
+    "onlyApproved": "승인한 스킬에서만 찾았습니다(아래 표)",
     "approved": "승인됨",
     "ticket": "IT팀에 접수됐습니다. 요청번호",
     "meaning": {

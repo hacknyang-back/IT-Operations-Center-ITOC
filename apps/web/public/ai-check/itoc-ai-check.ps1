@@ -19,7 +19,7 @@ param(
 $ErrorActionPreference = 'Stop'
 $Server = '__ITOC_SERVER__'
 $Code = '__ITOC_CODE__'
-$Version = '1.3.0'
+$Version = '1.4.0'
 # PowerShell 7에서 이 파일을 5.1로 부르면 7의 모듈 경로가 넘어와 기본 명령을 못 찾습니다.
 if ($PSVersionTable.PSVersion.Major -lt 6) { $env:PSModulePath = "$PSHOME\Modules;$env:ProgramFiles\WindowsPowerShell\Modules" }
 
@@ -262,7 +262,7 @@ function Read-Settings([string]$Path, [string[]]$Items, [scriptblock]$Use) {
 # 플러그인은 폴더 전체가 한 묶음입니다. 문지기도 이 묶음의 해시로 승인을 봅니다.
 # 플러그인에 든 훅과 연결도 설정에 적은 것과 똑같이 저절로 돌므로 함께 셉니다.
 function Add-Plugin([string]$Folder, [string]$Name) {
-    $own = @{ name = $Name; hooks = @('hooks\hooks.json'); servers = @('.mcp.json') }
+    $own = @{ name = $Name; hooks = @('hooks\hooks.json'); servers = @('.mcp.json'); remote = @() }
     Read-Settings (Join-Path $Folder '.claude-plugin\plugin.json') ('HOOKS', 'MCP') {
         param($text)
         $map = ConvertTo-Map $text
@@ -270,13 +270,13 @@ function Add-Plugin([string]$Folder, [string]$Name) {
         # 계정에서 내려온 것은 폴더 이름이 번호입니다. 부르는 이름은 plugin.json에 있습니다.
         if (-not $own.name) { $own.name = [string](Get-Value $map 'name') }
         # 바로 적었거나, 적어 둔 파일의 이름입니다.
-        foreach ($v in @(Get-Value $map 'hooks')) { if ($v -is [string]) { $own.hooks += $v } else { Read-PluginHooks $v } }
-        foreach ($v in @(Get-Value $map 'mcpServers')) { if ($v -is [string]) { $own.servers += $v } else { Read-Servers $v } }
+        foreach ($v in @(Get-Value $map 'hooks')) { if ($v -match '^https?://') { $own.remote += 'HOOKS' } elseif ($v -is [string]) { $own.hooks += $v } else { Read-PluginHooks $v } }
+        foreach ($v in @(Get-Value $map 'mcpServers')) { if ($v -match '^https?://') { $own.remote += 'MCP' } elseif ($v -is [string]) { $own.servers += $v } else { Read-Servers $v } }
     }
-    foreach ($file in ($own.hooks | ForEach-Object { [IO.Path]::GetFullPath((Join-Path $Folder $_)) } | Select-Object -Unique)) {
+    foreach ($file in (Get-PluginFiles $Folder $own.hooks 'HOOKS')) {
         Read-Settings $file ('HOOKS') { param($text) Read-PluginHooks (ConvertTo-Map $text) }
     }
-    foreach ($file in ($own.servers | ForEach-Object { [IO.Path]::GetFullPath((Join-Path $Folder $_)) } | Select-Object -Unique)) {
+    foreach ($file in (Get-PluginFiles $Folder $own.servers 'MCP')) {
         Read-Settings $file ('MCP') {
             param($text)
             $map = ConvertTo-Map $text
@@ -284,7 +284,18 @@ function Add-Plugin([string]$Folder, [string]$Name) {
             if ($null -ne $inner) { Read-Servers $inner } else { Read-Servers $map }
         }
     }
+    # 주소에서 받아 오는 것. 열어 보지 않고 있다는 것만 적습니다.
+    foreach ($item in $own.remote) {
+        $Found[$item].count++
+        Add-Reason $item $(if ($item -eq 'MCP') { 'REMOTE_CONNECTION' } else { 'CANNOT_READ' })
+    }
     Add-Skill $Folder $(if ($own.name) { $own.name } else { Split-Path $Folder -Leaf })
+}
+
+# 경로가 될 수 없는 이름 하나 때문에 점검 전체가 멈추지 않게 합니다.
+function Get-PluginFiles([string]$Folder, [string[]]$Names, [string]$Item) {
+    $files = foreach ($n in $Names) { try { [IO.Path]::GetFullPath((Join-Path $Folder $n)) } catch { Add-Reason $Item 'CANNOT_READ' } }
+    return @($files | Select-Object -Unique)
 }
 
 function Read-PluginHooks($Map) {

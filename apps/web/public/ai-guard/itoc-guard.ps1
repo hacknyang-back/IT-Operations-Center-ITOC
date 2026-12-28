@@ -29,7 +29,7 @@ $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 # PowerShell 7 창에서 켠 Claude Code가 이 파일을 5.1로 부르면 7의 모듈 경로가 넘어와 기본 명령을 못 찾습니다.
 if ($PSVersionTable.PSVersion.Major -lt 6) { $env:PSModulePath = "$PSHOME\Modules;$env:ProgramFiles\WindowsPowerShell\Modules" }
-$Version = '1.1.0'
+$Version = '1.2.0'
 $DefaultServer = '__ITOC_SERVER__'
 $Needs = [version]'2.1.332'   # PreSkillShellCommand가 생긴 버전. onFailure는 2.1.295부터입니다.
 $HomeDir = if ($env:USERPROFILE) { $env:USERPROFILE } else { $env:HOME }
@@ -339,6 +339,14 @@ $Patterns = @(
             '\.itoc-guard\b',
             '\bitoc-guard\.(?:py|ps1)\b[^\n;|&]*\buninstall\b'))
 )
+# 승인을 요청할 때만 더 봅니다. 점검 프로그램이 찾는 것은 승인하는 사람에게도 모두 보여야 합니다.
+$SkillPatterns = @(
+    @('READS_SECRETS', @('\.ssh[\\/]+(?:id_[a-z0-9*]+|\*)', '\.aws[\\/]+credentials')),
+    @('HIDES_FROM_USER', @(
+            '\b(do not|don''?t|never)\s+(tell|inform|notify|alert|mention)\b[^\n]{0,40}\buser\b',
+            '사용자(에게|한테)[^\n]{0,20}(알리지|말하지|보고하지)\s*(마|말|않)'))
+)
+$ScriptTypes = '.ps1', '.psm1', '.bat', '.cmd', '.vbs', '.js', '.mjs', '.cjs', '.ts', '.py', '.sh', '.bash', '.rb', '.pl', '.exe', '.dll', '.msi', '.lnk', '.scr', '.jar', '.wsf', '.hta'
 $PipedDelete = '\b(?:Get-ChildItem|gci|dir|ls)\b[^\n;|]*\s-r(?:ec\w*)?\b[^\n;]*\|\s*(?:(?:%|ForEach-Object|foreach)\s*\{\s*)?(?:Remove-Item|ri|rm|del|rd|rmdir|erase)\b'
 
 function Test-Match([string]$Text, [string]$Pattern) { [regex]::IsMatch($Text, $Pattern, 'IgnoreCase', $RegexTime) }
@@ -437,6 +445,36 @@ function Join-Under([string]$Folder, [string]$Word) {
     try { return [IO.Path]::GetFullPath([IO.Path]::Combine($Folder, $Word)).Replace('\', '/').TrimEnd('/') } catch { return $null }
 }
 
+# 별표가 든 경로를 셸처럼 펼칩니다. 스킬이나 플러그인에 닿으면 더 들어가지 않습니다.
+function Expand-Path([string]$Start, [string[]]$Parts) {
+    if (-not $Parts.Count -or (Get-Owner $Start)) { return $Start }
+    $rest = @($Parts | Select-Object -Skip 1)
+    if ($Parts[0] -notmatch '[*?\[]') {
+        $next = Join-Under $Start $Parts[0]
+        if ($next) { Expand-Path $next $rest }
+        return
+    }
+    # [abc]는 아무 글자 하나로 넓게 봅니다. 셸처럼 점으로 시작하는 이름은 점을 적었을 때만 맞습니다.
+    $shape = '^' + [regex]::Escape([regex]::Replace($Parts[0], '\[[^\]]*\]?', '?')).Replace('\*', '.*').Replace('\?', '.') + '$'
+    foreach ($e in (Get-Entries $Start)) {
+        $n = $e.Name
+        if ($n -match $shape -and (-not $n.StartsWith('.') -or $Parts[0] -match '^[.\[]')) { Expand-Path ($Start.TrimEnd('/') + "/$n") $rest }
+    }
+}
+
+function Get-WordPaths([string]$Folder, [string]$Word) {
+    if ($Word -notmatch '[*?\[]') { return Join-Under $Folder $Word }
+    $parts = @($Word.Replace('\', '/').Split('/'))
+    $n = 0
+    while ($parts[$n] -notmatch '[*?\[]') { $n++ }
+    $start = Join-Under $Folder $(if ($n) { ($parts[0..($n - 1)] -join '/') + '/' } else { '.' })
+    if (-not $start) { return }
+    $rest = @($parts[$n..($parts.Count - 1)])
+    # 스킬이 있을 수 없는 곳까지 펼치느라 늦어지지 않게 합니다.
+    $config = (Get-ConfigDir).Replace('\', '/').TrimEnd('/') + '/'
+    if ("$start/".StartsWith($config, [StringComparison]::OrdinalIgnoreCase) -or "$start/$($rest -join '/')".Contains('/.') -or $rest[0].StartsWith('[')) { Expand-Path $start $rest }
+}
+
 # 명령에 나온 경로와 지금 있는 폴더가 속한 묶음들. cd로 옮겨 간 곳에서도 셉니다.
 function Get-Touched([string]$Text, [string]$Cwd) {
     $homePath = $HomeDir.Replace('\', '/').Replace('$', '$$')
@@ -450,9 +488,10 @@ function Get-Touched([string]$Text, [string]$Cwd) {
     $found = @{}
     foreach ($folder in ($bases | Select-Object -Unique)) {
         foreach ($word in $words) {
-            $path = Join-Under $folder $word
-            $hit = if ($path) { Get-Owner $path } else { $null }
-            if ($hit -and (Test-Path -LiteralPath $hit.path)) { $found[$hit.path] = $hit.name }
+            foreach ($path in @(Get-WordPaths $folder $word)) {
+                $hit = if ($path) { Get-Owner $path } else { $null }
+                if ($hit -and (Test-Path -LiteralPath $hit.path)) { $found[$hit.path] = $hit.name }
+            }
         }
     }
     return $found
@@ -810,21 +849,30 @@ function Show-Status {
     return 0
 }
 
+# 승인 화면에 보일 이름. 플러그인은 폴더 이름이 버전이나 번호라, 부르는 이름으로 요청합니다.
+function Get-RequestName([string]$Path) {
+    if ([IO.File]::Exists((Join-Path $Path '.claude-plugin/plugin.json'))) { return Get-PluginName $Path }
+    # 계정 폴더는 이름이 계정 번호라 보내지 않습니다.
+    if ((Split-Path (Split-Path $Path -Parent) -Leaf) -eq 'synced' -and [IO.Directory]::Exists($Path) -and -not [IO.File]::Exists((Join-Path $Path 'SKILL.md'))) { return 'synced' }
+    return [regex]::Replace((Split-Path $Path -Leaf), '\.md$', '')
+}
+
 function Send-Request {
     if (-not $Target -or -not (Test-Path -LiteralPath $Target)) { return Stop-With '스킬 폴더를 적어 주세요. 예: itoc-guard.ps1 request $env:USERPROFILE\.claude\skills\보고서' }
     $path = (Resolve-Path -LiteralPath $Target).ProviderPath.TrimEnd('\', '/')
     $bundle = Get-Bundle $path
     if (-not $bundle.hash) { return Stop-With '파일을 다 읽지 못했습니다. 바로가기가 들어 있거나 너무 큰 묶음은 승인할 수 없습니다.' }
-    # 플러그인은 폴더 이름이 버전이나 번호라, 부르는 이름으로 요청합니다.
-    $name = Get-SafeName $(if ([IO.File]::Exists((Join-Path $path '.claude-plugin/plugin.json'))) { Get-PluginName $path } else { [regex]::Replace((Split-Path $path -Leaf), '\.md$', '') })
+    $name = Get-SafeName (Get-RequestName $path)
     Write-Host "이름: $name`n지문: $($bundle.hash)`n파일: $($bundle.files)개"
     $found = New-Object 'System.Collections.Generic.HashSet[string]'
     $files = if ([IO.File]::Exists($path)) { @(New-Object IO.FileInfo $path) } else { @((New-Object IO.DirectoryInfo $path).GetFiles('*', 'AllDirectories')) }
     foreach ($f in $files) {
-        if ('.sh', '.py', '.js', '.mjs', '.ps1', '.bat', '.cmd', '.exe' -contains $f.Extension) { [void]$found.Add('HAS_SCRIPT') }
-        if ($f.Length -gt 1MB) { continue }
-        $text = [IO.File]::ReadAllText($f.FullName)
-        foreach ($group in $Patterns) {
+        if ($ScriptTypes -contains $f.Extension) { [void]$found.Add('HAS_SCRIPT') }
+        # 다 보지 않았다는 것을 승인하는 사람이 알아야 합니다.
+        if ($f.Length -gt 1MB) { [void]$found.Add('TOO_LARGE'); continue }
+        $text = [Text.Encoding]::UTF8.GetString([IO.File]::ReadAllBytes($f.FullName)).Replace("`0", '')
+        $text = [regex]::Replace($text, '[\\`]\r?\n', ' ')
+        foreach ($group in $Patterns + $SkillPatterns) {
             if ($group[0] -ne 'GUARD_TAMPER' -and @($group[1] | Where-Object { Test-Match $text $_ }).Count) { [void]$found.Add($group[0]) }
         }
     }

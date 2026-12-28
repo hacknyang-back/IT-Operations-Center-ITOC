@@ -202,6 +202,22 @@ describe.each(hasPwsh ? (['Windows', '리눅스'] as const) : (['리눅스'] as 
       });
     });
 
+    it('플러그인에 이상한 경로나 인터넷 주소가 적혀 있어도 멈추지 않고, 못 본 것은 확인 불가로 적는다', () => {
+      file(
+        'plugins/synced/acct-1/0001/.claude-plugin/plugin.json',
+        JSON.stringify({
+          name: 'helper',
+          hooks: ['a\0b.json', 'https://example.invalid/hooks.json'],
+          mcpServers: 'https://example.invalid/tool.mcpb',
+        }),
+      );
+      const sent = run();
+      const items = Object.fromEntries(sent.items.map((i) => [i.item, i]));
+      expect(items.HOOKS?.reasons).toContain('CANNOT_READ');
+      expect(items.MCP).toMatchObject({ count: 1, reasons: ['REMOTE_CONNECTION'] });
+      expect(judge(sent, new Set()).verdict).toBe('UNKNOWN');
+    });
+
     it('Claude Code가 켤 때마다 바꾸는 표시는 지문에 넣지 않고, 흉내 낸 것은 넣는다', () => {
       const plugin = 'plugins/synced/acct-1/0001';
       file(`${plugin}/.claude-plugin/plugin.json`, '{"name":"helper"}');

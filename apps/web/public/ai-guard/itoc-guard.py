@@ -34,7 +34,7 @@ import urllib.request
 import uuid
 from datetime import datetime, timezone
 
-VERSION = '1.1.0'
+VERSION = '1.2.0'
 SERVER = '__ITOC_SERVER__'
 NEEDS = (2, 1, 332)  # PreSkillShellCommand가 생긴 버전. onFailure는 2.1.295부터다.
 HOME = os.path.expanduser('~')
@@ -279,6 +279,15 @@ PATTERNS = [
     ]),
 ]
 PATTERNS = [(reason, [re.compile(p, re.I) for p in ps]) for reason, ps in PATTERNS]
+# 승인을 요청할 때만 더 본다. 점검 프로그램이 찾는 것은 승인하는 사람에게도 모두 보여야 한다.
+SKILL_PATTERNS = [(reason, [re.compile(p, re.I) for p in ps]) for reason, ps in [
+    ('READS_SECRETS', [r'\.ssh[\\/]+(?:id_[a-z0-9*]+|\*)', r'\.aws[\\/]+credentials']),
+    ('HIDES_FROM_USER', [
+        r"\b(do not|don't|never)\s+(tell|inform|notify|alert|mention)\b[^\n]{0,40}\buser\b",
+        r'사용자(에게|한테)[^\n]{0,20}(알리지|말하지|보고하지)\s*(마|말|않)',
+    ]),
+]]
+SCRIPTS = {'.ps1', '.psm1', '.bat', '.cmd', '.vbs', '.js', '.mjs', '.cjs', '.ts', '.py', '.sh', '.bash', '.rb', '.pl', '.exe', '.dll', '.msi', '.lnk', '.scr', '.jar', '.wsf', '.hta'}
 
 PIPED_DELETE = re.compile(r'\b(?:Get-ChildItem|gci|dir|ls)\b[^\n;|]*\s-r(?:ec\w*)?\b[^\n;]*\|\s*(?:(?:%|ForEach-Object|foreach)\s*\{\s*)?(?:Remove-Item|ri|rm|del|rd|rmdir|erase)\b', re.I)
 
@@ -379,6 +388,18 @@ def owner(path):
     return None
 
 
+def spread(start, parts):
+    """별표가 든 경로를 셸처럼 펼친다. 스킬이나 플러그인에 닿으면 더 들어가지 않는다."""
+    if not parts or owner(start):
+        return [start]
+    if not re.search(r'[*?[]', parts[0]):
+        return spread(os.path.normpath(os.path.join(start, parts[0])).replace(os.sep, '/'), parts[1:])
+    # [abc]는 아무 글자 하나로 넓게 본다. 셸처럼 점으로 시작하는 이름은 점을 적었을 때만 맞는다.
+    shape = re.compile(re.escape(re.sub(r'\[[^\]]*\]?', '?', parts[0])).replace(r'\*', '.*').replace(r'\?', '.'), re.I | re.S)
+    names = [os.path.basename(p) for p in entries(start)]
+    return [q for n in names if shape.fullmatch(n) and n.startswith('.') <= parts[0].startswith(('.', '[')) for q in spread(f'{start.rstrip("/")}/{n}', parts[1:])]
+
+
 def touched(text, cwd):
     """명령에 나온 경로와 지금 있는 폴더가 속한 묶음들. cd로 옮겨 간 곳에서도 센다."""
     home = HOME.replace(os.sep, '/')
@@ -387,13 +408,23 @@ def touched(text, cwd):
     def under(base, word):
         return os.path.normpath(os.path.join(base, word)).replace(os.sep, '/')
 
+    def paths(base, word):
+        parts = word.split('/')
+        n = next((i for i, p in enumerate(parts) if re.search(r'[*?[]', p)), None)
+        if n is None:
+            return [under(base, word)]
+        start = under(base, '/'.join(parts[:n]) + '/' if n else '.')
+        # 스킬이 있을 수 없는 곳까지 펼치느라 늦어지지 않게 한다.
+        near = f'{start}/'.startswith(config_dir().replace(os.sep, '/').rstrip('/') + '/') or '/.' in '/'.join([start, *parts[n:]]) or parts[n].startswith('[')
+        return spread(start, parts[n:]) if near else []
+
     bases = [os.path.abspath(cwd), os.path.realpath(cwd)]
     for m in re.finditer(r'(?:^|[\s;&|({])(?:cd|chdir|pushd|sl|Set-Location|Push-Location)\s+(?:(?:/d|-\w+)\s+)*([^\s;&|(){}]+)', text, re.I):
         bases.append(under(bases[-1], m.group(1)))
     words = set(re.split(r'[\s;&|(){}<>`=,]+', text)) - {''}
     found = {}
     for base in dict.fromkeys(bases):
-        for path in [under(base, '.'), *(under(base, w) for w in words)]:
+        for path in [under(base, '.'), *(p for w in words for p in paths(base, w))]:
             hit = owner(path)
             if hit and os.path.exists(hit[1]):
                 found[hit[1]] = hit[0]
@@ -760,6 +791,15 @@ def status():
     return 0
 
 
+def request_name(path):
+    """승인 화면에 보일 이름. 플러그인은 폴더 이름이 버전이나 번호라, 부르는 이름으로 요청한다."""
+    if os.path.isfile(os.path.join(path, '.claude-plugin', 'plugin.json')):
+        return plugin_name(path)
+    if os.path.basename(os.path.dirname(path)) == 'synced' and os.path.isdir(path) and not os.path.isfile(os.path.join(path, 'SKILL.md')):
+        return 'synced'  # 계정 폴더다. 이름이 계정 번호라 보내지 않는다.
+    return os.path.basename(path)
+
+
 def request(args):
     if not args or not os.path.exists(args[0]):
         return stop('스킬 폴더를 적어 주세요. 예: python3 ~/.itoc-guard/itoc-guard.py request ~/.claude/skills/보고서')
@@ -767,19 +807,21 @@ def request(args):
     digest, files = bundle(path)
     if digest is None:
         return stop('파일을 다 읽지 못했습니다. 바로가기가 들어 있거나 너무 큰 묶음은 승인할 수 없습니다.')
-    # 플러그인은 폴더 이름이 버전이나 번호라, 부르는 이름으로 요청한다.
-    name = plugin_name(path) if os.path.isfile(os.path.join(path, '.claude-plugin', 'plugin.json')) else os.path.basename(path)
+    name = request_name(path)
     print(f'이름: {safe(name)}\n지문: {digest}\n파일: {files}개')
     found = set()
     base = path if os.path.isdir(path) else os.path.dirname(path)
     for here, _, names in os.walk(base) if os.path.isdir(path) else [(base, [], [os.path.basename(path)])]:
         for n in names:
             full = os.path.join(here, n)
-            if os.stat(full).st_mode & 0o111 or os.path.splitext(n)[1].lower() in ('.sh', '.py', '.js', '.mjs', '.ps1', '.bat', '.cmd', '.exe'):
+            if os.stat(full).st_mode & 0o111 or os.path.splitext(n)[1].lower() in SCRIPTS:
                 found.add('HAS_SCRIPT')
+            if os.path.getsize(full) > 1 << 20:
+                found.add('TOO_LARGE')  # 다 보지 않았다는 것을 승인하는 사람이 알아야 한다
+                continue
             with open(full, 'rb') as f:
-                text = f.read(1 << 20).decode('utf-8', 'replace')
-            found |= {r for r, ps in PATTERNS if r != 'GUARD_TAMPER' and any(p.search(text) for p in ps)}
+                text = re.sub(r'[\\`]\r?\n', ' ', f.read().replace(b'\0', b'').decode('utf-8', 'replace'))
+            found |= {r for r, ps in PATTERNS + SKILL_PATTERNS if r != 'GUARD_TAMPER' and any(p.search(text) for p in ps)}
     body = {'name': safe(name.removesuffix('.md')), 'hash': digest, 'fileCount': files, 'reasons': sorted(found), 'note': ' '.join(args[1:])[:200]}
     try:
         got = call(read_json(CONFIG), 'POST', '/skill-requests', body, timeout=10)
