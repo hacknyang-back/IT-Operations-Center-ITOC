@@ -25,14 +25,14 @@ export const Route = createFileRoute('/_app/ai-security/')({
   validateSearch: pcListQuery
     .extend(checkListQuery.pick({ unlinked: true, assetId: true }).shape)
     .extend(skillListQuery.pick({ status: true }).shape)
-    .extend(blockListQuery.pick({ reason: true, deviceId: true }).shape)
+    .extend(blockListQuery.pick({ reason: true, deviceId: true, from: true, to: true }).shape)
     .extend({ view: z.enum(VIEWS).default('pcs') }),
   component: AiSecurity,
 });
 
 function AiSecurity() {
   const { t } = useTranslation('ai');
-  const { view, page, pageSize, status, reason, deviceId } = Route.useSearch();
+  const { view, page, pageSize, status, reason, deviceId, from, to } = Route.useSearch();
   const { user } = Route.useRouteContext();
   const navigate = Route.useNavigate();
   return (
@@ -68,9 +68,12 @@ function AiSecurity() {
       )}
       {view === 'blocks' && (
         <Blocks
-          search={{ page, pageSize, reason, deviceId }}
+          search={{ page, pageSize, reason, deviceId, from, to }}
           onSearch={(next) =>
-            void navigate({ search: { view, reason, deviceId, ...next }, replace: !next.page })
+            void navigate({
+              search: { view, reason, deviceId, from, to, ...next },
+              replace: !next.page,
+            })
           }
         />
       )}

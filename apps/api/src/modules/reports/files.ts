@@ -259,7 +259,7 @@ export async function toReportXlsx(input: ReportFileInput): Promise<Buffer> {
 
 const PDF_DETAIL_ROWS = 300;
 
-const escape = (text: string | number) =>
+export const escape = (text: string | number) =>
   String(text).replaceAll(
     /[&<>"']/g,
     (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c] ?? c,
@@ -267,7 +267,7 @@ const escape = (text: string | number) =>
 
 /** 서버에 한글 글꼴이 없어도 깨지지 않도록 디자인 시스템의 글꼴을 문서에 넣는다. */
 let font: string | undefined;
-const fontData = () =>
+export const fontData = () =>
   (font ??= readFileSync(
     new URL(
       '../../../../../packages/hacknyang-design-system/fonts/PretendardVariable.woff2',
@@ -395,11 +395,13 @@ ${section(
 /** Chromium은 메모리를 많이 쓰므로 한 번에 하나씩만 만든다. */
 let queue: Promise<unknown> = Promise.resolve();
 
-export function toReportPdf(input: ReportFileInput): Promise<Buffer> {
-  const job = queue.then(() => renderPdf(toReportHtml(input)));
+export function queuePdf(html: string): Promise<Buffer> {
+  const job = queue.then(() => renderPdf(html));
   queue = job.catch(() => undefined);
   return job;
 }
+
+export const toReportPdf = (input: ReportFileInput) => queuePdf(toReportHtml(input));
 
 export async function renderPdf(html: string): Promise<Buffer> {
   const browser = await chromium.launch({ chromiumSandbox: true });

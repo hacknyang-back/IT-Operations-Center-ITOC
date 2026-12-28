@@ -48,7 +48,10 @@ const ROUTES: Record<string, { roles: readonly Role[]; urls: (s: Samples) => str
   '/notifications': { roles: STAFF, urls: () => ['/notifications'] },
   '/feedback': { roles: STAFF, urls: () => ['/feedback?view=todo', '/feedback?view=history'] },
   '/seats': { roles: STAFF, urls: () => ['/seats', '/seats?q=없는검색어'] },
-  '/reports': { roles: STAFF, urls: () => ['/reports?from=2026-11-01&to=2026-11-30'] },
+  '/reports': {
+    roles: STAFF,
+    urls: () => ['', '&view=ai'].map((v) => `/reports?from=2026-11-01&to=2026-11-30${v}`),
+  },
   '/assets/': { roles: STAFF, urls: () => ['/assets'] },
   '/assets/$id': { roles: STAFF, urls: (s) => [`/assets/${s.laptop}`, `/assets/${s.switch}`] },
   // 담당자와 팀장에게는 '페이지를 찾을 수 없습니다'가 나와야 한다.

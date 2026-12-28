@@ -62,7 +62,10 @@
     "rows": "행 수",
     "checksum": "SHA-256",
     "currentNote": "미완료와 지연은 기간과 상관없는 지금 값이라 기간 지표와 더하지 않습니다.",
-    "reopen": "이 조건으로 보기"
+    "reopen": "이 조건으로 보기",
+    "views": "보고서 고르기",
+    "work": "업무",
+    "ai": "AI 보안"
   },
   "duplicates": {
     "title": "막힌 중복 IP 등록",

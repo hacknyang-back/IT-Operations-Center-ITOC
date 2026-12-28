@@ -268,6 +268,20 @@ export function Blocks({
             options={devices?.map((d) => [d.id, d.name]) ?? []}
             isName
           />
+          <Field
+            label={t('block.from')}
+            type="date"
+            value={search.from ?? ''}
+            max={search.to}
+            onChange={(e) => onSearch({ from: e.currentTarget.value || undefined })}
+          />
+          <Field
+            label={t('block.to')}
+            type="date"
+            value={search.to ?? ''}
+            min={search.from}
+            onChange={(e) => onSearch({ to: e.currentTarget.value || undefined })}
+          />
         </div>
         <FormError error={error} />
         <div className="hn-table-wrap" aria-busy={isFetching}>

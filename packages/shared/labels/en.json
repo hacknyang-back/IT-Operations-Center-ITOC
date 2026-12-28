@@ -127,7 +127,11 @@
     "ips": "IP usage",
     "ipFree": "Free IPs",
     "ipDuplicates": "Duplicate IPs blocked",
-    "feedbackAnswers": "Answers to colleagues"
+    "feedbackAnswers": "Answers to colleagues",
+    "aiPcs": "PC check status (now)",
+    "aiBlocks": "Blocks by the guard",
+    "aiSkills": "Skill approvals (now)",
+    "aiDevices": "Guarded PCs (now)"
   },
   "metricDefinition": {
     "received": "Requests and internal work created in the period.",
@@ -146,7 +150,11 @@
     "ips": "Addresses in the IP ledger by status. The network itself is not scanned.",
     "ipFree": "Usable addresses in registered subnets minus the addresses in the ledger.",
     "ipDuplicates": "IP or MAC registrations rejected as duplicates in the last 7 days. Duplicates never enter the ledger.",
-    "feedbackAnswers": "Questions from colleagues answered in the period. Credited to the person who answered and never added to completed work"
+    "feedbackAnswers": "Questions from colleagues answered in the period. Credited to the person who answered and never added to completed work",
+    "aiPcs": "Latest check of each desktop and laptop in use in the asset ledger. PCs with no result count as not checked, never as OK",
+    "aiBlocks": "Block records ITOC received in the period. A guard that is off sends nothing",
+    "aiSkills": "Skill bundles currently in that state",
+    "aiDevices": "Developer PCs whose token is not revoked. This does not mean the guard is on right now"
   },
   "report": {
     "title": "IT work report",
@@ -367,5 +375,34 @@
     "UNSIGNED": "Not signed",
     "GONE": "File missing",
     "UNKNOWN": "Unknown"
+  },
+  "aiReport": {
+    "title": "AI security report",
+    "lead": "{{checked}} of {{total}} company PCs were checked in the last 30 days, and {{danger}} are in danger now. The guard blocked {{blocks}} actions in this period.",
+    "pcs": "PC checks (now)",
+    "pcNote": {
+      "DANGER": "Look at these first",
+      "UNKNOWN": "Not fully seen, so not OK",
+      "CAUTION": "Not urgent, but worth a look",
+      "OK": "Nothing found where we looked",
+      "STALE": "Result is over 30 days old",
+      "NONE": "We do not know if these are safe"
+    },
+    "guard": "Blocks and incidents",
+    "blocksNote": "Only blocks that really happened and were reported",
+    "devices": "Developer PCs with the guard",
+    "devicesNote": "Registered PCs, not proof that the guard is on",
+    "tickets": "AI security incidents reported",
+    "ticketsNote": "{{open}} still open (now)",
+    "skills": "Skill approval: {{pending}} waiting, {{approved}} approved (now)",
+    "limits": "What this report cannot tell you",
+    "limitList": {
+      "a": "Whether PCs that were not checked are safe.",
+      "b": "No blocks does not mean safe. A guard that is off sends no records.",
+      "c": "No program stops people from pasting customer lists into web AI. The manual’s rule does.",
+      "d": "The numbers are what PCs sent themselves. ITOC did not scan them remotely."
+    },
+    "unlinked": "{{n}} check results are not yet matched to a PC. They may include danger but are not in the PC counts below.",
+    "unlinkedOpen": "Review"
   }
 }

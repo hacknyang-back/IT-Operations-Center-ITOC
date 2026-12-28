@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { BLOCK_REASONS, PC_STATES } from './ai.ts';
 import { day, id, timestamp } from './common.ts';
 import { ASSET_STATUSES, IP_STATUSES, REPORT_FORMATS, TICKET_KINDS } from './enums.ts';
 import { ticketListItem } from './tickets.ts';
@@ -22,6 +23,10 @@ export const METRICS = [
   'ipFree',
   'ipDuplicates',
   'feedbackAnswers',
+  'aiPcs',
+  'aiBlocks',
+  'aiSkills',
+  'aiDevices',
 ] as const;
 export type MetricName = (typeof METRICS)[number];
 
@@ -166,12 +171,37 @@ export const report = z.object({
 });
 export type Report = z.infer<typeof report>;
 
+/** 보고서의 갈래. 없으면 업무 보고서다. */
+export const REPORT_VIEWS = ['ai'] as const;
+
+/** 대표에게 주는 "AI 보안" 한 장. 기간은 막은 기록과 요청에만 걸리고 나머지는 지금 값이다. */
+export const aiReportQuery = z.object({ from: day, to: day }).refine(validPeriod);
+export const aiReport = z.object({
+  from: day,
+  to: day,
+  computedAt: timestamp,
+  excludesSensitive: z.boolean(),
+  pcTotal: z.int(),
+  /** 어느 PC인지 확인하지 못해 PC 상태에 넣지 못한 결과의 수 */
+  unlinked: z.int(),
+  /** 지금 PC 상태. 모두 더하면 pcTotal이다. */
+  pcs: z.record(z.enum(PC_STATES), metric),
+  blocks: metric,
+  blocksByReason: z.array(z.object({ reason: z.enum(BLOCK_REASONS), count: metric })),
+  tickets: metric,
+  ticketsOpen: metric,
+  skillsPending: metric,
+  skillsApproved: metric,
+  devices: metric,
+});
+export type AiReport = z.infer<typeof aiReport>;
+
 export const reportExport = z.object({
   id: z.int(),
   createdAt: timestamp,
   requestedByName: z.string(),
   format: z.enum(REPORT_FORMATS),
-  params: reportFilter,
+  params: reportFilter.extend({ view: z.enum(REPORT_VIEWS).optional() }),
   rowCount: z.int().nullable(),
   checksum: z.string().nullable(),
 });

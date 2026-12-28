@@ -1,4 +1,5 @@
 import {
+  aiReport,
   dashboard,
   type Metric,
   report,
@@ -330,5 +331,28 @@ describe('보고서 파일', () => {
     expect(log?.after).toMatchObject({ format: 'pdf', checksum: history.items[0]?.checksum });
     // 담당자에게는 다른 사람의 출력 이력이 보이지 않는다.
     expect((await get('/reports/exports', 'AGENT')).json().total).toBe(0);
+  }, 60_000);
+
+  it('대표용 AI 보안 한 장: 결과 없는 PC를 정상으로 세지 않고, 숫자와 근거 목록이 같다', async () => {
+    const res = await get(`/reports/ai-security?from=${daysAgo(6)}&to=${today}`);
+    expect(res.statusCode, res.body).toBe(200);
+    const page = aiReport.parse(res.json());
+    // 예시 데이터에는 점검 결과가 없다.
+    expect(page.pcTotal).toBeGreaterThan(0);
+    expect(page.pcs.NONE.value).toBe(page.pcTotal);
+    expect(page.pcs.OK.value).toBe(0);
+    expect(page.blocks.value).toBe(0);
+    const [path, query] = page.pcs.NONE.sourceListUrl.split('?');
+    expect(path).toBe('/ai-security');
+    const list = await get(`/ai/pcs?${query}`);
+    expect(list.json().total).toBe(page.pcTotal);
+
+    const pdf = await get(`/reports/ai-security/export?from=${daysAgo(6)}&to=${today}`);
+    expect(pdf.rawPayload.subarray(0, 5).toString()).toBe('%PDF-');
+    // 한 장이어야 한다.
+    expect(pdf.rawPayload.toString('latin1').match(/\/Type\s*\/Page\b/g)).toHaveLength(1);
+    const history = listOf(reportExport).parse((await get('/reports/exports')).json());
+    expect(history.items[0]?.params).toMatchObject({ view: 'ai', to: today });
+    expect((await get(`/reports/ai-security?from=${today}&to=${daysAgo(6)}`)).statusCode).toBe(400);
   }, 60_000);
 });

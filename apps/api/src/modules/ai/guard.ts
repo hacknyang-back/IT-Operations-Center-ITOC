@@ -8,6 +8,7 @@ import { aiBlocks, aiDevices, assets } from '../../db/schema.ts';
 import { writeAudit } from '../../lib/audit.ts';
 import { AppError } from '../../lib/errors.ts';
 import { hashToken, requireSession } from '../../plugins/auth.ts';
+import { inDays } from '../tickets/filter.ts';
 
 export function createDevice(
   db: Db,
@@ -99,11 +100,15 @@ export async function saveBlocks(db: Db, deviceId: number, body: BlockReport) {
   await markSeen(db, deviceId, body.guardVersion);
 }
 
-export async function listBlocks(db: Db, query: BlockListQuery) {
-  const where = and(
+export const blockConditions = (query: Partial<BlockListQuery>) =>
+  and(
     query.reason ? eq(aiBlocks.reason, query.reason) : undefined,
     query.deviceId ? eq(aiBlocks.deviceId, query.deviceId) : undefined,
+    inDays(aiBlocks.receivedAt, query.from, query.to),
   );
+
+export async function listBlocks(db: Db, query: BlockListQuery) {
+  const where = blockConditions(query);
   const items = await db
     .select({
       id: aiBlocks.id,

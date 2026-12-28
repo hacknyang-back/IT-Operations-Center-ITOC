@@ -1,4 +1,5 @@
 import {
+  aiReport,
   dashboard,
   ipDuplicate,
   listOf,
@@ -24,6 +25,13 @@ export const reportPreviewQuery = (filter: ReportFilter) =>
   queryOptions({
     queryKey: ['report', filter],
     queryFn: () => apiGet(`/api/reports?${toQuery(filter)}`, report),
+    placeholderData: keepPreviousData,
+  });
+
+export const aiReportPreviewQuery = (period: { from: string; to: string }) =>
+  queryOptions({
+    queryKey: ['report', 'ai', period],
+    queryFn: () => apiGet(`/api/reports/ai-security?${toQuery(period)}`, aiReport),
     placeholderData: keepPreviousData,
   });
 

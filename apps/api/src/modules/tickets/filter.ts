@@ -1,6 +1,12 @@
 import { type CurrentUser, OPEN_STATUSES, type TicketFilter, WORKING_STATUSES } from '@itoc/shared';
 import { and, eq, gt, inArray, isNull, lt, or, type SQL, sql } from 'drizzle-orm';
-import { ticketAssets, type ticketFeedback, tickets, workLogs } from '../../db/schema.ts';
+import {
+  type aiBlocks,
+  ticketAssets,
+  type ticketFeedback,
+  tickets,
+  workLogs,
+} from '../../db/schema.ts';
 
 /**
  * 이 IT팀 사용자가 볼 수 있는 요청. 목록·상세·첨부·집계가 모두 이 조건을 쓴다.
@@ -24,7 +30,8 @@ export const isOverdue = () => and(isOpenTicket(), lt(tickets.dueAt, sql`now()`)
 
 /** 서울 날짜 구간. to는 그날 끝까지 포함한다. */
 export const inDays = (
-  column: SQL | typeof tickets.createdAt | typeof ticketFeedback.answeredAt,
+  column:
+    SQL | typeof tickets.createdAt | typeof ticketFeedback.answeredAt | typeof aiBlocks.receivedAt,
   from?: string,
   to?: string,
 ) =>

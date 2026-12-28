@@ -187,7 +187,9 @@
     "tool": "Tool",
     "badge": "Blocked",
     "none": "No blocks recorded.",
-    "noneHint": "There was nothing to block, the guard is off, or the records have not arrived yet."
+    "noneHint": "There was nothing to block, the guard is off, or the records have not arrived yet.",
+    "from": "Received from",
+    "to": "Received to"
   },
   "device": {
     "lead": "Register the developer PCs that will run the guard. Each PC has its own token, shown only once.",

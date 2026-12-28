@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { flag, id, line, listOf, optionalLine, paging, timestamp, version } from './common.ts';
+import { day, flag, id, line, listOf, optionalLine, paging, timestamp, version } from './common.ts';
 
 /**
  * AI 보안. 막는 일은 PC가 하고 ITOC는 승인 목록을 주고 기록을 받아 보여 준다.
@@ -451,6 +451,9 @@ export const decideSkillRequest = z.object({
 export const blockListQuery = paging.extend({
   reason: z.enum(BLOCK_REASONS).optional(),
   deviceId: id.optional(),
+  /** ITOC가 받은 날. PC의 시계는 틀릴 수 있다. */
+  from: day.optional(),
+  to: day.optional(),
 });
 export type BlockListQuery = z.infer<typeof blockListQuery>;
 export const blockRow = z.object({

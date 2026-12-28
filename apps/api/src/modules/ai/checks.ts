@@ -300,7 +300,10 @@ const latest = (db: Pick<Db, 'selectDistinctOn'>) =>
     .orderBy(aiChecks.assetId, desc(aiChecks.createdAt), desc(aiChecks.id))
     .as('latest');
 
-export async function listPcs(db: Db, query: PcListQuery) {
+export async function listPcs(
+  db: Pick<Db, 'select' | 'selectDistinctOn' | '$count'>,
+  query: PcListQuery,
+) {
   const last = latest(db);
   const state = sql<(typeof PC_STATES)[number]>`CASE
     WHEN ${last.checkId} IS NULL THEN 'NONE'
