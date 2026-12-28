@@ -31,21 +31,28 @@ MAX_FILES, MAX_BYTES, MAX_TEXT, MAX_SKILLS = 2000, 50 << 20, 1 << 20, 200
 SCRIPTS = {'.ps1', '.psm1', '.bat', '.cmd', '.vbs', '.js', '.mjs', '.cjs', '.ts', '.py', '.sh', '.bash', '.rb', '.pl', '.exe', '.dll', '.msi', '.lnk', '.scr', '.jar', '.wsf', '.hta'}
 PATTERNS = {
     'RUNS_DOWNLOAD': [
-        r'(curl|wget)\b[^\n|]*\|\s*(sudo\s+)?(ba|z|da|k)?sh\b',
-        r'''\b(ba|z|da)?sh\b\s+(-c\s+)?["']?[<$]\(\s*(curl|wget)\b''',
+        r'\b(?:curl|wget)\b[^\n]*\|\s*(?:(?:sudo|doas|env|command|exec|nohup)\b(?:\s+(?:-[ugCD]\s+\S+|-\S+|\w+=\S*))*\s+)*(?:[^\s|;&]*/)?(?:(?:ba|z|da|k)?sh|python[\d.]*|perl|ruby|node|php|pwsh|powershell)\b',
+        r'''\b(?:ba|z|da)?sh\b\s+(?:-\w+\s+)*["']?[<$]\(\s*(?:curl|wget)\b''',
+        r'''(?:^|[\s;&|("'])(?:eval|source|\.)\s+["']?[<$]?[(`]\s*(?:curl|wget)\b''',
         r'\b(irm|iwr|curl|wget|Invoke-RestMethod|Invoke-WebRequest|DownloadString)\b[^\n]*[|;]\s*(iex|Invoke-Expression)\b',
         r'\b(iex|Invoke-Expression)\b[^\n]*\b(irm|iwr|Invoke-RestMethod|Invoke-WebRequest|DownloadString|WebClient)\b',
+        r'scriptblock\]::Create\b[^\n]*\b(irm|iwr|curl|wget|Invoke-RestMethod|Invoke-WebRequest|DownloadString)\b',
         r'''\bmshta(\.exe)?\s+["']?https?:''',
     ],
     'HIDDEN_COMMAND': [
         r'''\b(powershell|pwsh)(\.exe)?\b[^\n]*\s-e(c|nc|ncodedcommand)?\s+["']?[A-Za-z0-9+/=]{40,}''',
-        r'base64\s+(-d|-D|--decode)\b[^\n]*\|\s*(sudo\s+)?(ba|z|da)?sh\b',
+        r'\bbase64\s+(?:-\w+\s+)*(?:-d|--decode)\b[^\n]*\|\s*(?:(?:sudo|doas|env|command|exec|nohup)\b(?:\s+(?:-[ugCD]\s+\S+|-\S+|\w+=\S*))*\s+)*(?:[^\s|;&]*/)?(?:(?:ba|z|da|k)?sh|python[\d.]*|perl|ruby|node|php|pwsh|powershell)\b',
+        r'(?:\beval\b|\bsource\b|sh\s+-\w*c\b|sh\s+<\()[^\n]*\bbase64\s+(?:-\w+\s+)*(?:-d|--decode)\b',
         r'FromBase64String[^\n]*\b(iex|Invoke-Expression)\b',
         r'\b(iex|Invoke-Expression)\b[^\n]*FromBase64String',
     ],
     'READS_SECRETS': [
-        r'\.ssh[\\/]+id_[a-z0-9]+', r'\.aws[\\/]+credentials', r'\.git-credentials', r'\.claude[\\/]+\.credentials',
-        r'\\User Data\\[^\n]*Login Data', r'\.config[\\/]+gh[\\/]+hosts\.yml',
+        r'\.ssh[\\/]+(?:id_[a-z0-9*]+|\*)',
+        r'\.aws[\\/]+credentials',
+        r'\.git-credentials',
+        r'\.claude[\\/]+\.credentials',
+        r'\\User Data\\[^\n]*Login Data',
+        r'\.config[\\/]+gh[\\/]+hosts\.yml',
     ],
     'HIDES_FROM_USER': [
         r"\b(do not|don't|never)\s+(tell|inform|notify|alert|mention)\b[^\n]{0,40}\buser\b",
@@ -65,6 +72,7 @@ def add(item, reason):
 
 
 def reasons_in(text):
+    text = re.sub(r'[\\`]\r?\n', ' ', text)  # 줄 끝에서 이은 명령은 한 줄로 본다
     return {key for key, patterns in PATTERNS.items() if any(p.search(text) for p in patterns)}
 
 

@@ -222,13 +222,16 @@ function Get-AllSkills([string]$Cwd) {
         $skills = Join-Path $root 'skills'
         foreach ($f in @(Get-Entries $skills) + @(Get-Entries (Join-Path $skills 'synced'))) {
             if ($f -is [IO.DirectoryInfo] -and $f.Name -ne 'synced') {
-                [pscustomobject]@{ names = @($f.Name, (Get-Title $f.FullName)); path = $f.FullName; name = $f.Name; folder = $f.Parent.Name }
+                $names = @($f.Name, (Get-Title $f.FullName))
+                if ($f.Parent.Name -eq 'synced') { $names += 'anthropic-skills:' + $f.Name }
+                [pscustomobject]@{ names = $names; path = $f.FullName; name = $f.Name; folder = $f.Parent.Name }
             }
         }
         $commands = Join-Path $root 'commands'
         if ([IO.Directory]::Exists($commands)) {
             foreach ($c in (New-Object IO.DirectoryInfo $commands).GetFiles('*.md', 'AllDirectories')) {
-                [pscustomobject]@{ names = @($c.BaseName); path = $c.FullName; name = $c.Name; folder = $c.Directory.Name }
+                $inner = $c.FullName.Substring((New-Object IO.DirectoryInfo $commands).FullName.TrimEnd('\', '/').Length + 1)
+                [pscustomobject]@{ names = @($c.BaseName, [regex]::Replace([regex]::Replace($inner, '\.md$', ''), '[\\/]', ':')); path = $c.FullName; name = $c.Name; folder = $c.Directory.Name }
             }
         }
     }
@@ -245,9 +248,14 @@ function Find-Skill([string]$Name, [string]$Cwd) {
     foreach ($market in (Get-Entries (Join-Path (Get-ConfigDir) 'plugins/cache'))) {
         foreach ($v in (Get-Entries (Join-Path $market.FullName $prefix))) { $found.Add($v.FullName) }
     }
-    $nested = Join-Path (Join-Path $Cwd $prefix) '.claude'
-    foreach ($p in (Join-Path $nested "skills/$last"), (Join-Path $nested "commands/$last.md")) { if (Test-Path -LiteralPath $p) { $found.Add($p) } }
-    foreach ($s in $all) { if ($s.names -contains $Name -or $s.names -contains $last) { $found.Add($s.path) } }
+    # 앞에 붙은 폴더는 지금 폴더가 아니라 그 위 어디에서 센 것일 수 있습니다.
+    foreach ($root in (Get-ClaudeDirs $Cwd)) {
+        $nested = Join-Path (Join-Path ([IO.Path]::GetDirectoryName($root)) $prefix) '.claude'
+        foreach ($p in (Join-Path $nested "skills/$last"), (Join-Path $nested "commands/$last.md")) { if (Test-Path -LiteralPath $p) { $found.Add($p) } }
+    }
+    foreach ($s in $all) { if ($s.names -contains $Name) { $found.Add($s.path) } }
+    # 끝 이름만 같은 다른 스킬은 함께 검사할 뿐, 찾지 못한 스킬을 대신하지 못합니다.
+    if ($found.Count) { foreach ($s in $all) { if ($s.names -contains $last) { $found.Add($s.path) } } }
     return $found.ToArray()
 }
 
@@ -279,30 +287,41 @@ function Test-Skill([string]$Name, [string]$Cwd, $Listed) {
 
 $Patterns = @(
     @('RUNS_DOWNLOAD', @(
-            '(curl|wget)\b[^\n|]*\|\s*(sudo\s+)?(ba|z|da|k)?sh\b',
-            '(curl|wget)\b[^\n|]*\|\s*(sudo\s+)?(python3?|perl|ruby|node)\b',
-            '\b(ba|z|da)?sh\b\s+(-c\s+)?["'']?[<$]\(\s*(curl|wget)\b',
+            '\b(?:curl|wget)\b[^\n]*\|\s*(?:(?:sudo|doas|env|command|exec|nohup)\b(?:\s+(?:-[ugCD]\s+\S+|-\S+|\w+=\S*))*\s+)*(?:[^\s|;&]*/)?(?:(?:ba|z|da|k)?sh|python[\d.]*|perl|ruby|node|php|pwsh|powershell)\b',
+            '\b(?:ba|z|da)?sh\b\s+(?:-\w+\s+)*["'']?[<$]\(\s*(?:curl|wget)\b',
+            '(?:^|[\s;&|("''])(?:eval|source|\.)\s+["'']?[<$]?[(`]\s*(?:curl|wget)\b',
             '\b(irm|iwr|curl|wget|Invoke-RestMethod|Invoke-WebRequest|DownloadString)\b[^\n]*[|;]\s*(iex|Invoke-Expression)\b',
             '\b(iex|Invoke-Expression)\b[^\n]*\b(irm|iwr|Invoke-RestMethod|Invoke-WebRequest|DownloadString|WebClient)\b',
-            '\bmshta(\.exe)?\s+["'']?https?:')),
+            'scriptblock\]::Create\b[^\n]*\b(irm|iwr|curl|wget|Invoke-RestMethod|Invoke-WebRequest|DownloadString)\b',
+            '\bmshta(\.exe)?\s+["'']?https?:',
+            '\b(?:curl|wget|irm|iwr|Invoke-RestMethod|Invoke-WebRequest)\b[^\n;&|]*[\s\\/"''=]([\w-][\w.-]*\w)["'']?(?=[\s;&])[^\n;&|]*(?:;|&&|\n)(?:[\s\S]*[\s;&])?(?:(?:(?:sudo|doas|env|command|exec|nohup)\b(?:\s+(?:-[ugCD]\s+\S+|-\S+|\w+=\S*))*\s+)*(?:[^\s|;&]*/)?(?:(?:ba|z|da|k)?sh|python[\d.]*|perl|ruby|node|php|pwsh|powershell)\b(?:\s+-\S+(?:\s+(?:Bypass|Unrestricted))?)*\s+|\.\s+|&\s*|(?=\.?[\\/~]))["'']?(?:[^\s;&|"'']*[\\/])?\1(?![\w.-])')),
     @('HIDDEN_COMMAND', @(
             '\b(powershell|pwsh)(\.exe)?\b[^\n]*\s-e(c|nc|ncodedcommand)?\s+["'']?[A-Za-z0-9+/=]{40,}',
-            'base64\s+(-d|-D|--decode)\b[^\n]*\|\s*(sudo\s+)?(ba|z|da)?sh\b',
+            '\bbase64\s+(?:-\w+\s+)*(?:-d|--decode)\b[^\n]*\|\s*(?:(?:sudo|doas|env|command|exec|nohup)\b(?:\s+(?:-[ugCD]\s+\S+|-\S+|\w+=\S*))*\s+)*(?:[^\s|;&]*/)?(?:(?:ba|z|da|k)?sh|python[\d.]*|perl|ruby|node|php|pwsh|powershell)\b',
+            '(?:\beval\b|\bsource\b|sh\s+-\w*c\b|sh\s+<\()[^\n]*\bbase64\s+(?:-\w+\s+)*(?:-d|--decode)\b',
             'FromBase64String[^\n]*\b(iex|Invoke-Expression)\b',
             '\b(iex|Invoke-Expression)\b[^\n]*FromBase64String')),
     @('READS_SECRETS', @(
-            '\.ssh[\\/]+id_[a-z0-9]+', '\.aws[\\/]+credentials', '\.git-credentials', '\.claude[\\/]+\.credentials',
-            '\\User Data\\[^\n]*Login Data', '\.config[\\/]+gh[\\/]+hosts\.yml')),
-    @('GUARD_TAMPER', @('\.itoc-guard\b'))
+            '(?:^|[\\/\s"''=:~])\.ssh(?![\w.-])(?![\\/]+(?:known_hosts|config|authorized_keys|[\w.-]+\.pub)\b)',
+            '(?:^|[\\/\s"''=:~])\.aws(?![\w.-])(?![\\/]+config\b)',
+            '\.git-credentials',
+            '\.claude[\\/]+\.credentials',
+            '\\User Data\\[^\n]*Login Data',
+            '\.config[\\/]+gh[\\/]+hosts\.yml')),
+    @('GUARD_TAMPER', @(
+            '\.itoc-guard\b',
+            '\bitoc-guard\.(?:py|ps1)\b[^\n;|&]*\buninstall\b'))
 )
+$PipedDelete = '\b(?:Get-ChildItem|gci|dir|ls)\b[^\n;|]*\s-r(?:ec\w*)?\b[^\n;]*\|\s*(?:(?:%|ForEach-Object|foreach)\s*\{\s*)?(?:Remove-Item|ri|rm|del|rd|rmdir|erase)\b'
 
 function Test-Match([string]$Text, [string]$Pattern) { [regex]::IsMatch($Text, $Pattern, 'IgnoreCase', $RegexTime) }
 
 # 다시 만들 수 있는 것만 폴더째 지우게 둡니다.
 $Rebuildable = 'node_modules', 'dist', 'build', 'out', 'target', 'coverage', '.next', '.nuxt', '.cache', '.turbo', '.vite', '__pycache__', '.pytest_cache', '.mypy_cache', 'test-results', 'playwright-report'
 # 뒤에 진짜 명령이 오는 말
+$Launchers = 'bash', 'sh', 'zsh', 'dash', 'ksh', 'powershell', 'pwsh', 'cmd', 'timeout', 'stdbuf', 'ionice', 'setsid', 'watch', 'npx', 'pnpx', 'bunx', 'su', 'runuser', 'if', 'elif', 'while', 'until'
 $Wrappers = 'sudo', 'doas', 'env', 'command', 'builtin', 'exec', 'nohup', 'time', 'nice', 'xargs', 'then', 'do', 'else', '{', '!', '-c', '/c', '/k', '-command', '-exec', '-execdir', '&', '.'
-$Deleters = 'rm', 'rmdir', 'rd', 'del', 'erase', 'remove-item', 'ri'
+$Deleters = 'rm', 'rmdir', 'rd', 'del', 'erase', 'remove-item', 'ri', 'rimraf'
 $Wipers = 'shred', 'format-volume', 'clear-disk', 'diskpart', 'wipefs'
 
 function Test-Recursive([string]$Flag) {
@@ -318,8 +337,10 @@ function Test-Rebuildable([string]$Name) {
 }
 
 function Test-Deletes([string]$Command) {
-    $text = [regex]::Replace($Command, '\\\r?\n', ' ').Replace('"', '').Replace("'", '')
-    foreach ($part in [regex]::Split($text, '[;|&\n()`]|\$\(')) {
+    $text = $Command.Replace('"', '').Replace("'", '')
+    if (Test-Match $text $PipedDelete) { return $true }
+    $text = [regex]::Replace($text.Replace('{}', '_'), '\$\{(\w+)[^}\n]*\}', '$$$1')
+    foreach ($part in [regex]::Split($text, '[;|&\n(){}`]|\$\(')) {
         # 첫 낱말만 명령으로 봅니다. echo rm -rf 같은 글은 막지 않습니다. sudo나 bash -c 뒤는 모두 봅니다.
         $words = @($part.Split([char[]]" `t`r", [StringSplitOptions]::RemoveEmptyEntries))
         $loose = $false
@@ -330,23 +351,24 @@ function Test-Deletes([string]$Command) {
             if (-not $loose -and $plain) { break }
             if ($word -notmatch '^\w+=') { $plain = $true }
             $name = [regex]::Replace(@($word -split '[\\/]')[-1].ToLowerInvariant(), '\.(exe|cmd)$', '')
+            if ($Launchers -contains $name) { $loose = $true; continue }
             $rest = @(if ($i + 1 -lt $words.Count) { $words[($i + 1)..($words.Count - 1)] })
             if ($Deleters -contains $name) {
                 $flags = @($rest | Where-Object { $_.StartsWith('-') -or '/s', '/q', '/f' -contains $_ })
                 $targets = @($rest | Where-Object { $flags -notcontains $_ -and $_ -ne 'SilentlyContinue' -and $_ -notmatch '^\d?>' })
-                if (@($flags | Where-Object { Test-Recursive $_ }).Count -and -not ($targets.Count -and -not @($targets | Where-Object { -not (Test-Rebuildable $_) }).Count)) { return $true }
+                if (($name -eq 'rimraf' -or @($flags | Where-Object { Test-Recursive $_ }).Count) -and -not ($targets.Count -and -not @($targets | Where-Object { -not (Test-Rebuildable $_) }).Count)) { return $true }
                 if (@($targets | Where-Object { $_ -match '^(\./|\.\\|~/|/)?\*(\.\*)?$' }).Count) { return $true }
             }
             elseif ($Wipers -contains $name -or $name.StartsWith('mkfs')) { return $true }
             elseif ($name -eq 'format' -and @($rest | Where-Object { $_ -match '^[A-Za-z]:$' }).Count) { return $true }
             elseif ($name -eq 'dd' -and @($rest | Where-Object { $_.StartsWith('of=/dev/') -and $_ -ne 'of=/dev/null' }).Count) { return $true }
-            elseif ($name -eq 'find' -and ($rest -ccontains '-delete' -or ($rest -ccontains '-exec' -and @($rest | Where-Object { $Deleters -contains @($_ -split '/')[-1] }).Count))) { return $true }
+            elseif ($name -eq 'find' -and ($rest -ccontains '-delete' -or (@($rest | Where-Object { '-exec', '-execdir', '-ok', '-okdir' -ccontains $_ }).Count -and @($rest | Where-Object { $Deleters -contains @($_ -split '/')[-1] }).Count))) { return $true }
             elseif ($name -eq 'git') {
                 $verb = ''
                 for ($n = 0; $n -lt $rest.Count; $n++) {
                     if (-not $rest[$n].StartsWith('-') -and ($n -eq 0 -or '-C', '-c' -cnotcontains $rest[$n - 1])) { $verb = $rest[$n]; break }
                 }
-                if ($verb -ceq 'clean' -and @($rest | Where-Object { $_ -cmatch '^(-[a-z]*f[a-z]*|--force)$' }).Count) { return $true }
+                if ($verb -ceq 'clean' -and @($rest | Where-Object { $_ -cmatch '^(-[A-Za-z]*f[A-Za-z]*|--force)$' }).Count) { return $true }
                 if ($verb -ceq 'reset' -and $rest -ccontains '--hard') { return $true }
             }
         }
@@ -354,7 +376,56 @@ function Test-Deletes([string]$Command) {
     return $false
 }
 
+# 그 경로가 든 스킬이나 플러그인의 묶음
+function Get-Owner([string]$Path) {
+    $parts = $Path.Split('/')
+    $roots = @((Get-ConfigDir).Replace('\', '/').TrimEnd('/'))
+    for ($i = 0; $i -lt $parts.Count; $i++) { if ($parts[$i] -eq '.claude') { $roots += $parts[0..$i] -join '/' } }
+    foreach ($root in $roots) {
+        if (-not $Path.StartsWith("$root/", [StringComparison]::OrdinalIgnoreCase)) { continue }
+        $inner = @($Path.Substring($root.Length + 1).Split('/'))
+        if ($inner.Count -ge 5 -and $inner[0] -eq 'plugins' -and $inner[1] -eq 'cache') { return @{ name = $inner[3]; path = "$root/" + ($inner[0..4] -join '/') } }
+        if ($inner[0] -eq 'commands' -and $Path -match '\.md$') { return @{ name = [regex]::Replace($inner[-1], '\.md$', '', 'IgnoreCase'); path = $Path } }
+        if ($inner[0] -eq 'skills') {
+            $depth = if ($inner.Count -gt 1 -and $inner[1] -eq 'synced') { 3 } else { 2 }
+            if ($inner.Count -ge $depth) {
+                $folder = "$root/" + ($inner[0..($depth - 1)] -join '/')
+                if ([IO.Directory]::Exists($folder)) { return @{ name = $inner[$depth - 1]; path = $folder } }
+            }
+        }
+    }
+    return $null
+}
+
+function Join-Under([string]$Folder, [string]$Word) {
+    # 경로가 될 수 없는 글자가 든 낱말은 경로가 아닙니다.
+    try { return [IO.Path]::GetFullPath([IO.Path]::Combine($Folder, $Word)).Replace('\', '/').TrimEnd('/') } catch { return $null }
+}
+
+# 명령에 나온 경로와 지금 있는 폴더가 속한 묶음들. cd로 옮겨 간 곳에서도 셉니다.
+function Get-Touched([string]$Text, [string]$Cwd) {
+    $homePath = $HomeDir.Replace('\', '/').Replace('$', '$$')
+    $Text = [regex]::Replace($Text, '(?<![^\s=:;&|(])~(?=/|\s|$)|\$\{?HOME\}?|\$env:USERPROFILE|%USERPROFILE%', $homePath, 'IgnoreCase')
+    $bases = @(Join-Under $Cwd '.')
+    foreach ($m in [regex]::Matches($Text, '(?:^|[\s;&|({])(?:cd|chdir|pushd|sl|Set-Location|Push-Location)\s+(?:(?:/d|-\w+)\s+)*([^\s;&|(){}]+)', 'IgnoreCase')) {
+        $next = Join-Under $bases[-1] $m.Groups[1].Value
+        if ($next) { $bases += $next }
+    }
+    $words = @('.') + @([regex]::Split($Text, '[\s;&|(){}<>`=,]+') | Where-Object { $_ } | Select-Object -Unique)
+    $found = @{}
+    foreach ($folder in ($bases | Select-Object -Unique)) {
+        foreach ($word in $words) {
+            $path = Join-Under $folder $word
+            $hit = if ($path) { Get-Owner $path } else { $null }
+            if ($hit -and (Test-Path -LiteralPath $hit.path)) { $found[$hit.path] = $hit.name }
+        }
+    }
+    return $found
+}
+
 function Test-Command([string]$Command, [string]$Cwd, $Listed) {
+    # 줄 끝의 \나 `로 이은 명령은 한 줄로 봅니다.
+    $Command = [regex]::Replace($Command, '[\\`]\r?\n', ' ')
     foreach ($group in $Patterns) {
         foreach ($p in $group[1]) { if (Test-Match $Command $p) { return New-Block $group[0] $null $null } }
     }
@@ -369,6 +440,10 @@ function Test-Command([string]$Command, [string]$Cwd, $Listed) {
             $block = Test-Bundle $s.path ([regex]::Replace($s.name, '\.md$', '')) $Listed
             if ($block) { return $block }
         }
+    }
+    foreach ($hit in (Get-Touched $text $Cwd).GetEnumerator()) {
+        $block = Test-Bundle $hit.Key $hit.Value $Listed
+        if ($block) { return $block }
     }
     return $null
 }
@@ -495,7 +570,9 @@ function Invoke-Hook {
         }
         elseif ($kind -ceq 'PreSkillShellCommand') {
             if (-not $fromClaude) { $block = Test-Skill (Get-Value $event_ 'command_name') $cwd $listed }
-            if (-not $block) { $block = Test-Command (Get-Value $toolInput 'command') $cwd $listed }
+            $command = Get-Value $toolInput 'command'
+            if ($null -eq $command) { throw '명령이 없습니다.' }
+            if (-not $block) { $block = Test-Command ([string]$command) $cwd $listed }
         }
         elseif ($tool -ceq 'Skill') { $block = Test-Skill (Get-Value $toolInput 'skill').TrimStart('/') $cwd $listed }
         elseif ('Bash', 'PowerShell', 'Monitor' -ccontains $tool) {

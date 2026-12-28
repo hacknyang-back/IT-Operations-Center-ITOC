@@ -32,6 +32,7 @@
 | **휴대폰** | IT팀이 자리를 비워도 접수 확인, 배정, 대화, 완료까지 한 손으로 합니다. |
 | **장비 대장** | PC·노트북·프린터·서버·네트워크 장비의 지급, 회수, 이력을 남기고 CSV로 한꺼번에 등록합니다. |
 | **IP·VLAN·서브넷 대장** | 주소 맵과 빈 IP 추천을 제공합니다. 중복 IP와 서브넷 겹침은 데이터베이스가 막습니다. 대장에 등록된 데이터 기준이며 실제 네트워크를 탐지하지 않습니다. |
+| **AI 보안** (v1.3.0, 아직 발행 전) | 직원은 자기 PC의 AI 설정을 점검하고 사고를 신고합니다. 개발자 PC의 문지기는 IT팀이 승인하지 않은 AI 스킬과 폴더째 지우는 명령을 막고, 실제로 막은 것만 ITOC에 기록합니다. [무엇을 못 막는지](docs/AI_SECURITY.md)도 적었습니다. |
 | **대시보드와 보고서** | 모든 숫자에서 근거 목록을 열 수 있고, 같은 계산으로 Excel·CSV·PDF를 만듭니다. |
 | **함께 쓰기** | 같은 장비·IP·요청을 여러 명이 고치면 먼저 저장된 내용을 알려 주고, 모르고 덮어쓰지 않게 합니다. |
 | **권한과 감사 로그** | IT 담당자·팀장·관리자의 권한을 서버에서 검사합니다. 감사 로그는 수정하거나 지울 수 없습니다. |
@@ -92,6 +93,29 @@ flowchart LR
 </p>
 
 예시 데이터로 실행해 찍은 v1.2.0의 실제 화면에서 마스코트 자리만 v1.2.1의 그림으로 바꾼 것입니다. IP는 예시용 사설 대역입니다.
+
+### AI 보안 (v1.3.0)
+
+<table>
+  <tr>
+    <td width="50%" align="center"><img src="docs/images/ai-home.webp" alt="AI 사용 탭. 맨 위에 인터넷을 끊고 전화하라는 안내, 아래에 매뉴얼 보기, 내 PC 점검하기, 사고 신고하기"><br><b>직원의 "AI 사용" 탭</b> — 급한 사람이 먼저</td>
+    <td width="50%" align="center"><img src="docs/images/ai-check-result.webp" alt="점검 결과 화면. 항목마다 정상, 주의, 위험, 확인 불가"><br><b>점검 결과</b> — 못 본 것은 "확인 불가"</td>
+  </tr>
+  <tr>
+    <td width="50%" align="center"><img src="docs/images/ai-security-blocks.webp" alt="문지기가 막은 기록 목록. 까닭, 도구, 스킬 이름, PC"><br><b>막은 기록</b> — 실제로 막은 것만</td>
+    <td width="50%" align="center"><img src="docs/images/ai-report.webp" alt="대표용 AI 보안 보고서 미리보기. PC 점검 상태, 막은 수, 이 보고서로 알 수 없는 것"><br><b>대표용 한 장</b> — 알 수 없는 것도 함께</td>
+  </tr>
+</table>
+
+```mermaid
+flowchart LR
+  E["직원 PC<br>점검 프로그램(읽기만)"] -->|1회용 코드로 결과| I["ITOC"]
+  D["개발자 PC<br>문지기(여기서 막는다)"] -->|막은 기록| I
+  I -->|승인 목록| D
+  T["IT팀"] -->|스킬 승인| I
+```
+
+ITOC는 PC에 명령을 내리지 않고 원격으로 검사하지도 않습니다. 화면은 2026-12-28에 예시 데이터로 찍었습니다. Windows 11에서는 아직 시험하지 않았습니다(NOT RUN).
 
 ## 시스템 구조
 
@@ -209,4 +233,5 @@ Claude CLI로 이어서 개발하기: `cd ~/itoc && claude`를 실행하고 "PRO
 | [설계](docs/DESIGN.md) · [결정 기록](docs/DECISIONS.md) | 데이터 구조, 권한, 지표와 그렇게 정한 이유 |
 | [직접 확인할 것](docs/TO_VERIFY.md) | 자동 시험으로 확인하지 못한 것과 알려진 한계 |
 | [기능 목록](docs/FEATURE_INVENTORY.md) · [편의 기능 표](docs/CONVENIENCE.md) | 기능별 화면·API·테스트, 편의 기능을 넣거나 넣지 않은 까닭 |
+| [AI 보안](docs/AI_SECURITY.md) · [Windows 시험](docs/AI_SECURITY_WINDOWS_TEST.md) · [리눅스 시험](docs/AI_SECURITY_LINUX_TEST.md) | 문지기가 막는 것과 못 막는 것, 따라 하는 시험 순서 |
 | [변경 기록](CHANGELOG.md) · [프로젝트 상태](PROJECT_STATUS.md) · [개발 기록](DEV_LOG.md) | 릴리스 내용과 개발 과정 |

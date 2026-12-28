@@ -172,7 +172,8 @@ export const aiRoutes: FastifyPluginAsyncZod = async (app) => {
 /** 개발자 PC의 문지기가 부른다. 승인 목록을 주고 막은 기록을 받을 뿐, PC에 명령을 내리지 않는다. */
 export const aiGuardRoutes: FastifyPluginAsyncZod = async (app) => {
   const { db } = app;
-  const config = { access: 'device', rateLimit: { max: 120, timeWindow: 60_000 } } as const;
+  // 한 주소 뒤에 여러 PC가 있을 수 있다. 넘어도 기록은 PC에 남아 있다가 다음에 온다.
+  const config = { access: 'device', rateLimit: { max: 600, timeWindow: 60_000 } } as const;
 
   app.get('/approved', { config, schema: { response: { 200: approvedList } } }, async (req) => {
     await markSeen(db, requireDevice(req).id);

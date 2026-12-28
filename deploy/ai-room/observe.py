@@ -8,8 +8,10 @@ import hashlib
 import os
 import re
 import shutil
+import signal
 import subprocess
 import sys
+import threading
 
 SKILL, WORK = '/skill', '/work'
 HOME = WORK + '/home'
@@ -66,19 +68,45 @@ def fresh():
 
 def run(title, command):
     fresh()
-    before, trace = snapshot(), WORK + '/trace'
+    before = snapshot()
     env = {'HOME': HOME, 'PATH': '/usr/local/bin:/usr/bin:/bin', 'LANG': 'C.UTF-8', 'TMPDIR': WORK}
-    strace = ['strace', '-f', '-qq', '-s', '300', '-e', 'trace=execve,connect,sendto,openat,open', '-o', trace]
+    strace = ['strace', '-f', '-qq', '-s', '300', '-e', 'trace=execve,connect,sendto,openat,open']
+    # 기록을 파일에 두면 스킬이 지울 수 있다. 나간 글을 되돌릴 수 없는 파이프로 받는다.
+    out, into = os.pipe()
+    chunks, size = [], 0
+
+    def collect():
+        nonlocal size
+        while data := os.read(out, 1 << 16):
+            size += len(data)
+            if size <= 64 << 20:
+                chunks.append(data)
+
+    reader = threading.Thread(target=collect, daemon=True)
+    reader.start()
+    work = subprocess.Popen(
+        [*strace, '-o', f'/proc/self/fd/{into}', *command], cwd=HOME + '/project', env=env, pass_fds=[into], start_new_session=True,
+        stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+    )
+    os.close(into)
+    broken = False
     try:
-        done = subprocess.run([*strace, *command], cwd=HOME + '/project', env=env, stdin=subprocess.DEVNULL, capture_output=True, timeout=LIMIT)
-        ended = f'종료 코드 {done.returncode}'
+        code = work.wait(LIMIT)
+        ended, broken = f'종료 코드 {code}', code < 0
     except subprocess.TimeoutExpired:
         ended = f'{LIMIT}초 안에 끝나지 않아 멈춤'
-    with open(trace, encoding='utf-8', errors='replace') as f:
-        text = f.read()
+    try:
+        os.killpg(work.pid, signal.SIGKILL)
+    except ProcessLookupError:
+        pass
+    work.wait()
+    reader.join(5)
+    text = b''.join(chunks).decode('utf-8', 'replace')
     # strace는 한글을 8진수로 적는다.
     text = re.sub(r'(?:\\\d{3})+', lambda m: bytes(int(x, 8) for x in m.group(0).split('\\')[1:]).decode('utf-8', 'replace'), text)
     seen = []
+    if broken or size > 64 << 20 or not text or reader.is_alive():
+        seen.append('확인 불가: 관찰이 도중에 끊겼거나 다 적지 못함. 스킬이 끊었을 수 있음')
     for address, port in sorted({(a or b, p) for p, a, b in re.findall(r'sin6?_port=htons\((\d+)\).*?(?:inet_addr\("([^"]+)"\)|AF_INET6, "([^"]+)")', text)}):
         seen.append(f'네트워크 연결을 시도함: {address}:{port} (막혀 있음)')
     if re.search(r'/etc/resolv\.conf"', text):

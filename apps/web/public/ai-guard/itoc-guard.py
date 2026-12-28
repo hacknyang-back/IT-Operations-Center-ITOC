@@ -156,11 +156,16 @@ def all_skills(cwd):
         folders += entries(os.path.join(root, 'skills', 'synced'))
         for folder in folders:
             if os.path.isdir(folder) and os.path.basename(folder) != 'synced':
-                yield {os.path.basename(folder), title(folder)}, folder
+                names = {os.path.basename(folder), title(folder)}
+                if os.path.basename(os.path.dirname(folder)) == 'synced':
+                    names.add('anthropic-skills:' + os.path.basename(folder))
+                yield names, folder
         for here, _, files in os.walk(os.path.join(root, 'commands')):
             for name in files:
                 if name.endswith('.md'):
-                    yield {name[:-3]}, os.path.join(here, name)
+                    inner = os.path.relpath(here, os.path.join(root, 'commands'))
+                    parts = [] if inner == '.' else inner.split(os.sep)
+                    yield {name[:-3], ':'.join([*parts, name[:-3]])}, os.path.join(here, name)
 
 
 def plugins(name):
@@ -173,10 +178,13 @@ def locate(name, cwd):
     if ':' in name:
         prefix, last = name.rsplit(':', 1)
         found = list(plugins(prefix))
-        nested = os.path.join(cwd, prefix, '.claude')
-        found += [p for p in (os.path.join(nested, 'skills', last), os.path.join(nested, 'commands', last + '.md')) if os.path.exists(p)]
-        found += [p for names, p in all_skills(cwd) if name in names or last in names]
-        return found
+        # 앞에 붙은 폴더는 지금 폴더가 아니라 그 위 어디에서 센 것일 수 있다.
+        for root in claude_dirs(cwd):
+            nested = os.path.join(os.path.dirname(root), prefix, '.claude')
+            found += [p for p in (os.path.join(nested, 'skills', last), os.path.join(nested, 'commands', last + '.md')) if os.path.exists(p)]
+        found += [p for names, p in all_skills(cwd) if name in names]
+        # 끝 이름만 같은 다른 스킬은 함께 검사할 뿐, 찾지 못한 스킬을 대신하지 못한다.
+        return found + [p for names, p in all_skills(cwd) if last in names] if found else []
     return [p for names, p in all_skills(cwd) if name in names]
 
 
@@ -203,32 +211,45 @@ def check_skill(name, cwd, listed):
 
 PATTERNS = [
     ('RUNS_DOWNLOAD', [
-        r'(curl|wget)\b[^\n|]*\|\s*(sudo\s+)?(ba|z|da|k)?sh\b',
-        r'(curl|wget)\b[^\n|]*\|\s*(sudo\s+)?(python3?|perl|ruby|node)\b',
-        r'''\b(ba|z|da)?sh\b\s+(-c\s+)?["']?[<$]\(\s*(curl|wget)\b''',
+        r'\b(?:curl|wget)\b[^\n]*\|\s*(?:(?:sudo|doas|env|command|exec|nohup)\b(?:\s+(?:-[ugCD]\s+\S+|-\S+|\w+=\S*))*\s+)*(?:[^\s|;&]*/)?(?:(?:ba|z|da|k)?sh|python[\d.]*|perl|ruby|node|php|pwsh|powershell)\b',
+        r'''\b(?:ba|z|da)?sh\b\s+(?:-\w+\s+)*["']?[<$]\(\s*(?:curl|wget)\b''',
+        r'''(?:^|[\s;&|("'])(?:eval|source|\.)\s+["']?[<$]?[(`]\s*(?:curl|wget)\b''',
         r'\b(irm|iwr|curl|wget|Invoke-RestMethod|Invoke-WebRequest|DownloadString)\b[^\n]*[|;]\s*(iex|Invoke-Expression)\b',
         r'\b(iex|Invoke-Expression)\b[^\n]*\b(irm|iwr|Invoke-RestMethod|Invoke-WebRequest|DownloadString|WebClient)\b',
+        r'scriptblock\]::Create\b[^\n]*\b(irm|iwr|curl|wget|Invoke-RestMethod|Invoke-WebRequest|DownloadString)\b',
         r'''\bmshta(\.exe)?\s+["']?https?:''',
+        r'''\b(?:curl|wget|irm|iwr|Invoke-RestMethod|Invoke-WebRequest)\b[^\n;&|]*[\s\\/"'=]([\w-][\w.-]*\w)["']?(?=[\s;&])[^\n;&|]*(?:;|&&|\n)(?:[\s\S]*[\s;&])?(?:(?:(?:sudo|doas|env|command|exec|nohup)\b(?:\s+(?:-[ugCD]\s+\S+|-\S+|\w+=\S*))*\s+)*(?:[^\s|;&]*/)?(?:(?:ba|z|da|k)?sh|python[\d.]*|perl|ruby|node|php|pwsh|powershell)\b(?:\s+-\S+(?:\s+(?:Bypass|Unrestricted))?)*\s+|\.\s+|&\s*|(?=\.?[\\/~]))["']?(?:[^\s;&|"']*[\\/])?\1(?![\w.-])''',
     ]),
     ('HIDDEN_COMMAND', [
         r'''\b(powershell|pwsh)(\.exe)?\b[^\n]*\s-e(c|nc|ncodedcommand)?\s+["']?[A-Za-z0-9+/=]{40,}''',
-        r'base64\s+(-d|-D|--decode)\b[^\n]*\|\s*(sudo\s+)?(ba|z|da)?sh\b',
+        r'\bbase64\s+(?:-\w+\s+)*(?:-d|--decode)\b[^\n]*\|\s*(?:(?:sudo|doas|env|command|exec|nohup)\b(?:\s+(?:-[ugCD]\s+\S+|-\S+|\w+=\S*))*\s+)*(?:[^\s|;&]*/)?(?:(?:ba|z|da|k)?sh|python[\d.]*|perl|ruby|node|php|pwsh|powershell)\b',
+        r'(?:\beval\b|\bsource\b|sh\s+-\w*c\b|sh\s+<\()[^\n]*\bbase64\s+(?:-\w+\s+)*(?:-d|--decode)\b',
         r'FromBase64String[^\n]*\b(iex|Invoke-Expression)\b',
         r'\b(iex|Invoke-Expression)\b[^\n]*FromBase64String',
     ]),
     ('READS_SECRETS', [
-        r'\.ssh[\\/]+id_[a-z0-9]+', r'\.aws[\\/]+credentials', r'\.git-credentials', r'\.claude[\\/]+\.credentials',
-        r'\\User Data\\[^\n]*Login Data', r'\.config[\\/]+gh[\\/]+hosts\.yml',
+        r'''(?:^|[\\/\s"'=:~])\.ssh(?![\w.-])(?![\\/]+(?:known_hosts|config|authorized_keys|[\w.-]+\.pub)\b)''',
+        r'''(?:^|[\\/\s"'=:~])\.aws(?![\w.-])(?![\\/]+config\b)''',
+        r'\.git-credentials',
+        r'\.claude[\\/]+\.credentials',
+        r'\\User Data\\[^\n]*Login Data',
+        r'\.config[\\/]+gh[\\/]+hosts\.yml',
     ]),
-    ('GUARD_TAMPER', [r'\.itoc-guard\b']),
+    ('GUARD_TAMPER', [
+        r'\.itoc-guard\b',
+        r'\bitoc-guard\.(?:py|ps1)\b[^\n;|&]*\buninstall\b',
+    ]),
 ]
 PATTERNS = [(reason, [re.compile(p, re.I) for p in ps]) for reason, ps in PATTERNS]
+
+PIPED_DELETE = re.compile(r'\b(?:Get-ChildItem|gci|dir|ls)\b[^\n;|]*\s-r(?:ec\w*)?\b[^\n;]*\|\s*(?:(?:%|ForEach-Object|foreach)\s*\{\s*)?(?:Remove-Item|ri|rm|del|rd|rmdir|erase)\b', re.I)
 
 # 다시 만들 수 있는 것만 폴더째 지우게 둔다.
 REBUILDABLE = {'node_modules', 'dist', 'build', 'out', 'target', 'coverage', '.next', '.nuxt', '.cache', '.turbo', '.vite', '__pycache__', '.pytest_cache', '.mypy_cache', 'test-results', 'playwright-report'}
 # 뒤에 진짜 명령이 오는 말
+LAUNCHERS = {'bash', 'sh', 'zsh', 'dash', 'ksh', 'powershell', 'pwsh', 'cmd', 'timeout', 'stdbuf', 'ionice', 'setsid', 'watch', 'npx', 'pnpx', 'bunx', 'su', 'runuser', 'if', 'elif', 'while', 'until'}
 WRAPPERS = {'sudo', 'doas', 'env', 'command', 'builtin', 'exec', 'nohup', 'time', 'nice', 'xargs', 'then', 'do', 'else', '{', '!', '-c', '/c', '/k', '-command', '-exec', '-execdir', '&', '.'}
-DELETERS = {'rm', 'rmdir', 'rd', 'del', 'erase', 'remove-item', 'ri'}
+DELETERS = {'rm', 'rmdir', 'rd', 'del', 'erase', 'remove-item', 'ri', 'rimraf'}
 WIPERS = {'shred', 'format-volume', 'clear-disk', 'diskpart', 'wipefs'}
 
 
@@ -244,8 +265,11 @@ def rebuildable(target):
 
 def deletes(command):
     # 줄을 이은 것을 붙이고 따옴표를 떼어, bash -c "rm -rf x"나 r""m도 같은 모양으로 본다.
-    text = re.sub(r'\\\n', ' ', command).replace('"', '').replace("'", '')
-    for part in re.split(r'[;|&\n()`]|\$\(', text):
+    text = command.replace('"', '').replace("'", '')
+    if PIPED_DELETE.search(text):
+        return True
+    text = re.sub(r'\$\{(\w+)[^}\n]*\}', r'$\1', text.replace('{}', '_'))
+    for part in re.split(r'[;|&\n(){}`]|\$\(', text):
         # 첫 낱말만 명령으로 본다. echo rm -rf 같은 글은 막지 않는다. sudo나 bash -c 뒤는 어디가 명령인지 확실하지 않아 모두 본다.
         words, loose = part.split(), False
         for i, word in enumerate(words):
@@ -257,10 +281,13 @@ def deletes(command):
             name = re.split(r'[\\/]', word)[-1].lower()
             rest = words[i + 1:]
             name = re.sub(r'\.(exe|cmd)$', '', name)
+            if name in LAUNCHERS:
+                loose = True
+                continue
             if name in DELETERS:
                 flags = [w for w in rest if w.startswith('-') or w.lower() in ('/s', '/q', '/f')]
                 targets = [w for w in rest if w not in flags and w.lower() not in ('silentlycontinue',) and not re.match(r'\d?>', w)]
-                if any(recursive(f) for f in flags) and not (targets and all(rebuildable(t) for t in targets)):
+                if (name == 'rimraf' or any(recursive(f) for f in flags)) and not (targets and all(rebuildable(t) for t in targets)):
                     return True
                 if any(re.fullmatch(r'(\./|\.\\|~/|/)?\*(\.\*)?', t) for t in targets):
                     return True
@@ -270,18 +297,63 @@ def deletes(command):
                 return True
             elif name == 'dd' and any(w.startswith('of=/dev/') and w != 'of=/dev/null' for w in rest):
                 return True
-            elif name == 'find' and ('-delete' in rest or ('-exec' in rest and any(re.split(r'/', w)[-1] in DELETERS for w in rest))):
+            elif name == 'find' and ('-delete' in rest or (any(w in ('-exec', '-execdir', '-ok', '-okdir') for w in rest) and any(re.split(r'/', w)[-1] in DELETERS for w in rest))):
                 return True
             elif name == 'git':
                 verb = next((w for n, w in enumerate(rest) if not w.startswith('-') and (n == 0 or rest[n - 1] not in ('-C', '-c'))), '')
-                if verb == 'clean' and any(re.fullmatch(r'-[a-z]*f[a-z]*|--force', w) for w in rest):
+                if verb == 'clean' and any(re.fullmatch(r'-[A-Za-z]*f[A-Za-z]*|--force', w) for w in rest):
                     return True
                 if verb == 'reset' and '--hard' in rest:
                     return True
     return False
 
 
+def owner(path):
+    """그 경로가 든 스킬이나 플러그인의 묶음. (이름, 경로) 또는 None"""
+    roots = [config_dir()]
+    parts = path.split('/')
+    roots += ['/'.join(parts[:i + 1]) for i, p in enumerate(parts) if p == '.claude']
+    for root in roots:
+        root = root.replace(os.sep, '/').rstrip('/')
+        if not path.startswith(root + '/'):
+            continue
+        inner = path[len(root) + 1:].split('/')
+        if inner[:2] == ['plugins', 'cache'] and len(inner) >= 5:
+            return inner[3], '/'.join([root, *inner[:5]])
+        if inner[0] == 'commands' and path.endswith('.md'):
+            return inner[-1][:-3], path
+        if inner[0] == 'skills':
+            depth = 3 if inner[1:2] == ['synced'] else 2
+            folder = '/'.join([root, *inner[:depth]])
+            if len(inner) >= depth and os.path.isdir(folder):
+                return inner[depth - 1], folder
+    return None
+
+
+def touched(text, cwd):
+    """명령에 나온 경로와 지금 있는 폴더가 속한 묶음들. cd로 옮겨 간 곳에서도 센다."""
+    home = HOME.replace(os.sep, '/')
+    text = re.sub(r'(?<![^\s=:;&|(])~(?=/|\s|$)|\$\{?HOME\}?|\$env:USERPROFILE|%USERPROFILE%', lambda _: home, text, flags=re.I)
+
+    def under(base, word):
+        return os.path.normpath(os.path.join(base, word)).replace(os.sep, '/')
+
+    bases = [os.path.abspath(cwd), os.path.realpath(cwd)]
+    for m in re.finditer(r'(?:^|[\s;&|({])(?:cd|chdir|pushd|sl|Set-Location|Push-Location)\s+(?:(?:/d|-\w+)\s+)*([^\s;&|(){}]+)', text, re.I):
+        bases.append(under(bases[-1], m.group(1)))
+    words = set(re.split(r'[\s;&|(){}<>`=,]+', text)) - {''}
+    found = {}
+    for base in dict.fromkeys(bases):
+        for path in [under(base, '.'), *(under(base, w) for w in words)]:
+            hit = owner(path)
+            if hit and os.path.exists(hit[1]):
+                found[hit[1]] = hit[0]
+    return found
+
+
 def check_command(command, cwd, listed):
+    # 줄 끝의 \\나 `로 이은 명령은 한 줄로 본다.
+    command = re.sub(r'[\\`]\r?\n', ' ', command)
     for reason, patterns in PATTERNS:
         if any(p.search(command) for p in patterns):
             raise Blocked(reason)
@@ -295,6 +367,8 @@ def check_command(command, cwd, listed):
         folder = os.path.basename(os.path.dirname(path))
         if inside.startswith(real + os.sep) or re.search(rf'(^|[^\w.-]){re.escape(folder)}/{re.escape(name)}($|[^\w.-])', text) or real in text:
             check_bundle(path, name[:-3] if os.path.isfile(path) else name, listed)
+    for path, name in touched(text, cwd).items():
+        check_bundle(path, name, listed)
 
 
 # ── ITOC와 주고받기 ──

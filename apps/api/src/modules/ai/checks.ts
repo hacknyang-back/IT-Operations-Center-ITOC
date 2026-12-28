@@ -24,6 +24,7 @@ import {
   departments,
   employees,
   ipAddresses,
+  ticketComments,
   tickets,
 } from '../../db/schema.ts';
 import { accessCodeFor } from '../../lib/access-code.ts';
@@ -103,7 +104,7 @@ async function deviceOf(tx: Tx, req: FastifyRequest, pcName: string) {
   return same ? device.id : null;
 }
 
-/** 주소 하나에서 하루에 만들 수 있는 요청 수. 넘으면 그 주소에서 만든 마지막 요청에 잇는다. */
+/** 주소 하나에서 하루에 만들 수 있는 요청 수. 넘으면 그 주소에서 만든, 아직 열려 있는 마지막 요청에 잇는다. */
 const TICKETS_PER_ADDRESS = 20;
 
 const reasonText = (reasons: readonly AiReason[]) =>
@@ -129,7 +130,7 @@ async function reportDanger(
   if (open) return { ...open, isNew: false };
 
   const recent = await tx
-    .selectDistinct({ id: tickets.id, ticketNo: tickets.ticketNo })
+    .selectDistinct({ id: tickets.id, ticketNo: tickets.ticketNo, isOpen: isOpenTicket() })
     .from(aiChecks)
     .innerJoin(tickets, eq(tickets.id, aiChecks.ticketId))
     .where(
@@ -139,7 +140,18 @@ async function reportDanger(
       ),
     )
     .orderBy(desc(tickets.id));
-  if (recent.length >= TICKETS_PER_ADDRESS && recent[0]) return { ...recent[0], isNew: false };
+  // 취소된 요청에 이으면 진짜 위험이 묻힌다. 열린 것이 없으면 한도를 넘어도 새로 만든다.
+  const last = recent.find((r) => r.isOpen);
+  if (recent.length >= TICKETS_PER_ADDRESS && last) {
+    await tx.insert(ticketComments).values({
+      ticketId: last.id,
+      authorId: null,
+      // 확인코드를 가진 직원도 보는 글이라 다른 PC의 이름은 적지 않는다.
+      body: '같은 주소의 다른 점검에서도 위험을 찾았습니다. 하루 요청 수가 많아 이 요청에 이었습니다. IT팀은 "AI 보안"의 점검 결과에서 확인하세요.',
+      createdAt: new Date(),
+    });
+    return { id: last.id, ticketNo: last.ticketNo, isNew: false };
+  }
 
   const [category] = await tx
     .select({ id: categories.id })

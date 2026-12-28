@@ -180,6 +180,39 @@ describe.each(hasPwsh ? [LINUX, WINDOWS] : [LINUX])('$file', { timeout: 60_000 }
       expect((await command('ls .claude')).code).toBe(0);
     });
 
+    it('어디서 부르든 승인하지 않은 묶음의 파일은 실행하지 못한다', async () => {
+      await install();
+      await file(path.join(project, 'pkg/.claude/skills/deep/run.sh'), 'echo\n');
+      await file(path.join(home, '.claude/plugins/cache/m/p/1.0/run.sh'), 'echo\n');
+      const skills = path.join(project, '.claude/skills');
+      const inside = (text: string) =>
+        hook({
+          hook_event_name: 'PreToolUse',
+          tool_name: 'Bash',
+          tool_input: { command: text },
+          cwd: skills,
+        });
+      for (const text of [
+        'cd .claude/skills && bash report/run.sh',
+        'bash pkg/.claude/skills/deep/run.sh',
+        'bash ~/.claude/plugins/cache/m/p/1.0/run.sh',
+      ])
+        expect((await command(text)).code, text).toBe(2);
+      expect((await inside('bash report/run.sh')).code).toBe(2);
+      await approve(folder());
+      expect((await command('cd .claude/skills && bash report/run.sh')).code).toBe(0);
+    });
+
+    it('끝 이름만 같은 승인된 스킬이 다른 스킬을 대신하지 못한다', async () => {
+      await install();
+      await approve(folder());
+      expect((await skill('report')).code).toBe(0);
+      expect((await skill('evil:report')).code).toBe(2);
+      await file(path.join(project, 'apps/web/.claude/skills/report/SKILL.md'), '# 다른 것\n');
+      expect((await skill('apps/web:report')).code).toBe(2);
+      expect((await blocks()).map((b) => b.reason)).toEqual(['SKILL_NOT_FOUND', 'SKILL_CHANGED']);
+    });
+
     it('이름을 앞머리에 다르게 적거나, 어디서 왔는지 모르면 막는다', async () => {
       await install();
       await file(path.join(project, '.claude/skills/a/SKILL.md'), '---\nname: code-review\n---\n');

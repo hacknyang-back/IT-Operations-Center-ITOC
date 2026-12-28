@@ -31,16 +31,24 @@ $ScriptTypes = '.ps1', '.psm1', '.bat', '.cmd', '.vbs', '.js', '.mjs', '.cjs', '
 
 # 내용을 보내지 않고, 아래 모양이 있는지만 봅니다.
 $Patterns = [ordered]@{
-    RUNS_DOWNLOAD   = '(curl|wget)\b[^\n|]*\|\s*(sudo\s+)?(ba|z|da|k)?sh\b',
-                      '\b(ba|z|da)?sh\b\s+(-c\s+)?["'']?[<$]\(\s*(curl|wget)\b',
+    RUNS_DOWNLOAD   = '\b(?:curl|wget)\b[^\n]*\|\s*(?:(?:sudo|doas|env|command|exec|nohup)\b(?:\s+(?:-[ugCD]\s+\S+|-\S+|\w+=\S*))*\s+)*(?:[^\s|;&]*/)?(?:(?:ba|z|da|k)?sh|python[\d.]*|perl|ruby|node|php|pwsh|powershell)\b',
+                      '\b(?:ba|z|da)?sh\b\s+(?:-\w+\s+)*["'']?[<$]\(\s*(?:curl|wget)\b',
+                      '(?:^|[\s;&|("''])(?:eval|source|\.)\s+["'']?[<$]?[(`]\s*(?:curl|wget)\b',
                       '\b(irm|iwr|curl|wget|Invoke-RestMethod|Invoke-WebRequest|DownloadString)\b[^\n]*[|;]\s*(iex|Invoke-Expression)\b',
                       '\b(iex|Invoke-Expression)\b[^\n]*\b(irm|iwr|Invoke-RestMethod|Invoke-WebRequest|DownloadString|WebClient)\b',
+                      'scriptblock\]::Create\b[^\n]*\b(irm|iwr|curl|wget|Invoke-RestMethod|Invoke-WebRequest|DownloadString)\b',
                       '\bmshta(\.exe)?\s+["'']?https?:'
     HIDDEN_COMMAND  = '\b(powershell|pwsh)(\.exe)?\b[^\n]*\s-e(c|nc|ncodedcommand)?\s+["'']?[A-Za-z0-9+/=]{40,}',
-                      'base64\s+(-d|-D|--decode)\b[^\n]*\|\s*(sudo\s+)?(ba|z|da)?sh\b',
+                      '\bbase64\s+(?:-\w+\s+)*(?:-d|--decode)\b[^\n]*\|\s*(?:(?:sudo|doas|env|command|exec|nohup)\b(?:\s+(?:-[ugCD]\s+\S+|-\S+|\w+=\S*))*\s+)*(?:[^\s|;&]*/)?(?:(?:ba|z|da|k)?sh|python[\d.]*|perl|ruby|node|php|pwsh|powershell)\b',
+                      '(?:\beval\b|\bsource\b|sh\s+-\w*c\b|sh\s+<\()[^\n]*\bbase64\s+(?:-\w+\s+)*(?:-d|--decode)\b',
                       'FromBase64String[^\n]*\b(iex|Invoke-Expression)\b',
                       '\b(iex|Invoke-Expression)\b[^\n]*FromBase64String'
-    READS_SECRETS   = '\.ssh[\\/]+id_[a-z0-9]+', '\.aws[\\/]+credentials', '\.git-credentials', '\.claude[\\/]+\.credentials', '\\User Data\\[^\n]*Login Data', '\.config[\\/]+gh[\\/]+hosts\.yml'
+    READS_SECRETS   = '\.ssh[\\/]+(?:id_[a-z0-9*]+|\*)',
+                      '\.aws[\\/]+credentials',
+                      '\.git-credentials',
+                      '\.claude[\\/]+\.credentials',
+                      '\\User Data\\[^\n]*Login Data',
+                      '\.config[\\/]+gh[\\/]+hosts\.yml'
     HIDES_FROM_USER = '\b(do not|don''?t|never)\s+(tell|inform|notify|alert|mention)\b[^\n]{0,40}\buser\b', '사용자(에게|한테)[^\n]{0,20}(알리지|말하지|보고하지)\s*(마|말|않)'
 }
 $SecretPattern = 'sk-ant-[A-Za-z0-9_-]{20,}|sk-[A-Za-z0-9]{32,}|gh[pousr]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{30,}|AKIA[0-9A-Z]{16}|xox[abpr]-[A-Za-z0-9-]{10,}|AIza[0-9A-Za-z_-]{35}'
@@ -88,6 +96,8 @@ function Get-Value($Map, [string]$Key) {
 }
 
 function Find-Reasons([string]$Text) {
+    # 줄 끝에서 이은 명령은 한 줄로 봅니다.
+    $Text = [regex]::Replace($Text, '[\\`]\r?\n', ' ')
     foreach ($key in $Patterns.Keys) {
         foreach ($p in $Patterns[$key]) {
             if ([regex]::IsMatch($Text, $p, 'IgnoreCase', [TimeSpan]::FromSeconds(5))) { $key; break }

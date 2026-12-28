@@ -111,11 +111,15 @@ API 모듈(도메인): `auth`, `intake`(로그인 없는 직원 접수), `ticket
 | IP/VLAN/서브넷 대장 | ❌ | ✅ (조회) | ✅ (조회) | ✅ CRUD |
 | 사용자·권한 관리 | ❌ | ❌ | ❌ | ✅ |
 | 감사 로그 | ❌ | ❌ | ✅ (조회) | ✅ (조회) |
+| AI 점검 보내기·사고 신고 | ✅ (1회용 코드) | — | — | — |
+| AI 보안 화면 조회 (`ai.read`) | ❌ | ✅ | ✅ | ✅ |
+| 스킬 승인, 문지기 PC 토큰, 점검 결과를 장비와 잇기 (`ai.manage`) | ❌ | ❌ | ✅ | ✅ |
+| 직원 안내에 나오는 IT팀 전화번호 | ❌ | ❌ | ❌ | ✅ |
 
 > 과제안내서는 "장비/IP 대장 = 관리자 전용"이라고 하지만, 통합 시나리오에서 담당자가 노트북 IP를 조회해야 하므로 **담당자·팀장에게는 읽기 전용**, 수정은 관리자만으로 해석한다. (DECISIONS.md에 기록)
 
 **강제 방식**
-- 서버: 모든 라우트가 `config.access`(`public`/`requester`/`authenticated`/권한 이름)를 선언하고(없으면 기동 실패) 공통 훅이 검사 + 서비스 계층의 **행 단위 범위 필터** (직원은 이 브라우저에서 확인코드로 연 요청만, 담당자는 배정되지 않은 민감 요청 제외). 권한 없는 단건 조회는 존재 여부를 숨기기 위해 **404**, 역할 자체가 없는 목록·관리 API는 **403**.
+- 서버: 모든 라우트가 `config.access`(`public`/`requester`/`device`/`authenticated`/권한 이름)를 선언하고(없으면 기동 실패) 공통 훅이 검사 + 서비스 계층의 **행 단위 범위 필터** (직원은 이 브라우저에서 확인코드로 연 요청만, 담당자는 배정되지 않은 민감 요청 제외). 권한 없는 단건 조회는 존재 여부를 숨기기 위해 **404**, 역할 자체가 없는 목록·관리 API는 **403**.
 - 프론트: 같은 매트릭스(`packages/shared/permissions.ts`)로 메뉴·버튼 숨김. 단, 보안 근거는 오직 서버.
 - 테스트: 매트릭스의 모든 칸을 API 통합 테스트로 자동 검증 (`test/authz.matrix.test.ts`).
 
@@ -551,6 +555,20 @@ ALTER TABLE notifications ADD COLUMN detail text;                -- 새 알림 �
 
 바뀐 것을 알리는 트리거는 커밋될 때 `pg_notify('itoc_changes', …)`로 표와 번호만 보낸다(9절).
 
+#### AI 보안 (마이그레이션 0010~0014)
+
+더하기만 하고 지우는 것은 없다.
+
+| 테이블 | 내용 |
+|---|---|
+| `ai_check_codes` | 점검 프로그램에 넣어 주는 1회용 코드. 코드는 SHA-256만 저장한다. 발급 주소, 운영체제, 만료(15분), 쓴 시각 |
+| `ai_checks` | 받은 점검 결과. 항목별 까닭과 수, 스킬의 이름과 해시, 윈도우 기본 보안의 사실(`windows` jsonb), 서버가 낸 판정, 이어진 장비와 요청 |
+| `ai_skills` | 스킬 묶음의 해시와 상태(`PENDING`/`APPROVED`/`REJECTED`/`REVOKED`), 요청한 PC, 정한 사람과 시각 |
+| `ai_devices` | 문지기를 단 개발자 PC. 토큰은 SHA-256만 저장한다. 마지막 연락, 거둔 시각 |
+| `ai_blocks` | 문지기가 막은 기록. PC와 기록 번호(`uid`)가 같으면 한 번만 저장한다. 명령의 내용은 받지 않는다 |
+
+`categories`에 `AI_SECURITY`(AI 보안 사고)를 더하고, `app_settings`에 직원 안내에 나올 전화번호를 둔다. 공통 규칙(항목, 까닭, 판정 계산 `judge`)은 `packages/shared/ai.ts`에 있다.
+
 ### 6.7 관계 요약 (통합 시나리오 경로)
 
 ```
@@ -601,6 +619,8 @@ employees(직원) ─requester─▶ tickets ◀─ticket_assets─▶ assets �
 | 재오픈율 | 기간 내 완료 중 `reopen_count > 0` 비율 |
 | 반복 장애 | 같은 자산 또는 같은 카테고리+부서에서 30일 내 3건 이상 |
 | 목표시간(SLA) | P1 4h, P2 8h, P3 3일, P4 5일 (`sla_targets` 테이블에서 변경 가능) |
+| PC 점검 상태(현재) | 사용 중인 데스크톱·노트북마다 마지막 결과. 결과가 없으면 `아직 점검 안 함`, 30일이 넘으면 `다시 점검 필요`이고 어느 쪽도 정상으로 세지 않는다. 장비와 잇지 못한 결과는 따로 센다 |
+| 문지기가 막은 수 | 기간 내 ITOC가 받은 `ai_blocks` (`received_at`). 문지기가 꺼져 있으면 오지 않는다 |
 | 중복 IP 경고 | 중복은 DB가 차단하므로 대장에는 존재하지 않는다. 기간 내 **차단된 중복 등록 시도**(`audit_logs`) 건수를 표시 |
 
 - 모든 집계는 `apps/api/src/modules/reports/metrics.ts` 하나에 SQL로 구현하고 대시보드·보고서가 공유한다.
@@ -631,6 +651,7 @@ employees(직원) ─requester─▶ tickets ◀─ticket_assets─▶ assets �
 - 교착(40P01)·직렬화 실패(40001)는 `db.transaction`이 다시 실행한다. 잠금을 5초 넘게 기다리거나 DB 연결이 모자라면 **503 BUSY**.
 - 조회한 뒤 저장하는 규칙(같은 이름의 접수 제한, 부서 이름)은 `pg_advisory_xact_lock`으로 같은 이름끼리 줄을 세운다. 권한과 확인코드는 행 잠금을 얻은 뒤 다시 확인한다.
 - **바뀐 것 알리기(SSE)**: `GET /api/events`(IT팀), `GET /api/intake/events`(직원, 이 브라우저가 연 요청이 있을 때만). API 하나가 PostgreSQL `LISTEN` 연결 하나로 듣고 화면마다 나눠 준다. 신호에는 `event: change`만 있고 내용은 없다. 화면은 권한을 검사하는 API로 다시 읽는다. 내부 메모와 동료에게 묻기는 직원 화면에 신호도 보내지 않는다. 로그아웃, 역할 변경, 사용 중지, 확인코드 재발급이면 곧바로 끊고, 25초마다 로그인이 그대로인지 다시 본다. 한도는 IT팀 100개(한 로그인에 6개), 직원 150개(브라우저 하나에 20개), nginx는 주소 하나에 60개. 넘거나 끊기면 화면이 예전처럼 정해진 간격으로 묻는다.
+- **문지기 API** `/api/ai-guard/*`(`config.access: 'device'`): PC마다 다른 토큰을 `Authorization: Bearer`로 받는다. 승인 목록 받기, 막은 기록 보내기, 승인 요청의 셋뿐이고 로그인 쿠키로는 열리지 않는다. 거꾸로 이 토큰으로는 다른 API가 열리지 않는다. PC에 명령을 내리는 API는 없다.
 - 오류 형식: `{ error: { code, message, details? } }`. 서버의 message는 한국어이고, 화면은 같은 표(`packages/shared/errors.ts`)에서 코드로 현재 언어 문구를 고른다.
 - `GET /api/health` 응답에 `version`, `commit`, `dataMode` 포함(Security & Trust 빌드 불일치 경고, 예시 데이터 배지용).
 - 로그인 없이 열리는 API는 `POST /api/auth/login`, `GET /api/health`와 직원 접수 `/api/intake/*`(`config.access: 'requester'`)뿐이다. Security & Trust는 API가 아니라 정적 파일 `/security-trust.json`이다(아래 Security & Trust 항목). 접수 API 중 요청 내용을 주는 것은 확인코드로 연 세션이 있어야 하며, 없으면 404다. `authz.matrix.test.ts`가 이 목록을 고정한다. 로그아웃과 `GET /api/auth/me`(세션 조회)는 로그인이 필요하며 세션이 없으면 401이다.
@@ -688,6 +709,7 @@ employees(직원) ─requester─▶ tickets ◀─ticket_assets─▶ assets �
 
 ## 변경 기록
 
+- v2.1 (2026-12-28): AI 보안(직원 PC 점검, 문지기 토큰 `device`, 스킬 승인, 대표용 보고서). 마이그레이션 0010~0014는 더하기만 한다
 - v2.0 (2026-12-24): 대화창·동료에게 묻기·자리 배치도·실시간 알림(SSE)·자동 종결 시간 설정, 공통 디자인 1.3.0. 마이그레이션 0008·0009는 더하기만 한다. 기능별 까닭은 `docs/CONVENIENCE.md`- v1.9 (2026-12-23): 보안 점검 결과 반영(v1.1.1). 요청마다 다른 직원 세션, 임시 비밀번호 기한, 첨부·답글·nginx 한도, 확인코드 무효화, 복원 규칙. 마이그레이션 0007은 빈 칸(NULL 허용) 하나만 추가
 - v1.8 (2026-12-23): 여러 명이 동시에 쓸 때의 규칙(다시 실행, 503 BUSY, 줄 세우기, 저장 전 알림) 추가. DB 구조는 바뀌지 않음
 - v1.7 (2026-12-17): HackNyang Shared Foundation 1.0.0 적용, 화면 4모드(사용자 지시). 레이아웃 선택은 브라우저에만 저장해 DB·API는 바뀌지 않음
