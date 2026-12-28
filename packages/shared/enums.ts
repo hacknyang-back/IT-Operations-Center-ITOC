@@ -138,6 +138,9 @@ export const AUDIT_ACTIONS = [
   'IP_EXPORT',
   'REPORT_EXPORT',
   'AI_CHECK_LINK',
+  'AI_DEVICE_CREATE',
+  'AI_DEVICE_REVOKE',
+  'AI_SKILL_DECIDE',
 ] as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 
@@ -155,5 +158,7 @@ export const AUDIT_ENTITIES = [
   'seat',
   'settings',
   'aiCheck',
+  'aiDevice',
+  'aiSkill',
 ] as const;
 export type AuditEntity = (typeof AUDIT_ENTITIES)[number];

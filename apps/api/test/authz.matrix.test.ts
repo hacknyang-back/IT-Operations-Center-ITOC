@@ -69,6 +69,7 @@ describe('권한 매트릭스', () => {
 describe('등록된 모든 라우트', () => {
   const fill = (url: string) => url.replaceAll(/:\w+/g, '1');
   const OPEN = ['public', 'requester'];
+  const DEVICE = 'device';
   const protectedRoutes = () => routes.filter((r) => !OPEN.includes(r.access));
   const listOf = (access: string) =>
     routes
@@ -101,6 +102,18 @@ describe('등록된 모든 라우트', () => {
     ]);
   });
 
+  it('PC 토큰으로 열리는 API는 정해진 목록뿐이고, 로그인으로는 열리지 않는다', async () => {
+    expect(listOf(DEVICE)).toEqual([
+      'GET /api/ai-guard/approved',
+      'POST /api/ai-guard/blocks',
+      'POST /api/ai-guard/skill-requests',
+    ]);
+    for (const { method, url } of routes.filter((r) => r.access === DEVICE)) {
+      const res = await app.inject({ method, url, headers: headers.ADMIN });
+      expect([method, url, res.statusCode]).toEqual([method, url, 401]);
+    }
+  });
+
   it('직원 접수의 변경 요청은 다른 사이트에서 보낼 수 없다', async () => {
     const changes = routes.filter((r) => r.access === 'requester' && !/GET|HEAD/.test(r.method));
     for (const { method, url } of changes) {
@@ -119,7 +132,7 @@ describe('등록된 모든 라우트', () => {
 
   it('권한이 없는 역할은 403', async () => {
     for (const { method, url, access } of protectedRoutes()) {
-      if (access === 'authenticated') continue;
+      if (access === 'authenticated' || access === DEVICE) continue;
       for (const role of USER_ROLES.filter((r) => !can(r, access as Permission))) {
         const res = await app.inject({ method, url: fill(url), headers: headers[role] });
         expect([method, url, role, res.statusCode]).toEqual([method, url, role, 403]);

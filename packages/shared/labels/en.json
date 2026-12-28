@@ -250,7 +250,10 @@
     "SEAT_UPDATE": "Seat changed",
     "SEAT_DELETE": "Seat deleted",
     "SEAT_FILL": "Seats filled in",
-    "AI_CHECK_LINK": "AI check linked to a device"
+    "AI_CHECK_LINK": "AI check linked to a device",
+    "AI_DEVICE_CREATE": "Guard PC registered",
+    "AI_DEVICE_REVOKE": "Guard PC token revoked",
+    "AI_SKILL_DECIDE": "Skill approval decided"
   },
   "auditEntity": {
     "user": "Account",
@@ -265,7 +268,9 @@
     "report": "Report",
     "seat": "Seat",
     "settings": "Settings",
-    "aiCheck": "AI check"
+    "aiCheck": "AI check",
+    "aiDevice": "Guard PC",
+    "aiSkill": "AI skill"
   },
   "aiVerdict": {
     "OK": "OK",
@@ -314,5 +319,29 @@
   "checkLink": {
     "ADDRESS": "Address and PC name match the ledger",
     "STAFF": "Confirmed and linked by the IT team"
+  },
+  "blockReason": {
+    "SKILL_NOT_APPROVED": "Skill not approved",
+    "SKILL_CHANGED": "Skill changed after approval",
+    "SKILL_NOT_FOUND": "Skill whose source was not found",
+    "SKILL_UNREADABLE": "Skill that could not be fully read",
+    "BULK_DELETE": "Command that deletes folders or cannot be undone",
+    "RUNS_DOWNLOAD": "Runs something straight from the internet",
+    "HIDDEN_COMMAND": "Disguised command",
+    "READS_SECRETS": "Reads password or key files",
+    "GUARD_TAMPER": "Command that touches the guard's files",
+    "NO_LIST": "Never received an approval list"
+  },
+  "blockTool": {
+    "SKILL": "Skill",
+    "BASH": "Bash",
+    "POWERSHELL": "PowerShell",
+    "MONITOR": "Monitor"
+  },
+  "skillStatus": {
+    "PENDING": "Waiting",
+    "APPROVED": "Approved",
+    "REJECTED": "Rejected",
+    "REVOKED": "Approval withdrawn"
   }
 }

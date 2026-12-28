@@ -1,9 +1,9 @@
 import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import { can, type CurrentUser, type Permission } from '@itoc/shared';
-import { and, eq, gt, lt } from 'drizzle-orm';
+import { and, eq, gt, isNull, lt } from 'drizzle-orm';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { Db } from '../db/client.ts';
-import { sessions, users } from '../db/schema.ts';
+import { aiDevices, sessions, users } from '../db/schema.ts';
 import { AppError } from '../lib/errors.ts';
 
 export interface AuthOptions {
@@ -24,6 +24,8 @@ declare module 'fastify' {
       | 'public'
       /** 로그인 없는 직원 접수. 요청 단건은 modules/intake가 확인코드로 묶인 브라우저인지 검사한다. */
       | 'requester'
+      /** 문지기를 설치한 개발자 PC. PC마다 따로 준 토큰(Authorization: Bearer)으로 들어온다. */
+      | 'device'
       | 'authenticated'
       | Permission;
     /** 최초 비밀번호를 바꾸기 전에도 쓸 수 있는 라우트 */
@@ -31,6 +33,7 @@ declare module 'fastify' {
   }
   interface FastifyRequest {
     session: Session | null;
+    device: { id: number } | null;
   }
 }
 
@@ -87,9 +90,21 @@ async function findSession(db: Db, token: string, secret: string): Promise<Sessi
   return user ? { id, user, csrfToken: csrfTokenFor(token, secret) } : null;
 }
 
+/** 거둬들인 토큰은 바로 막힌다. 쿠키를 쓰지 않으므로 다른 사이트가 대신 보낼 수 없다(CSRF 없음). */
+async function findDevice(db: Db, header: string | undefined) {
+  const token = /^Bearer ([\w-]{20,100})$/.exec(header ?? '')?.[1];
+  if (!token) return null;
+  const [device] = await db
+    .select({ id: aiDevices.id })
+    .from(aiDevices)
+    .where(and(eq(aiDevices.tokenHash, hashToken(token)), isNull(aiDevices.revokedAt)));
+  return device ?? null;
+}
+
 /** 루트 인스턴스에 직접 훅을 건다. 이후 등록되는 모든 라우트에 적용된다. */
 export function setupAuth(app: FastifyInstance, { sessionSecret }: AuthOptions) {
   app.decorateRequest('session', null);
+  app.decorateRequest('device', null);
 
   app.addHook('onRoute', (route) => {
     if (!route.config?.access) {
@@ -106,6 +121,12 @@ export function setupAuth(app: FastifyInstance, { sessionSecret }: AuthOptions) 
       // 다른 사이트의 폼은 이 헤더를 붙일 수 없다(CSRF 방지). 쿠키도 SameSite=Strict다.
       if (!SAFE_METHODS.includes(req.method) && req.headers['x-itoc-client'] !== 'web')
         throw new AppError('CSRF_INVALID');
+      return;
+    }
+
+    if (access === 'device') {
+      req.device = await findDevice(app.db, req.headers.authorization);
+      if (!req.device) throw new AppError('UNAUTHENTICATED');
       return;
     }
 
@@ -140,6 +161,12 @@ export const currentSession = (req: FastifyRequest, secret: string) => {
 export function requireSession(req: FastifyRequest): Session {
   if (!req.session) throw new AppError('UNAUTHENTICATED');
   return req.session;
+}
+
+/** access가 device인 라우트의 핸들러에서 쓴다. */
+export function requireDevice(req: FastifyRequest) {
+  if (!req.device) throw new AppError('UNAUTHENTICATED');
+  return req.device;
 }
 
 export { csrfTokenFor };

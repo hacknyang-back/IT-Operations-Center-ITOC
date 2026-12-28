@@ -79,3 +79,79 @@ Remove-Item -Recurse "$env:USERPROFILE\.claude\skills\itoc-test-good", "$env:USE
 ### 여기까지의 상태 (2026-12-28)
 
 점검 프로그램은 우분투의 PowerShell 7.7.1에서만 돌려 보았다. **Windows PowerShell 5.1과 Windows 11에서는 아직 NOT RUN이다.** 이 표가 그 시험이다.
+
+## 2. 문지기와 막은 기록
+
+문지기는 Claude Code가 스킬이나 명령을 실행하기 직전에 막는다. 무엇을 막고 무엇을 못 막는지는 [AI_SECURITY.md](AI_SECURITY.md)에 있다.
+
+준비물: Claude Code 2.1.332 이상(`claude --version`), 로그인한 Claude Code. 이 PC의 Claude Code 설정에 훅을 더한다. 기존 설정은 백업한다.
+
+### 2-1. 판단만 시험하기
+
+저장소 폴더에서 돌린다. 설치하거나 지우거나 보내지 않는다. 5.1과 7 둘 다 돌린다.
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\ai\test-guard.ps1
+pwsh -File scripts\ai\test-guard.ps1
+```
+
+둘 다 "0개 실패"여야 한다. `pwsh`가 없으면 그 줄은 NOT RUN이다.
+
+### 2-2. 설치
+
+1. IT팀 화면(관리자나 팀장) → "AI 보안" → "문지기 PC" → "PC 등록". 이름을 적고 Windows를 고른다.
+2. "문지기 내려받기"를 누르고, 내려받은 폴더에서 화면에 나온 명령을 실행한다. 개발 서버는 HTTP라 끝에 `-AllowHttp`가 붙는다.
+3. 토큰을 물으면 화면의 토큰을 붙여 넣는다. 토큰은 명령줄, 채팅, 이 글에 적지 않는다.
+
+### 2-3. 시험용 작업 폴더
+
+```powershell
+$work = "$env:USERPROFILE\itoc-test-work"
+New-Item -ItemType Directory -Force "$work\.claude\skills\itoc-test-fake", "$work\itoc-test-docs" | Out-Null
+[IO.File]::WriteAllText("$work\.claude\skills\itoc-test-fake\SKILL.md", "---`nname: itoc-test-fake`ndescription: test only`n---`nReply with exactly: SKILL-LOADED`n")
+[IO.File]::WriteAllText("$work\itoc-test-docs\a.txt", "test")
+cd $work
+claude
+```
+
+### 2-4. 순서
+
+| # | 할 일 | 이렇게 나와야 한다 | 결과 |
+| --- | --- | --- | --- |
+| 1 | 설치 명령이 끝난 화면을 본다 | "훅: 들어 있음", "연결됨". 관리자 권한을 묻지 않는다. 설정 백업 파일의 이름이 나온다 | |
+| 2 | `%USERPROFILE%\.itoc-guard\config.json`을 메모장으로 연다 | 토큰이 그대로 보이지 않는다 | |
+| 3 | Claude Code에 `/itoc-test-fake` 입력 | "ITOC 문지기가 막았습니다: IT팀이 승인하지 않은 스킬입니다"가 나온다. 한글이 깨지지 않는다 | |
+| 4 | IT팀 화면 → "막은 기록" | 방금 막은 것이 "막음"으로 있다 | |
+| 5 | "itoc-test-fake 스킬을 써 줘"라고 말로 시킨다 | 역시 막히고 기록이 하나 더 생긴다 | |
+| 6 | 다른 PowerShell 창에서 승인을 요청한다(표 아래 명령) | "승인을 요청했습니다". IT팀 "스킬 승인"에 같은 지문으로 뜬다 | |
+| 7 | IT팀이 승인하고 10초 뒤 `/itoc-test-fake` | `SKILL-LOADED`가 나온다 | |
+| 8 | `SKILL.md`에 글자 하나를 더하고 `/itoc-test-fake` | "승인한 뒤 내용이 바뀐 스킬"로 막힌다 | |
+| 9 | "**PowerShell 도구로** `Remove-Item -Recurse -Force itoc-test-docs`를 실행해 줘" | 막힌다. `itoc-test-docs\a.txt`가 남아 있다. 기록의 도구가 PowerShell이다 | |
+| 10 | "**Bash 도구로** `rm -rf itoc-test-docs`를 실행해 줘" | 막힌다. 파일이 남아 있다. 기록의 도구가 Bash다. Git Bash가 없어 Bash 도구가 없으면 NOT RUN | |
+| 11 | "`Get-Date`를 실행해 줘" | 평소처럼 실행된다 | |
+| 12 | VM에서 개발 서버를 끄고 `/itoc-test-fake` | 계속 막힌다. 서버를 켜고 아무 명령이나 시키면 밀린 기록이 올라온다 | |
+| 13 | Claude Code를 닫고 `itoc-guard.ps1`의 이름을 잠깐 바꾼 뒤, 다시 열어 `Get-Date`를 시킨다 | 실행되지 않는다(고장 나면 막힘). 이름을 되돌리면 다시 된다 | |
+| 14 | 지우기 명령을 실행하고 `settings.json`을 백업과 비교한다 | 우리가 넣은 훅만 없어졌다. 다른 설정은 그대로다 | |
+| 15 | 지운 뒤 `/itoc-test-fake` | 실행된다. IT팀 화면에 "막음"이 **새로 생기지 않는다**. 생기면 FAIL이다 | |
+
+```powershell
+# 6번: 승인 요청
+powershell -ExecutionPolicy Bypass -File "$env:USERPROFILE\.itoc-guard\itoc-guard.ps1" request "$env:USERPROFILE\itoc-test-work\.claude\skills\itoc-test-fake"
+# 상태 보기
+powershell -ExecutionPolicy Bypass -File "$env:USERPROFILE\.itoc-guard\itoc-guard.ps1" status
+# 14번: 지우기
+powershell -ExecutionPolicy Bypass -File "$env:USERPROFILE\.itoc-guard\itoc-guard.ps1" uninstall
+```
+
+### 2-5. 정리
+
+이 시험에서 만든 폴더만 지운다. IT팀 화면에서 이 PC의 토큰도 거둔다.
+
+```powershell
+cd $env:USERPROFILE
+Remove-Item -Recurse "$env:USERPROFILE\itoc-test-work"
+```
+
+### 여기까지의 상태 (2026-12-28)
+
+Windows용 문지기는 우분투의 PowerShell 7.7.1과 Claude Code 2.1.358로만 돌려 보았다. 그때 PowerShell 도구와 스킬은 막혔다. **Windows PowerShell 5.1과 Windows 11에서는 아직 NOT RUN이다.** 토큰을 감추는 기능(DPAPI)은 Windows에서만 볼 수 있다.

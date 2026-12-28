@@ -250,7 +250,10 @@
     "SEAT_UPDATE": "자리 수정",
     "SEAT_DELETE": "자리 삭제",
     "SEAT_FILL": "자리 한꺼번에 놓기",
-    "AI_CHECK_LINK": "AI 점검 결과를 장비와 이음"
+    "AI_CHECK_LINK": "AI 점검 결과를 장비와 이음",
+    "AI_DEVICE_CREATE": "문지기 PC 등록",
+    "AI_DEVICE_REVOKE": "문지기 PC 토큰 거둠",
+    "AI_SKILL_DECIDE": "스킬 승인 결정"
   },
   "auditEntity": {
     "user": "계정",
@@ -265,7 +268,9 @@
     "report": "보고서",
     "seat": "자리",
     "settings": "설정",
-    "aiCheck": "AI 점검"
+    "aiCheck": "AI 점검",
+    "aiDevice": "문지기 PC",
+    "aiSkill": "AI 스킬"
   },
   "aiVerdict": {
     "OK": "정상",
@@ -314,5 +319,29 @@
   "checkLink": {
     "ADDRESS": "접속 주소와 PC 이름이 대장과 같음",
     "STAFF": "IT팀이 확인해 이음"
+  },
+  "blockReason": {
+    "SKILL_NOT_APPROVED": "승인하지 않은 스킬",
+    "SKILL_CHANGED": "승인한 뒤 내용이 바뀐 스킬",
+    "SKILL_NOT_FOUND": "어디서 온 것인지 찾지 못한 스킬",
+    "SKILL_UNREADABLE": "다 읽지 못한 스킬",
+    "BULK_DELETE": "폴더째 지우거나 되돌릴 수 없는 명령",
+    "RUNS_DOWNLOAD": "인터넷에서 받은 것을 곧바로 실행",
+    "HIDDEN_COMMAND": "알아볼 수 없게 감춘 명령",
+    "READS_SECRETS": "비밀번호·열쇠 파일 읽기",
+    "GUARD_TAMPER": "문지기 파일을 건드리는 명령",
+    "NO_LIST": "승인 목록을 받은 적이 없음"
+  },
+  "blockTool": {
+    "SKILL": "스킬",
+    "BASH": "Bash",
+    "POWERSHELL": "PowerShell",
+    "MONITOR": "Monitor"
+  },
+  "skillStatus": {
+    "PENDING": "확인 기다림",
+    "APPROVED": "승인",
+    "REJECTED": "거절",
+    "REVOKED": "승인 거둠"
   }
 }

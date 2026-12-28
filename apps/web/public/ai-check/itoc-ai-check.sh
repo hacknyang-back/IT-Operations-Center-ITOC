@@ -119,12 +119,12 @@ def read_skill(folder):
         return None, reasons | {'CANNOT_READ'}
 
 
-def add_skill(folder):
+def add_skill(folder, name=None):
     found['SKILLS']['count'] += 1
     if len(skills) >= MAX_SKILLS:
         return add('SKILLS', 'TOO_LARGE')
     digest, reasons = read_skill(folder)
-    skills.append({'name': safe(os.path.basename(folder)), 'hash': digest, 'reasons': sorted(reasons)})
+    skills.append({'name': safe(name or os.path.basename(folder)), 'hash': digest, 'reasons': sorted(reasons)})
 
 
 def folders(path):
@@ -138,12 +138,17 @@ def folders(path):
         return []
 
 
-def plugin_skills(path, depth):
-    for folder in folders(path):
-        if os.path.isfile(os.path.join(folder, 'SKILL.md')):
-            add_skill(folder)
-        elif depth > 0:
-            plugin_skills(folder, depth - 1)
+def plugins(path):
+    # 플러그인은 폴더 전체(plugins/cache/장터/플러그인/버전)가 한 묶음이다. 문지기도 이 묶음의 해시로 승인을 본다.
+    for market in folders(path):
+        for plugin in folders(market):
+            for version in folders(plugin):
+                add_skill(version, os.path.basename(plugin))
+
+
+def is_guard(hook):
+    # ITOC 문지기가 넣은 훅은 세지 않는다. 파일과 넣는 값이 정확히 같을 때만이다.
+    return isinstance(hook, dict) and hook.get('args') == ['-I', at('.itoc-guard', 'itoc-guard.py'), 'hook'] and bool(re.fullmatch(r'/usr/bin/python3[0-9.]*', str(hook.get('command'))))
 
 
 def command_line(value):
@@ -160,6 +165,8 @@ def read_hooks(hooks):
         for group in groups if isinstance(groups, list) else []:
             inner = group.get('hooks') if isinstance(group, dict) else None
             for hook in inner if isinstance(inner, list) else []:
+                if is_guard(hook):
+                    continue
                 found['HOOKS']['count'] += 1
                 add('HOOKS', 'HOOK_PRESENT')
                 for r in reasons_in(command_line(hook)):
@@ -261,7 +268,7 @@ for root in ('.claude', '.codex', '.agents', '.gemini', '.cursor'):
                 add_skill(inner)
         else:
             add_skill(folder)
-plugin_skills(at('.claude', 'plugins', 'cache'), 6)
+plugins(at('.claude', 'plugins', 'cache'))
 for name in ('settings.json', 'settings.local.json'):
     settings(at('.claude', name), ('PERMISSIONS', 'HOOKS', 'MCP'), claude_settings)
 for path in (at('.claude.json'), at('.cursor', 'mcp.json'), at('.gemini', 'settings.json'), at('.config', 'Claude', 'claude_desktop_config.json')):

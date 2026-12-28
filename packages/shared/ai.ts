@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { flag, id, listOf, paging, timestamp } from './common.ts';
+import { flag, id, line, listOf, optionalLine, paging, timestamp, version } from './common.ts';
 
 /**
  * AI 보안. 막는 일은 PC가 하고 ITOC는 승인 목록을 주고 기록을 받아 보여 준다.
@@ -256,3 +256,134 @@ export const checkDetail = checkRow.extend({
 export type CheckDetail = z.infer<typeof checkDetail>;
 
 export const linkCheckRequest = z.object({ assetId: id });
+
+// ── 문지기: PC 등록, 승인 목록, 막은 기록 ──
+
+/** 문지기가 막은 까닭. 실제로 막았을 때만 기록이 온다. */
+export const BLOCK_REASONS = [
+  'SKILL_NOT_APPROVED',
+  'SKILL_CHANGED',
+  'SKILL_NOT_FOUND',
+  'SKILL_UNREADABLE',
+  'BULK_DELETE',
+  'RUNS_DOWNLOAD',
+  'HIDDEN_COMMAND',
+  'READS_SECRETS',
+  'GUARD_TAMPER',
+  'NO_LIST',
+] as const;
+export type BlockReason = (typeof BLOCK_REASONS)[number];
+/** 무엇을 하려다 막혔는지 */
+export const BLOCK_TOOLS = ['SKILL', 'BASH', 'POWERSHELL', 'MONITOR'] as const;
+
+export const SKILL_STATUSES = ['PENDING', 'APPROVED', 'REJECTED', 'REVOKED'] as const;
+export type SkillStatus = (typeof SKILL_STATUSES)[number];
+/** 담당자가 내리는 결정. 거절한 것도 다시 보고 승인할 수 있고, 승인은 언제든 거둔다. */
+export const SKILL_DECISIONS = {
+  PENDING: ['APPROVED', 'REJECTED'],
+  APPROVED: ['REVOKED'],
+  REJECTED: ['APPROVED'],
+  REVOKED: ['APPROVED'],
+} as const satisfies Record<SkillStatus, readonly SkillStatus[]>;
+
+/** PC가 받는 승인 목록 */
+export const approvedList = z.object({
+  issuedAt: timestamp,
+  skills: z.array(z.object({ name: z.string(), hash: z.string() })),
+});
+
+/** 명령 내용은 받지 않는다. 명령줄에 비밀번호가 들어 있을 수 있다. */
+export const blockReport = z.strictObject({
+  guardVersion: z.string().regex(/^\d{1,3}\.\d{1,3}\.\d{1,3}$/),
+  blocks: z
+    .array(
+      z.strictObject({
+        /** PC가 만든 번호. 같은 기록을 다시 보내도 한 번만 남는다. */
+        uid: z.uuid(),
+        reason: z.enum(BLOCK_REASONS),
+        tool: z.enum(BLOCK_TOOLS),
+        skillName: skillName.nullable(),
+        skillHash: bundleHash.nullable(),
+        occurredAt: timestamp,
+      }),
+    )
+    .min(1)
+    .max(50),
+});
+export type BlockReport = z.infer<typeof blockReport>;
+
+export const skillRequest = z.strictObject({
+  name: skillName,
+  hash: bundleHash,
+  fileCount: z.int().min(1).max(2000),
+  /** 점검에서 찾은 까닭 */
+  reasons,
+  note: optionalLine(200),
+});
+export type SkillRequest = z.infer<typeof skillRequest>;
+export const skillRequested = z.object({ status: z.enum(SKILL_STATUSES) });
+
+export const createDeviceRequest = z.object({
+  name: line(60),
+  platform: z.enum(AI_PLATFORMS),
+  assetId: id.nullish(),
+});
+/** 토큰은 이때 한 번만 보여 준다. */
+export const deviceCreated = z.object({ id: z.int(), token: z.string() });
+export const deviceRow = z.object({
+  id: z.int(),
+  name: z.string(),
+  platform: z.enum(AI_PLATFORMS),
+  assetTag: z.string().nullable(),
+  guardVersion: z.string().nullable(),
+  lastSeenAt: timestamp.nullable(),
+  revokedAt: timestamp.nullable(),
+  createdAt: timestamp,
+  blockCount: z.int(),
+});
+export type DeviceRow = z.infer<typeof deviceRow>;
+
+export const skillListQuery = paging.extend({ status: z.enum(SKILL_STATUSES).optional() });
+export type SkillListQuery = z.infer<typeof skillListQuery>;
+export const skillRow = z.object({
+  id: z.int(),
+  name: z.string(),
+  hash: z.string(),
+  status: z.enum(SKILL_STATUSES),
+  fileCount: z.int(),
+  reasons: z.array(z.enum(AI_REASON_CODES)),
+  note: z.string().nullable(),
+  deviceName: z.string().nullable(),
+  decidedBy: z.string().nullable(),
+  decidedAt: timestamp.nullable(),
+  /** 결정한 까닭. 작업방에서 무엇을 봤는지 적는다. */
+  decisionNote: z.string().nullable(),
+  createdAt: timestamp,
+  version,
+});
+export type SkillRow = z.infer<typeof skillRow>;
+export const skillList = listOf(skillRow).extend({
+  counts: z.record(z.enum(SKILL_STATUSES), z.int()),
+});
+export const decideSkillRequest = z.object({
+  version,
+  status: z.enum(['APPROVED', 'REJECTED', 'REVOKED']),
+  note: line(300),
+});
+
+export const blockListQuery = paging.extend({
+  reason: z.enum(BLOCK_REASONS).optional(),
+  deviceId: id.optional(),
+});
+export type BlockListQuery = z.infer<typeof blockListQuery>;
+export const blockRow = z.object({
+  id: z.int(),
+  deviceName: z.string(),
+  reason: z.enum(BLOCK_REASONS),
+  tool: z.enum(BLOCK_TOOLS),
+  skillName: z.string().nullable(),
+  skillHash: z.string().nullable(),
+  occurredAt: timestamp,
+  receivedAt: timestamp,
+});
+export type BlockRow = z.infer<typeof blockRow>;

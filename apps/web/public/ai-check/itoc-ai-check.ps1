@@ -143,12 +143,12 @@ function Read-Skill([string]$Folder) {
     return @{ hash = $hash; reasons = @($reasons) }
 }
 
-function Add-Skill([string]$Folder) {
+function Add-Skill([string]$Folder, [string]$Name = (Split-Path $Folder -Leaf)) {
     $Found.SKILLS.count++
     if ($Skills.Count -ge $MaxSkills) { Add-Reason 'SKILLS' 'TOO_LARGE'; return }
     $result = Read-Skill $Folder
     $Skills.Add([ordered]@{
-            name    = Get-SafeName (Split-Path $Folder -Leaf)
+            name    = Get-SafeName $Name
             hash    = $result.hash
             reasons = @($result.reasons | Sort-Object)
         })
@@ -162,11 +162,21 @@ function Get-Folders([string]$Path) {
     }
 }
 
-function Find-PluginSkills([string]$Path, [int]$Depth) {
-    foreach ($folder in (Get-Folders $Path)) {
-        if ([IO.File]::Exists((Join-Path $folder 'SKILL.md'))) { Add-Skill $folder }
-        elseif ($Depth -gt 0) { Find-PluginSkills $folder ($Depth - 1) }
+# 플러그인은 폴더 전체(plugins\cache\장터\플러그인\버전)가 한 묶음입니다. 문지기도 이 묶음의 해시로 승인을 봅니다.
+function Add-Plugins([string]$Path) {
+    foreach ($market in (Get-Folders $Path)) {
+        foreach ($plugin in (Get-Folders $market)) {
+            foreach ($version in (Get-Folders $plugin)) { Add-Skill $version (Split-Path $plugin -Leaf) }
+        }
     }
+}
+
+# ITOC 문지기가 넣은 훅은 세지 않습니다. 파일과 넣는 값이 정확히 같을 때만입니다.
+function Test-Guard($Hook) {
+    $list = @(Get-Value $Hook 'args')
+    $file = Join-Path $HomeDir '.itoc-guard\itoc-guard.ps1'
+    return "$(Get-Value $Hook 'command')" -match '^[A-Z]:\\Windows\\System32\\WindowsPowerShell\\v1\.0\\powershell\.exe$' -and
+    ($list -join "`n") -eq ('-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', $file, 'hook' -join "`n")
 }
 
 function Read-Commands($Item, $Value) {
@@ -181,7 +191,7 @@ function Read-Hooks($Hooks) {
     foreach ($kind in $Hooks.GetEnumerator()) {
         foreach ($group in @($kind.Value)) {
             foreach ($hook in @(Get-Value $group 'hooks')) {
-                if ($null -eq $hook) { continue }
+                if ($null -eq $hook -or (Test-Guard $hook)) { continue }
                 $Found.HOOKS.count++
                 Add-Reason 'HOOKS' 'HOOK_PRESENT'
                 Read-Commands 'HOOKS' $hook
@@ -225,7 +235,7 @@ function Invoke-Check {
             else { Add-Skill $folder }
         }
     }
-    Find-PluginSkills (Join-Path $HomeDir '.claude\plugins\cache') 6
+    Add-Plugins (Join-Path $HomeDir '.claude\plugins\cache')
 
     # 2. Claude Code 설정: 권한, 훅, 연결
     foreach ($file in '.claude\settings.json', '.claude\settings.local.json') {

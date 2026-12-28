@@ -85,6 +85,20 @@
       "when": 1798457482164,
       "tag": "0011_ai_check_category",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1798458576696,
+      "tag": "0012_ai_guard",
+      "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1798458577802,
+      "tag": "0013_ai_guard_live",
+      "breakpoints": true
     }
   ]
 }

@@ -1,9 +1,17 @@
-import { checkListQuery, PC_STATES, type PcState, pcListQuery } from '@itoc/shared';
+import {
+  blockListQuery,
+  checkListQuery,
+  PC_STATES,
+  type PcState,
+  pcListQuery,
+  skillListQuery,
+} from '@itoc/shared';
 import { useQuery } from '@tanstack/react-query';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { z } from 'zod';
 import { StateBadge } from '@/components/ai';
+import { Blocks, Devices, Skills } from '@/components/ai-guard';
 import { EmptyState } from '@/components/empty-state';
 import { FilterSelect } from '@/components/filters';
 import { Field, FormError } from '@/components/form';
@@ -11,18 +19,22 @@ import { Pager } from '@/components/pager';
 import { Time } from '@/components/ticket-bits';
 import { checksQuery, pcsQuery } from '@/lib/ai';
 
-const VIEWS = ['pcs', 'results'] as const;
+const VIEWS = ['pcs', 'results', 'skills', 'blocks', 'devices'] as const;
 
 export const Route = createFileRoute('/_app/ai-security/')({
   validateSearch: pcListQuery
     .extend(checkListQuery.pick({ unlinked: true, assetId: true }).shape)
+    .extend(skillListQuery.pick({ status: true }).shape)
+    .extend(blockListQuery.pick({ reason: true, deviceId: true }).shape)
     .extend({ view: z.enum(VIEWS).default('pcs') }),
   component: AiSecurity,
 });
 
 function AiSecurity() {
   const { t } = useTranslation('ai');
-  const { view } = Route.useSearch();
+  const { view, page, pageSize, status, reason, deviceId } = Route.useSearch();
+  const { user } = Route.useRouteContext();
+  const navigate = Route.useNavigate();
   return (
     <>
       <div className="hn-page-head">
@@ -45,6 +57,24 @@ function AiSecurity() {
       </nav>
       {view === 'pcs' && <Pcs />}
       {view === 'results' && <Results />}
+      {view === 'skills' && (
+        <Skills
+          search={{ page, pageSize, status }}
+          role={user.role}
+          onSearch={(next) =>
+            void navigate({ search: { view, status, ...next }, replace: !next.page })
+          }
+        />
+      )}
+      {view === 'blocks' && (
+        <Blocks
+          search={{ page, pageSize, reason, deviceId }}
+          onSearch={(next) =>
+            void navigate({ search: { view, reason, deviceId, ...next }, replace: !next.page })
+          }
+        />
+      )}
+      {view === 'devices' && <Devices role={user.role} />}
     </>
   );
 }

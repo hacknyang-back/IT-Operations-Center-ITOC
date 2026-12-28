@@ -1,6 +1,10 @@
 import type { FastifyPluginAsyncZod } from '@fastify/type-provider-zod';
 import {
   aiContext,
+  approvedList,
+  blockListQuery,
+  blockReport,
+  blockRow,
   CHECK_BODY_LIMIT,
   checkCodeIssued,
   checkCodeRequest,
@@ -11,15 +15,23 @@ import {
   checkReceipt,
   checkRow,
   checkSubmission,
+  createDeviceRequest,
+  decideSkillRequest,
+  deviceCreated,
+  deviceRow,
   idParams,
   linkCheckRequest,
   listOf,
   pcList,
   pcListQuery,
+  skillList,
+  skillListQuery,
+  skillRequest,
+  skillRequested,
 } from '@itoc/shared';
 import { z } from 'zod';
 import { appSettings } from '../../db/schema.ts';
-import type { AuthOptions } from '../../plugins/auth.ts';
+import { type AuthOptions, requireDevice } from '../../plugins/auth.ts';
 import {
   checkProgress,
   getCheck,
@@ -29,6 +41,15 @@ import {
   listPcs,
   submitCheck,
 } from './checks.ts';
+import {
+  createDevice,
+  listBlocks,
+  listDevices,
+  markSeen,
+  revokeDevice,
+  saveBlocks,
+} from './guard.ts';
+import { approvedSkills, decideSkill, listSkills, requestSkill } from './skills.ts';
 
 const noContent = { 204: z.null() };
 
@@ -105,5 +126,73 @@ export const aiRoutes: FastifyPluginAsyncZod = async (app) => {
       await linkCheck(db, req, req.params.id, req.body.assetId);
       return reply.code(204).send(null);
     },
+  );
+
+  app.get(
+    '/skills',
+    { config: read, schema: { querystring: skillListQuery, response: { 200: skillList } } },
+    async (req) => listSkills(db, req.query),
+  );
+  app.post(
+    '/skills/:id/decision',
+    { config: manage, schema: { params: idParams, body: decideSkillRequest, response: noContent } },
+    async (req, reply) => {
+      await decideSkill(db, req, req.params.id, req.body);
+      return reply.code(204).send(null);
+    },
+  );
+  app.get(
+    '/blocks',
+    {
+      config: read,
+      schema: { querystring: blockListQuery, response: { 200: listOf(blockRow) } },
+    },
+    async (req) => listBlocks(db, req.query),
+  );
+  app.get(
+    '/devices',
+    { config: read, schema: { response: { 200: z.array(deviceRow) } } },
+    async () => listDevices(db),
+  );
+  app.post(
+    '/devices',
+    { config: manage, schema: { body: createDeviceRequest, response: { 201: deviceCreated } } },
+    async (req, reply) => reply.code(201).send(await createDevice(db, req, req.body)),
+  );
+  app.post(
+    '/devices/:id/revoke',
+    { config: manage, schema: { params: idParams, response: noContent } },
+    async (req, reply) => {
+      await revokeDevice(db, req, req.params.id);
+      return reply.code(204).send(null);
+    },
+  );
+};
+
+/** 개발자 PC의 문지기가 부른다. 승인 목록을 주고 막은 기록을 받을 뿐, PC에 명령을 내리지 않는다. */
+export const aiGuardRoutes: FastifyPluginAsyncZod = async (app) => {
+  const { db } = app;
+  const config = { access: 'device', rateLimit: { max: 120, timeWindow: 60_000 } } as const;
+
+  app.get('/approved', { config, schema: { response: { 200: approvedList } } }, async (req) => {
+    await markSeen(db, requireDevice(req).id);
+    return approvedSkills(db);
+  });
+  app.post(
+    '/blocks',
+    { config, bodyLimit: 32 * 1024, schema: { body: blockReport, response: noContent } },
+    async (req, reply) => {
+      await saveBlocks(db, requireDevice(req).id, req.body);
+      return reply.code(204).send(null);
+    },
+  );
+  app.post(
+    '/skill-requests',
+    {
+      config,
+      bodyLimit: 8 * 1024,
+      schema: { body: skillRequest, response: { 200: skillRequested } },
+    },
+    async (req) => requestSkill(db, requireDevice(req).id, req.body),
   );
 };

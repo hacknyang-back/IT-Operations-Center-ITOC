@@ -1,9 +1,12 @@
 // docs/DESIGN.md 6장 기준. EXCLUDE·트리거·trgm 인덱스·권한 회수·기준 데이터는 db/migrations의 커스텀 SQL에 있다.
 import {
   AI_PLATFORMS,
+  type AiReason,
   AI_VERDICTS,
   ASSET_STATUSES,
   ASSET_TYPES,
+  BLOCK_REASONS,
+  BLOCK_TOOLS,
   CHECK_LINKS,
   type CheckedItem,
   type CheckedSkill,
@@ -18,6 +21,7 @@ import {
   REPORT_FORMATS,
   SEAT_COLUMNS,
   SEAT_ROWS,
+  SKILL_STATUSES,
   THEMES,
   TICKET_CHANNELS,
   TICKET_EVENT_TYPES,
@@ -741,5 +745,69 @@ export const aiChecks = pgTable(
     index().on(t.assetId, t.createdAt),
     index().on(t.createdAt),
     index().on(t.dangerKey),
+  ],
+);
+
+/** 문지기를 설치한 개발자 PC. 토큰 원본은 등록할 때 한 번만 보여 주고 해시만 남긴다. */
+export const aiDevices = pgTable('ai_devices', {
+  id: serial().primaryKey(),
+  name: text().notNull().unique('ai_devices_name_unique'),
+  platform: text({ enum: AI_PLATFORMS }).notNull(),
+  assetId: integer().references(() => assets.id),
+  tokenHash: text().notNull().unique('ai_devices_token_unique'),
+  guardVersion: text(),
+  /** 문지기가 마지막으로 연락한 시각. 지금 켜져 있다는 뜻은 아니다. */
+  lastSeenAt: tstz(),
+  revokedAt: tstz(),
+  createdBy: integer()
+    .notNull()
+    .references(() => users.id),
+  createdAt: createdAt(),
+});
+
+/** 스킬 승인. 이름이 아니라 파일 묶음의 해시로 승인하므로 한 글자만 바뀌어도 다른 스킬이다. */
+export const aiSkills = pgTable(
+  'ai_skills',
+  {
+    id: serial().primaryKey(),
+    name: text().notNull(),
+    hash: text().notNull().unique('ai_skills_hash_unique'),
+    status: text({ enum: SKILL_STATUSES }).notNull().default('PENDING'),
+    fileCount: integer().notNull(),
+    reasons: jsonb().$type<AiReason[]>().notNull(),
+    note: text(),
+    requestedBy: integer().references(() => aiDevices.id),
+    decidedBy: integer().references(() => users.id),
+    decidedAt: tstz(),
+    decisionNote: text(),
+    ...mutable(),
+  },
+  (t) => [
+    check('ai_skills_decided', sql`${t.status} = 'PENDING' OR ${t.decidedBy} IS NOT NULL`),
+    index().on(t.status),
+  ],
+);
+
+/** 문지기가 실제로 막은 기록. 명령 내용은 받지 않는다. */
+export const aiBlocks = pgTable(
+  'ai_blocks',
+  {
+    id: bigserial({ mode: 'number' }).primaryKey(),
+    deviceId: integer()
+      .notNull()
+      .references(() => aiDevices.id),
+    uid: uuid().notNull(),
+    reason: text({ enum: BLOCK_REASONS }).notNull(),
+    tool: text({ enum: BLOCK_TOOLS }).notNull(),
+    skillName: text(),
+    skillHash: text(),
+    /** PC의 시계 */
+    occurredAt: tstz().notNull(),
+    receivedAt: tstz().notNull().defaultNow(),
+  },
+  (t) => [
+    unique('ai_blocks_uid_unique').on(t.deviceId, t.uid),
+    index().on(t.receivedAt),
+    index().on(t.deviceId, t.receivedAt),
   ],
 );

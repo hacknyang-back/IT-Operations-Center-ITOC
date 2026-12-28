@@ -68,7 +68,8 @@ const ROUTES: Record<string, { roles: readonly Role[]; urls: (s: Samples) => str
   '/security': { roles: STAFF, urls: () => ['/security'] },
   '/ai-security/': {
     roles: STAFF,
-    urls: () => ['/ai-security', '/ai-security?view=results'],
+    urls: () =>
+      ['pcs', 'results', 'skills', 'blocks', 'devices'].map((v) => `/ai-security?view=${v}`),
   },
   '/ai-security/$id': { roles: STAFF, urls: (s) => [`/ai-security/${s.check}`] },
   '/network/duplicates': { roles: STAFF, urls: () => ['/network/duplicates'] },
