@@ -19,6 +19,7 @@
 | 바뀐 부분의 보안 검토 | 다른 에이전트가 읽기만 함 | 8건 찾음, 7건 고침 | [검토 기록](docs/security/2026-12-29-ai-security-review.md). 고친 뒤 자동 시험으로 확인했고 검토를 다시 하지는 않음 |
 | 저장소 전체의 보안 검토 | 다른 에이전트 넷이 나눠 읽기만 함 | 10건 찾음, 10건 고침 | 5건은 v1.2.1에도 있다. [검토 기록](docs/security/2026-12-29-full-security-review.md). 새 시험이 고치기 전 코드에서 실패하는 것도 확인. 검토를 다시 하지는 않음 |
 | 작업방의 관찰 프로그램(고친 것) | 네트워크 없는 bubblewrap, 해롭지 않은 가짜 스킬. 옛것과 나란히 | PASS | 거짓 결과를 끼워 넣지 못하고, 상대 경로로 읽은 미끼도 적음 |
+| 발행 뒤 공개 파일 확인 | [Release v1.3.0](https://github.com/hacknyang-back/IT-Operations-Center-ITOC/releases/tag/v1.3.0)의 파일 2개를 로그인 없이 새 폴더에 받음 | PASS | `sha256sum -c` 성공, 받은 소스로 `pnpm install`과 `pnpm build` 성공. 태그 `v1.3.0` = `d269e2b` |
 
 ### 검증하지 않은 것
 | 항목 | 판정 | 이유 |
