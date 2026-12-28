@@ -18,6 +18,7 @@ const entityLabel = sql<string | null>`CASE audit_logs.entity_type
   WHEN 'vlan' THEN (SELECT name FROM vlans x WHERE x.id = audit_logs.entity_id::int)
   WHEN 'subnet' THEN (SELECT cidr::text FROM subnets x WHERE x.id = audit_logs.entity_id::int)
   WHEN 'seat' THEN (SELECT concat_ws(' ', l.building, l.floor, l.room, x.label) FROM seats x JOIN locations l ON l.id = x.location_id WHERE x.id = audit_logs.entity_id::int)
+  WHEN 'aiCheck' THEN (SELECT pc_name FROM ai_checks x WHERE x.id = audit_logs.entity_id::int)
   WHEN 'ip' THEN audit_logs.entity_id
 END`;
 

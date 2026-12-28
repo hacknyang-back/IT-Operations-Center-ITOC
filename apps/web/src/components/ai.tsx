@@ -1,0 +1,146 @@
+import type { AiReason, AiVerdict, CheckedItem, CheckedSkill, PcState } from '@itoc/shared';
+import { useQuery } from '@tanstack/react-query';
+import { Phone, Unplug } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
+import { aiContextQuery } from '@/lib/ai';
+
+const TONE: Record<PcState, string> = {
+  OK: 'ok',
+  CAUTION: 'warn',
+  DANGER: 'err',
+  UNKNOWN: 'warn',
+  STALE: '',
+  NONE: '',
+};
+
+export function StateBadge({ state }: { state: PcState }) {
+  const { t } = useTranslation('enums');
+  return <span className={`hn-badge ${TONE[state]}`}>{t(`pcState.${state}`)}</span>;
+}
+
+/** 이미 실행했거나 이상한 일이 생긴 사람이 가장 먼저 볼 것. 점검보다 위에 둔다. */
+export function Emergency() {
+  const { t } = useTranslation('ai');
+  const { data } = useQuery(aiContextQuery);
+  return (
+    <section className="hn-guard err mb-4 grid gap-2" aria-label={t('emergency.title')}>
+      <h2 className="m-0 text-lg font-bold">{t('emergency.title')}</h2>
+      <ol className="m-0 grid list-none gap-1.5 p-0 text-base">
+        <li className="flex items-start gap-2">
+          <Unplug className="hn-i mt-0.5" aria-hidden />
+          <span>
+            <b>{t('emergency.unplug')}</b> {t('emergency.unplugHow')}
+          </span>
+        </li>
+        <li className="flex items-start gap-2">
+          <Phone className="hn-i mt-0.5" aria-hidden />
+          <span>
+            <b>{t('emergency.call')}</b>{' '}
+            {data?.helpPhone && (
+              <b className="font-mono" translate="no" data-testid="help-phone">
+                {data.helpPhone}
+              </b>
+            )}
+          </span>
+        </li>
+      </ol>
+      <p className="text-sm">{t('emergency.keep')}</p>
+    </section>
+  );
+}
+
+function Reasons({ reasons }: { reasons: readonly AiReason[] }) {
+  const { t } = useTranslation('enums');
+  const { t: ta } = useTranslation('ai');
+  if (reasons.length === 0) return <span className="text-fg-2">{ta('result.nothing')}</span>;
+  return (
+    <ul className="m-0 list-none p-0">
+      {reasons.map((r) => (
+        <li key={r}>{t(`aiReason.${r}`)}</li>
+      ))}
+    </ul>
+  );
+}
+
+/** 점검 결과 표. 직원 화면과 IT팀 화면이 같은 것을 본다. */
+export function CheckResult({
+  verdict,
+  items,
+  skills,
+}: {
+  verdict: AiVerdict;
+  items: readonly CheckedItem[];
+  skills: readonly CheckedSkill[];
+}) {
+  const { t } = useTranslation('ai');
+  const { t: te } = useTranslation('enums');
+  return (
+    <div className="grid gap-4">
+      <p className={`hn-guard ${TONE[verdict]}`}>{t(`result.meaning.${verdict}`)}</p>
+      <div className="hn-table-wrap">
+        <table className="hn-table stack">
+          <thead>
+            <tr>
+              <th scope="col">{t('result.item')}</th>
+              <th scope="col">{t('result.verdict')}</th>
+              <th scope="col">{t('result.count')}</th>
+              <th scope="col">{t('result.reason')}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {items.map((i) => (
+              <tr key={i.item}>
+                <td className="font-semibold">{te(`aiItem.${i.item}`)}</td>
+                <td data-label={t('result.verdict')}>
+                  <StateBadge state={i.verdict} />
+                </td>
+                <td data-label={t('result.count')}>{i.count}</td>
+                <td data-label={t('result.reason')}>
+                  <Reasons reasons={i.reasons} />
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {skills.length > 0 && (
+        <div className="hn-table-wrap">
+          <table className="hn-table stack">
+            <thead>
+              <tr>
+                <th scope="col">{t('result.skill')}</th>
+                <th scope="col">{t('result.verdict')}</th>
+                <th scope="col">{t('result.reason')}</th>
+                <th scope="col">{t('result.hash')}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {skills.map((s, n) => (
+                // 이름과 해시가 같은 스킬이 두 폴더에 있을 수 있다. 순서는 바뀌지 않는다.
+                <tr key={`${n}-${s.name}`}>
+                  <td className="break-all font-semibold" translate="no">
+                    {s.name}
+                  </td>
+                  <td data-label={t('result.verdict')}>
+                    <StateBadge state={s.verdict} />
+                  </td>
+                  <td data-label={t('result.reason')}>
+                    <Reasons reasons={s.reasons} />
+                  </td>
+                  <td
+                    data-label={t('result.hash')}
+                    className="font-mono text-xs"
+                    translate="no"
+                    title={s.hash ?? undefined}
+                  >
+                    {s.hash?.slice(0, 12) ?? '-'}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </div>
+  );
+}

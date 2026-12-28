@@ -25,6 +25,8 @@ import { Route as AppUsersRouteImport } from './routes/_app/users'
 import { Route as PortalIndexRouteImport } from './routes/_portal/index'
 import { Route as PortalLookupRouteImport } from './routes/_portal/lookup'
 import { Route as PortalTrustRouteImport } from './routes/_portal/trust'
+import { Route as AppAiSecurityIndexRouteImport } from './routes/_app/ai-security.index'
+import { Route as AppAiSecurityIdRouteImport } from './routes/_app/ai-security.$id'
 import { Route as AppAssetsIndexRouteImport } from './routes/_app/assets.index'
 import { Route as AppAssetsIdRouteImport } from './routes/_app/assets.$id'
 import { Route as AppAssetsNewRouteImport } from './routes/_app/assets.new'
@@ -35,6 +37,10 @@ import { Route as AppNetworkIpsRouteImport } from './routes/_app/network.ips'
 import { Route as AppTicketsIndexRouteImport } from './routes/_app/tickets.index'
 import { Route as AppTicketsIdRouteImport } from './routes/_app/tickets.$id'
 import { Route as AppTicketsNewRouteImport } from './routes/_app/tickets.new'
+import { Route as PortalAiIndexRouteImport } from './routes/_portal/ai.index'
+import { Route as PortalAiCheckRouteImport } from './routes/_portal/ai.check'
+import { Route as PortalAiManualRouteImport } from './routes/_portal/ai.manual'
+import { Route as PortalAiReportRouteImport } from './routes/_portal/ai.report'
 import { Route as PortalRequestsTicketNoRouteImport } from './routes/_portal/requests.$ticketNo'
 
 const AppRoute = AppRouteImport.update({
@@ -115,6 +121,16 @@ const PortalTrustRoute = PortalTrustRouteImport.update({
   path: '/trust',
   getParentRoute: () => PortalRoute,
 } as any)
+const AppAiSecurityIndexRoute = AppAiSecurityIndexRouteImport.update({
+  id: '/ai-security/',
+  path: '/ai-security/',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppAiSecurityIdRoute = AppAiSecurityIdRouteImport.update({
+  id: '/ai-security/$id',
+  path: '/ai-security/$id',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppAssetsIndexRoute = AppAssetsIndexRouteImport.update({
   id: '/assets/',
   path: '/assets/',
@@ -165,6 +181,26 @@ const AppTicketsNewRoute = AppTicketsNewRouteImport.update({
   path: '/tickets/new',
   getParentRoute: () => AppRoute,
 } as any)
+const PortalAiIndexRoute = PortalAiIndexRouteImport.update({
+  id: '/ai/',
+  path: '/ai/',
+  getParentRoute: () => PortalRoute,
+} as any)
+const PortalAiCheckRoute = PortalAiCheckRouteImport.update({
+  id: '/ai/check',
+  path: '/ai/check',
+  getParentRoute: () => PortalRoute,
+} as any)
+const PortalAiManualRoute = PortalAiManualRouteImport.update({
+  id: '/ai/manual',
+  path: '/ai/manual',
+  getParentRoute: () => PortalRoute,
+} as any)
+const PortalAiReportRoute = PortalAiReportRouteImport.update({
+  id: '/ai/report',
+  path: '/ai/report',
+  getParentRoute: () => PortalRoute,
+} as any)
 const PortalRequestsTicketNoRoute = PortalRequestsTicketNoRouteImport.update({
   id: '/requests/$ticketNo',
   path: '/requests/$ticketNo',
@@ -186,6 +222,7 @@ export interface FileRoutesByFullPath {
   '/users': typeof AppUsersRoute
   '/lookup': typeof PortalLookupRoute
   '/trust': typeof PortalTrustRoute
+  '/ai-security/$id': typeof AppAiSecurityIdRoute
   '/assets/$id': typeof AppAssetsIdRoute
   '/assets/new': typeof AppAssetsNewRoute
   '/network/$id': typeof AppNetworkIdRoute
@@ -193,10 +230,15 @@ export interface FileRoutesByFullPath {
   '/network/ips': typeof AppNetworkIpsRoute
   '/tickets/$id': typeof AppTicketsIdRoute
   '/tickets/new': typeof AppTicketsNewRoute
+  '/ai/check': typeof PortalAiCheckRoute
+  '/ai/manual': typeof PortalAiManualRoute
+  '/ai/report': typeof PortalAiReportRoute
   '/requests/$ticketNo': typeof PortalRequestsTicketNoRoute
+  '/ai-security/': typeof AppAiSecurityIndexRoute
   '/assets/': typeof AppAssetsIndexRoute
   '/network/': typeof AppNetworkIndexRoute
   '/tickets/': typeof AppTicketsIndexRoute
+  '/ai/': typeof PortalAiIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof PortalIndexRoute
@@ -213,6 +255,7 @@ export interface FileRoutesByTo {
   '/users': typeof AppUsersRoute
   '/lookup': typeof PortalLookupRoute
   '/trust': typeof PortalTrustRoute
+  '/ai-security/$id': typeof AppAiSecurityIdRoute
   '/assets/$id': typeof AppAssetsIdRoute
   '/assets/new': typeof AppAssetsNewRoute
   '/network/$id': typeof AppNetworkIdRoute
@@ -220,10 +263,15 @@ export interface FileRoutesByTo {
   '/network/ips': typeof AppNetworkIpsRoute
   '/tickets/$id': typeof AppTicketsIdRoute
   '/tickets/new': typeof AppTicketsNewRoute
+  '/ai/check': typeof PortalAiCheckRoute
+  '/ai/manual': typeof PortalAiManualRoute
+  '/ai/report': typeof PortalAiReportRoute
   '/requests/$ticketNo': typeof PortalRequestsTicketNoRoute
+  '/ai-security': typeof AppAiSecurityIndexRoute
   '/assets': typeof AppAssetsIndexRoute
   '/network': typeof AppNetworkIndexRoute
   '/tickets': typeof AppTicketsIndexRoute
+  '/ai': typeof PortalAiIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -243,6 +291,7 @@ export interface FileRoutesById {
   '/_portal/lookup': typeof PortalLookupRoute
   '/_portal/trust': typeof PortalTrustRoute
   '/_portal/': typeof PortalIndexRoute
+  '/_app/ai-security/$id': typeof AppAiSecurityIdRoute
   '/_app/assets/$id': typeof AppAssetsIdRoute
   '/_app/assets/new': typeof AppAssetsNewRoute
   '/_app/network/$id': typeof AppNetworkIdRoute
@@ -250,10 +299,15 @@ export interface FileRoutesById {
   '/_app/network/ips': typeof AppNetworkIpsRoute
   '/_app/tickets/$id': typeof AppTicketsIdRoute
   '/_app/tickets/new': typeof AppTicketsNewRoute
+  '/_portal/ai/check': typeof PortalAiCheckRoute
+  '/_portal/ai/manual': typeof PortalAiManualRoute
+  '/_portal/ai/report': typeof PortalAiReportRoute
   '/_portal/requests/$ticketNo': typeof PortalRequestsTicketNoRoute
+  '/_app/ai-security/': typeof AppAiSecurityIndexRoute
   '/_app/assets/': typeof AppAssetsIndexRoute
   '/_app/network/': typeof AppNetworkIndexRoute
   '/_app/tickets/': typeof AppTicketsIndexRoute
+  '/_portal/ai/': typeof PortalAiIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -272,6 +326,7 @@ export interface FileRouteTypes {
     | '/users'
     | '/lookup'
     | '/trust'
+    | '/ai-security/$id'
     | '/assets/$id'
     | '/assets/new'
     | '/network/$id'
@@ -279,10 +334,15 @@ export interface FileRouteTypes {
     | '/network/ips'
     | '/tickets/$id'
     | '/tickets/new'
+    | '/ai/check'
+    | '/ai/manual'
+    | '/ai/report'
     | '/requests/$ticketNo'
+    | '/ai-security/'
     | '/assets/'
     | '/network/'
     | '/tickets/'
+    | '/ai/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -299,6 +359,7 @@ export interface FileRouteTypes {
     | '/users'
     | '/lookup'
     | '/trust'
+    | '/ai-security/$id'
     | '/assets/$id'
     | '/assets/new'
     | '/network/$id'
@@ -306,10 +367,15 @@ export interface FileRouteTypes {
     | '/network/ips'
     | '/tickets/$id'
     | '/tickets/new'
+    | '/ai/check'
+    | '/ai/manual'
+    | '/ai/report'
     | '/requests/$ticketNo'
+    | '/ai-security'
     | '/assets'
     | '/network'
     | '/tickets'
+    | '/ai'
   id:
     | '__root__'
     | '/_app'
@@ -328,6 +394,7 @@ export interface FileRouteTypes {
     | '/_portal/lookup'
     | '/_portal/trust'
     | '/_portal/'
+    | '/_app/ai-security/$id'
     | '/_app/assets/$id'
     | '/_app/assets/new'
     | '/_app/network/$id'
@@ -335,10 +402,15 @@ export interface FileRouteTypes {
     | '/_app/network/ips'
     | '/_app/tickets/$id'
     | '/_app/tickets/new'
+    | '/_portal/ai/check'
+    | '/_portal/ai/manual'
+    | '/_portal/ai/report'
     | '/_portal/requests/$ticketNo'
+    | '/_app/ai-security/'
     | '/_app/assets/'
     | '/_app/network/'
     | '/_app/tickets/'
+    | '/_portal/ai/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -462,6 +534,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PortalTrustRouteImport
       parentRoute: typeof PortalRoute
     }
+    '/_app/ai-security/': {
+      id: '/_app/ai-security/'
+      path: '/ai-security'
+      fullPath: '/ai-security/'
+      preLoaderRoute: typeof AppAiSecurityIndexRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/ai-security/$id': {
+      id: '/_app/ai-security/$id'
+      path: '/ai-security/$id'
+      fullPath: '/ai-security/$id'
+      preLoaderRoute: typeof AppAiSecurityIdRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/assets/': {
       id: '/_app/assets/'
       path: '/assets'
@@ -532,6 +618,34 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppTicketsNewRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_portal/ai/': {
+      id: '/_portal/ai/'
+      path: '/ai'
+      fullPath: '/ai/'
+      preLoaderRoute: typeof PortalAiIndexRouteImport
+      parentRoute: typeof PortalRoute
+    }
+    '/_portal/ai/check': {
+      id: '/_portal/ai/check'
+      path: '/ai/check'
+      fullPath: '/ai/check'
+      preLoaderRoute: typeof PortalAiCheckRouteImport
+      parentRoute: typeof PortalRoute
+    }
+    '/_portal/ai/manual': {
+      id: '/_portal/ai/manual'
+      path: '/ai/manual'
+      fullPath: '/ai/manual'
+      preLoaderRoute: typeof PortalAiManualRouteImport
+      parentRoute: typeof PortalRoute
+    }
+    '/_portal/ai/report': {
+      id: '/_portal/ai/report'
+      path: '/ai/report'
+      fullPath: '/ai/report'
+      preLoaderRoute: typeof PortalAiReportRouteImport
+      parentRoute: typeof PortalRoute
+    }
     '/_portal/requests/$ticketNo': {
       id: '/_portal/requests/$ticketNo'
       path: '/requests/$ticketNo'
@@ -552,6 +666,7 @@ interface AppRouteChildren {
   AppSeatsRoute: typeof AppSeatsRoute
   AppSecurityRoute: typeof AppSecurityRoute
   AppUsersRoute: typeof AppUsersRoute
+  AppAiSecurityIdRoute: typeof AppAiSecurityIdRoute
   AppAssetsIdRoute: typeof AppAssetsIdRoute
   AppAssetsNewRoute: typeof AppAssetsNewRoute
   AppNetworkIdRoute: typeof AppNetworkIdRoute
@@ -559,6 +674,7 @@ interface AppRouteChildren {
   AppNetworkIpsRoute: typeof AppNetworkIpsRoute
   AppTicketsIdRoute: typeof AppTicketsIdRoute
   AppTicketsNewRoute: typeof AppTicketsNewRoute
+  AppAiSecurityIndexRoute: typeof AppAiSecurityIndexRoute
   AppAssetsIndexRoute: typeof AppAssetsIndexRoute
   AppNetworkIndexRoute: typeof AppNetworkIndexRoute
   AppTicketsIndexRoute: typeof AppTicketsIndexRoute
@@ -574,6 +690,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppSeatsRoute: AppSeatsRoute,
   AppSecurityRoute: AppSecurityRoute,
   AppUsersRoute: AppUsersRoute,
+  AppAiSecurityIdRoute: AppAiSecurityIdRoute,
   AppAssetsIdRoute: AppAssetsIdRoute,
   AppAssetsNewRoute: AppAssetsNewRoute,
   AppNetworkIdRoute: AppNetworkIdRoute,
@@ -581,6 +698,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppNetworkIpsRoute: AppNetworkIpsRoute,
   AppTicketsIdRoute: AppTicketsIdRoute,
   AppTicketsNewRoute: AppTicketsNewRoute,
+  AppAiSecurityIndexRoute: AppAiSecurityIndexRoute,
   AppAssetsIndexRoute: AppAssetsIndexRoute,
   AppNetworkIndexRoute: AppNetworkIndexRoute,
   AppTicketsIndexRoute: AppTicketsIndexRoute,
@@ -592,14 +710,22 @@ interface PortalRouteChildren {
   PortalLookupRoute: typeof PortalLookupRoute
   PortalTrustRoute: typeof PortalTrustRoute
   PortalIndexRoute: typeof PortalIndexRoute
+  PortalAiCheckRoute: typeof PortalAiCheckRoute
+  PortalAiManualRoute: typeof PortalAiManualRoute
+  PortalAiReportRoute: typeof PortalAiReportRoute
   PortalRequestsTicketNoRoute: typeof PortalRequestsTicketNoRoute
+  PortalAiIndexRoute: typeof PortalAiIndexRoute
 }
 
 const PortalRouteChildren: PortalRouteChildren = {
   PortalLookupRoute: PortalLookupRoute,
   PortalTrustRoute: PortalTrustRoute,
   PortalIndexRoute: PortalIndexRoute,
+  PortalAiCheckRoute: PortalAiCheckRoute,
+  PortalAiManualRoute: PortalAiManualRoute,
+  PortalAiReportRoute: PortalAiReportRoute,
   PortalRequestsTicketNoRoute: PortalRequestsTicketNoRoute,
+  PortalAiIndexRoute: PortalAiIndexRoute,
 }
 
 const PortalRouteWithChildren =

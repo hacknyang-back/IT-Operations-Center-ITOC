@@ -34,6 +34,7 @@
     "SOFTWARE": "소프트웨어",
     "PRINTER": "프린터·복합기",
     "ACCOUNT": "계정·권한",
+    "AI_SECURITY": "AI 보안 사고",
     "ETC": "기타",
     "INSPECTION": "정기 점검",
     "BACKUP_CHECK": "백업 검증",
@@ -248,7 +249,8 @@
     "SEAT_CREATE": "자리 추가",
     "SEAT_UPDATE": "자리 수정",
     "SEAT_DELETE": "자리 삭제",
-    "SEAT_FILL": "자리 한꺼번에 놓기"
+    "SEAT_FILL": "자리 한꺼번에 놓기",
+    "AI_CHECK_LINK": "AI 점검 결과를 장비와 이음"
   },
   "auditEntity": {
     "user": "계정",
@@ -262,6 +264,55 @@
     "ip": "IP",
     "report": "보고서",
     "seat": "자리",
-    "settings": "설정"
+    "settings": "설정",
+    "aiCheck": "AI 점검"
+  },
+  "aiVerdict": {
+    "OK": "정상",
+    "CAUTION": "주의",
+    "DANGER": "위험",
+    "UNKNOWN": "확인 불가"
+  },
+  "pcState": {
+    "OK": "정상",
+    "CAUTION": "주의",
+    "DANGER": "위험",
+    "UNKNOWN": "확인 불가",
+    "STALE": "다시 점검 필요",
+    "NONE": "아직 점검 안 함"
+  },
+  "aiPlatform": {
+    "WINDOWS": "Windows",
+    "LINUX": "Linux"
+  },
+  "aiItem": {
+    "SKILLS": "AI 스킬",
+    "PERMISSIONS": "AI의 실행 권한",
+    "HOOKS": "저절로 실행되는 명령",
+    "MCP": "외부 연결",
+    "SECRETS": "설정에 적힌 열쇠"
+  },
+  "aiReason": {
+    "RUNS_DOWNLOAD": "인터넷에서 받은 것을 곧바로 실행함",
+    "HIDDEN_COMMAND": "알아볼 수 없게 감춘 명령을 실행함",
+    "READS_SECRETS": "비밀번호·열쇠 파일이 있는 곳을 읽으려 함",
+    "HIDES_FROM_USER": "사용자에게 알리지 말라고 AI에 시킴",
+    "HAS_SCRIPT": "실행 파일이 들어 있음",
+    "NOT_APPROVED": "IT팀이 승인한 스킬이 아님",
+    "NO_CONFIRMATION": "AI가 묻지 않고 실행하게 되어 있음",
+    "ALLOWS_ALL_COMMANDS": "모든 명령을 미리 허락해 둠",
+    "HOOKS_OFF": "훅을 모두 꺼 둠(문지기도 꺼짐)",
+    "HOOK_PRESENT": "저절로 실행되는 명령이 있음",
+    "REMOTE_CONNECTION": "회사 밖 서버와 이어진 연결이 있음",
+    "LOCAL_CONNECTION": "PC에서 도는 연결 프로그램이 있음",
+    "SECRET_IN_SETTINGS": "열쇠로 보이는 값이 설정에 그대로 적혀 있음",
+    "CANNOT_READ": "권한이 없거나 읽을 수 없어 보지 못함",
+    "TOO_LARGE": "너무 크거나 많아 다 보지 못함",
+    "BROKEN_FILE": "형식이 깨져 읽지 못함",
+    "MISSING_ITEM": "결과에 이 항목이 없음"
+  },
+  "checkLink": {
+    "ADDRESS": "접속 주소와 PC 이름이 대장과 같음",
+    "STAFF": "IT팀이 확인해 이음"
   }
 }

@@ -71,6 +71,20 @@
       "when": 1798079619694,
       "tag": "0009_live_updates_and_backfill",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1798457475806,
+      "tag": "0010_ai_checks",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1798457482164,
+      "tag": "0011_ai_check_category",
+      "breakpoints": true
     }
   ]
 }

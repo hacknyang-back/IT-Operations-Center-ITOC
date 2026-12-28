@@ -9,6 +9,7 @@ import { useEffect, useRef } from 'react';
 /** 다른 사람 때문에 바뀌는 화면. 나머지(분류·부서·보고서)는 화면을 옮기거나 저장할 때 다시 읽는다. */
 const LIVE_KEYS = new Set<unknown>([
   'agents',
+  'ai',
   'dashboard',
   'feedback',
   'my-ticket',

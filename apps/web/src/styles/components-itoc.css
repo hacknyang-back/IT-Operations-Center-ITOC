@@ -285,6 +285,9 @@ dialog.itoc-dialog::backdrop {
   grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 10px;
 }
+.itoc-cards[data-count='6'] {
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+}
 .itoc-card {
   display: grid;
   gap: 2px;
@@ -327,7 +330,7 @@ dialog.itoc-dialog::backdrop {
     grid-column: span 2;
     padding: 8px 10px;
   }
-  .itoc-card:nth-child(-n + 2) {
+  .itoc-cards:not([data-count='6']) .itoc-card:nth-child(-n + 2) {
     grid-column: span 3;
   }
 }

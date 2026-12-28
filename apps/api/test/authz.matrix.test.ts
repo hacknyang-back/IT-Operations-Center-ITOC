@@ -20,6 +20,8 @@ const EXPECTED: Record<Permission, string> = {
   'network.write': '❌ ❌ ✅',
   'user.manage': '❌ ❌ ✅',
   'audit.read': '❌ ✅ ✅',
+  'ai.read': '✅ ✅ ✅',
+  'ai.manage': '❌ ✅ ✅',
 };
 const cells = (Object.keys(EXPECTED) as Permission[]).flatMap((permission) =>
   EXPECTED[permission]
@@ -81,12 +83,16 @@ describe('등록된 모든 라우트', () => {
       'DELETE /api/intake/tickets/:ticketNo',
       'DELETE /api/intake/tickets/:ticketNo/attachments/:id',
       'DELETE /api/intake/tickets/:ticketNo/comments/:id',
+      'GET /api/intake/ai/context',
       'GET /api/intake/attachments/:id',
       'GET /api/intake/context',
       'GET /api/intake/events',
       'GET /api/intake/tickets',
       'GET /api/intake/tickets/:ticketNo',
       'POST /api/intake/access',
+      'POST /api/intake/ai/check-codes',
+      'POST /api/intake/ai/checks',
+      'POST /api/intake/ai/checks/progress',
       'POST /api/intake/employee',
       'POST /api/intake/tickets',
       'POST /api/intake/tickets/:ticketNo/attachments',

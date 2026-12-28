@@ -137,6 +137,7 @@ export const AUDIT_ACTIONS = [
   'IP_DUPLICATE_BLOCKED',
   'IP_EXPORT',
   'REPORT_EXPORT',
+  'AI_CHECK_LINK',
 ] as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 
@@ -153,5 +154,6 @@ export const AUDIT_ENTITIES = [
   'report',
   'seat',
   'settings',
+  'aiCheck',
 ] as const;
 export type AuditEntity = (typeof AUDIT_ENTITIES)[number];

@@ -7,7 +7,7 @@ import {
 } from '@itoc/shared';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { createFileRoute, Link } from '@tanstack/react-router';
-import { Timer } from 'lucide-react';
+import { Phone, Timer } from 'lucide-react';
 import { useState } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 import { Dialog } from '@/components/dialog';
@@ -126,6 +126,7 @@ function Users() {
         </div>
       </div>
       <AutoClose />
+      <HelpPhone />
       <Dialog open={open !== null} title={t(`users.${open?.mode ?? 'new'}`)} onClose={close}>
         {open?.mode === 'new' && <CreateForm />}
         {open?.mode === 'edit' && latest && isStale(open.target, latest) && (
@@ -453,6 +454,53 @@ function AutoCloseForm({ hours }: { hours: number }) {
               {t('save', { ns: 'common' })}
             </button>
           </div>
+          <FormError error={save.error} />
+        </form>
+      </Panel>
+    </div>
+  );
+}
+
+/** 직원 화면의 "인터넷을 끊고 전화"에 나오는 번호 */
+function HelpPhone() {
+  const { data } = useQuery(settingsQuery);
+  return data ? <HelpPhoneForm key={data.helpPhone ?? ''} from={data.helpPhone} /> : null;
+}
+
+function HelpPhoneForm({ from }: { from: string | null }) {
+  const { t } = useTranslation('admin');
+  const [value, setValue] = useState(from ?? '');
+  const save = useMutation({
+    mutationFn: () => apiSend('PATCH', '/api/settings/help-phone', { helpPhone: value, from }),
+  });
+  return (
+    <div className="mt-4">
+      <Panel title={t('helpPhone.title')} icon={Phone}>
+        <form
+          className="grid gap-3"
+          onSubmit={(e) => {
+            e.preventDefault();
+            save.mutate();
+          }}
+        >
+          <p className="text-sm">{t('helpPhone.lead')}</p>
+          <div className="flex flex-wrap items-end gap-2">
+            <Field
+              label={t('helpPhone.phone')}
+              value={value}
+              maxLength={50}
+              autoComplete="off"
+              onChange={(e) => setValue(e.currentTarget.value)}
+            />
+            <button
+              type="submit"
+              className="hn-btn"
+              disabled={save.isPending || value.trim() === (from ?? '')}
+            >
+              {t('save', { ns: 'common' })}
+            </button>
+          </div>
+          {!from && <p className="text-xs text-fg-2">{t('helpPhone.empty')}</p>}
           <FormError error={save.error} />
         </form>
       </Panel>

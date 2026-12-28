@@ -1,7 +1,12 @@
 // docs/DESIGN.md 6장 기준. EXCLUDE·트리거·trgm 인덱스·권한 회수·기준 데이터는 db/migrations의 커스텀 SQL에 있다.
 import {
+  AI_PLATFORMS,
+  AI_VERDICTS,
   ASSET_STATUSES,
   ASSET_TYPES,
+  CHECK_LINKS,
+  type CheckedItem,
+  type CheckedSkill,
   DATA_MODES,
   DEFAULT_AUTO_CLOSE_HOURS,
   FEEDBACK_NOTIFICATIONS,
@@ -662,6 +667,8 @@ export const appSettings = pgTable(
     /** 1.1로 되돌렸을 때만 읽는다. autoCloseHours를 바꿀 때 날짜로 올려 함께 적는다. */
     autoCloseDays: integer().notNull().default(7),
     autoCloseHours: integer().notNull().default(DEFAULT_AUTO_CLOSE_HOURS),
+    /** 사고가 났을 때 직원이 걸 IT팀 전화 */
+    helpPhone: text(),
     updatedBy: integer().references(() => users.id),
     updatedAt: tstz()
       .notNull()
@@ -689,3 +696,50 @@ export const maintenancePlans = pgTable('maintenance_plans', {
   isActive: boolean().notNull().default(true),
   ...mutable(),
 });
+
+// ── AI 보안 ──────────────────────────────────────────────────────
+
+/** 점검 프로그램을 받을 때 주는 1회용 코드. 원본은 주지 않고 해시만 남긴다. */
+export const aiCheckCodes = pgTable(
+  'ai_check_codes',
+  {
+    id: text().primaryKey(), // sha256(코드)
+    platform: text({ enum: AI_PLATFORMS }).notNull(),
+    clientIp: inet().notNull(),
+    expiresAt: tstz().notNull(),
+    usedAt: tstz(),
+    createdAt: createdAt(),
+  },
+  (t) => [index().on(t.createdAt), index().on(t.clientIp, t.createdAt)],
+);
+
+/** PC가 보낸 점검 결과. 본인 확인을 거치지 않은 값이며 판정은 서버가 다시 매긴 것이다. */
+export const aiChecks = pgTable(
+  'ai_checks',
+  {
+    id: bigserial({ mode: 'number' }).primaryKey(),
+    codeHash: text().notNull().unique('ai_checks_code_unique'),
+    /** 받은 내용의 해시. 응답을 못 받아 똑같이 다시 보낸 것인지 가린다. */
+    digest: text().notNull(),
+    platform: text({ enum: AI_PLATFORMS }).notNull(),
+    programVersion: text().notNull(),
+    pcName: text().notNull(),
+    clientIp: inet(),
+    verdict: text({ enum: AI_VERDICTS }).notNull(),
+    items: jsonb().$type<CheckedItem[]>().notNull(),
+    skills: jsonb().$type<CheckedSkill[]>().notNull(),
+    /** 어느 장비인지 확인했을 때만. 적어 보낸 PC 이름만으로는 잇지 않는다. */
+    assetId: integer().references(() => assets.id),
+    linkedBy: text({ enum: CHECK_LINKS }),
+    /** 같은 PC의 같은 위험인지. 열린 요청이 있으면 새로 만들지 않는다. */
+    dangerKey: text(),
+    ticketId: bigint({ mode: 'number' }).references(() => tickets.id),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    check('ai_checks_link', sql`(${t.assetId} IS NULL) = (${t.linkedBy} IS NULL)`),
+    index().on(t.assetId, t.createdAt),
+    index().on(t.createdAt),
+    index().on(t.dangerKey),
+  ],
+);

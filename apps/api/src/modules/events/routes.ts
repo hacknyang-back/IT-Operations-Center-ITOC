@@ -13,7 +13,7 @@ export const eventRoutes: FastifyPluginAsyncZod<AuthOptions & { live: Live }> = 
     await live.open(reply, {
       pool: 'staff',
       key,
-      wants: (topic) => ['tickets', 'seats', `user:${user.id}`].includes(topic),
+      wants: (topic) => ['tickets', 'seats', 'ai', `user:${user.id}`].includes(topic),
       guards: (topic) => topic === `session:${user.id}`,
       recheck: async () => {
         const now = await currentSession(req, sessionSecret);

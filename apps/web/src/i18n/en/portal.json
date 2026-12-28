@@ -6,7 +6,8 @@
     "new": "New request",
     "lookup": "Check status",
     "staff": "IT staff sign-in",
-    "trust": "Security & Trust"
+    "trust": "Security & Trust",
+    "ai": "Using AI"
   },
   "location": "Location",
   "locationHint": "Example: 3F, Main building 3F meeting room",
