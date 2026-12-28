@@ -1,0 +1,24 @@
+04 역할별 능동 점검 (시험 서버)
+PASS · OWASP ZAP 2.17.1 · 코드 b3b0d17 · 2026-12-29
+
+직원: 요청 16695, 응답 {"200":459,"201":3486,"204":28,"400":10012,"401":831,"403":140,"404":1681,"405":26,"410":32}, 세션 유지 true
+agent01: 요청 51146, 응답 {"200":2306,"201":1788,"204":380,"301":46,"400":20978,"401":375,"403":21661,"404":1838,"405":13,"409":1751,"429":10}, 세션 유지 true
+lead: 요청 51205, 응답 {"200":2555,"201":1948,"204":322,"301":46,"400":22669,"401":375,"403":19376,"404":1623,"405":13,"409":2268,"429":10}, 세션 유지 true
+admin: 요청 51184, 응답 {"200":2625,"201":1960,"204":167,"301":46,"400":33448,"401":375,"404":2897,"405":13,"409":9643,"429":10}, 세션 유지 true
+
+
+High 10062 PII Disclosure — 1곳, 예: GET /api/assets
+    판단: ZAP이 13자리 숫자 하나를 카드 번호(Maestro 형식)로 오인했다. 장비 목록(GET /api/assets) 응답에 있었고, 예시 데이터의 시리얼 번호가 SN + 9자리 + 4자리 일련번호(총 숫자 13자리)로 만들어지는 형식과 같다. 이 시스템은 카드 번호를 저장하지 않는다. 해당 장비를 다시 찾아 대조하지는 못했다(점검 뒤 시험 DB가 초기화됨)
+High 6 Path Traversal — 2곳, 예: POST /api/intake/tickets [employeeNo], POST /api/ai/devices [name]
+    판단: 신뢰도 Low이고 근거 응답이 없는 경보다. 새 접수에 직원 번호 'tickets'를 넣으면 없는 사번과 똑같이 404(EMPLOYEE_NOT_FOUND)이고, 이미 접수된 화면(formToken)을 다시 보내면 접수한 화면이 만든 값(retryKey)까지 같을 때만 처음 접수된 결과를 돌려주고 아니면 거절한다(자동 테스트가 확인). ZAP은 '직원 번호가 달라도 응답이 같음'을 경로 조작으로 오인한 것으로 보인다. 직원 번호는 파라미터로 묶인 SQL 비교에만 쓰이고 접수 모듈에는 파일 경로에 쓰는 코드가 없다. 문지기 PC의 이름(2026-12-29): 'devices'라는 이름을 새로 등록하면 201이고 이미 있으면 409라 응답이 달라진 것이다. 이름은 DB에 저장될 뿐이고 AI 보안 모듈에는 파일을 여는 코드가 없다
+High 40018 SQL Injection — 2곳, 예: POST /api/ai/devices [name], POST /api/tickets/:id/comments [body]
+    판단: 답글 수 한도를 SQL 주입으로 오인했다(2026-12-25). 점검이 한 요청에 답글을 계속 달다가 "OR '1'='1'"을 보낸 바로 그때 500개 한도가 차서, 그 요청만 204가 아니라 409(TOO_MANY_COMMENTS)를 받았다. ZAP이 저장한 요청과 응답을 차례대로 읽어 확인했다. 답글은 파라미터로 묶어 저장하며, 같은 글이 글자 그대로 남고 한도가 차면 어떤 글이든 409인 것을 자동 테스트(chat.test.ts)가 확인한다. 이 주소의 답글 내용에만 적용한다. 2026-12-29에도 답글에서 똑같은 일(500개 한도가 찬 순간)이 있었다. 문지기 PC의 이름은 앞 역할의 점검이 'AND 1=1'이 든 이름을 이미 등록해 두어 그것만 409(NAME_TAKEN)이고 'AND 1=2'는 새 이름이라 201이었다. ZAP이 저장한 요청과 응답을 시간순으로 읽어 확인했다. 공격 글을 이름으로 직접 보내면 글자 그대로 저장되고, 두 번째에는 평범한 이름과 똑같이 409다. 이 두 곳에만 적용한다
+Low 10035 Strict-Transport-Security Header Not Set — 217곳, 예: GET /static/index-DdtISTqn.css, GET /theme-init.js, GET /hn/hn-boot.js
+Low 2 Private IP Disclosure — 10곳, 예: GET /static/index-BBUGm3ap.js, GET /api/seats, GET /api/tickets/:id
+Low 40014 Cross Site Scripting Weakness (Persistent in JSON Response) — 8곳, 예: GET /api/tickets/:id [activity], GET /api/tickets [title], GET /api/feedback [question]
+Informational 10015 Re-examine Cache-control Directives — 70곳, 예: GET /login [cache-control], GET /static/PretendardVariable-CJuje-Rk.woff2 [cache-control], GET /api/health [cache-control]
+Informational 10109 Modern Web Application — 24곳, 예: GET /login, GET /change-password, GET /users
+Informational 10027 Information Disclosure - Suspicious Comments — 1곳, 예: GET /hn/hn-boot.js
+Informational 10111 Authentication Request Identified — 1곳, 예: POST /api/auth/login [loginId]
+Informational 10112 Session Management Response Identified — 5곳, 예: POST /api/auth/login [itoc_session], POST /api/ai/devices [token], POST /api/intake/tickets [itoc_requests_tmp]
+Informational 10104 User Agent Fuzzer — 74곳, 예: DELETE /api/intake/tickets/REQ-2026-01190 [Header User-Agent], POST /api/intake/ai/check-codes [Header User-Agent], POST /api/intake/ai/checks [Header User-Agent]

@@ -1,24 +1,25 @@
-# 프로젝트 상태 — 2026-12-28 · 버전 1.3.0 (발행 전)
+# 프로젝트 상태 — 2026-12-29 · 버전 1.3.0
 
-## v1.3.0 — AI 보안 (가지 `feature/ai-security`, 아직 발행하지 않음)
+## v1.3.0 릴리스 — AI 보안
 
-AI 스킬 공격에 대비해 직원의 PC 점검, 개발자 PC의 문지기, IT팀의 승인과 기록 화면, 대표용 보고서를 더했다. 막는 일은 PC가 하고 ITOC는 보여 주기만 한다. 내용은 [CHANGELOG.md](CHANGELOG.md), 결과는 [VERIFICATION.md](VERIFICATION.md)의 v1.3.0 기록, 막는 것과 못 막는 것은 [docs/AI_SECURITY.md](docs/AI_SECURITY.md).
+AI 스킬 공격에 대비해 직원의 PC 점검, 개발자 PC의 문지기, IT팀의 승인과 기록 화면, 대표용 보고서를 더했다. 막는 일은 PC가 하고 ITOC는 보여 주기만 한다. DB에는 테이블 5개와 요청 유형 하나가 추가되고 지우는 것은 없다. 내용은 [CHANGELOG.md](CHANGELOG.md), 결과는 [VERIFICATION.md](VERIFICATION.md)의 2026-12-29 기록, 막는 것과 못 막는 것은 [docs/AI_SECURITY.md](docs/AI_SECURITY.md), 수업에서 보여 주는 순서는 [docs/AI_SECURITY_DEMO.md](docs/AI_SECURITY_DEMO.md).
 
-발행하기 전에 할 일:
+- 2026-12-29에 [Release](https://github.com/hacknyang-back/IT-Operations-Center-ITOC/releases/tag/v1.3.0)로 발행한다. 올린 뒤 공개된 파일을 확인한 결과는 VERIFICATION.md에 이어서 적는다.
+- 코드가 마지막으로 바뀐 커밋은 `b3b0d17`이고 그 뒤로는 문서와 점검 결과만 바뀌었다(`scripts/code-commit.sh`로 확인).
+- 보안 점검 15개 분야 중 10개가 PASS다. 나머지 5개(05 일부, 06 일부, 07, 08 일부, 15)는 ITOC가 설치된 운영 서버와 root 권한이 있어야 해서 `BLOCKED`나 `NOT TESTED`로 남았다. 통과로 세지 않는다.
 
-- [x] Windows Server 2022(Windows PowerShell 5.1)에서 [시험 순서](docs/AI_SECURITY_WINDOWS_TEST.md)를 하기 — 2026-12-28. NOT RUN으로 남은 칸이 있다
-- [ ] Windows 10과 Windows 11 PC에서 같은 시험을 하기
-- [ ] 파일이 없어 [승인할 길이 없는 스킬](docs/AI_SECURITY.md#막히지만-승인할-길이-없는-것)을 어떻게 할지 정하기
-- [ ] 테스트 리눅스 VM에서 [시험 순서](docs/AI_SECURITY_LINUX_TEST.md)를 하기. AI 전용 계정과 컨테이너는 아직 한 번도 돌리지 않았다
-- [ ] E2E 전체, 전체 화면 감사, 보안 점검 15개 분야, 부하 시험, 설치·업그레이드·롤백 예행
-- [ ] 관리자가 IT팀 전화번호를 적고, 직원에게 돌릴 매뉴얼의 문구를 회사 규칙과 맞춰 보기
+발행한 뒤에 사람이 할 일(까닭과 순서는 [docs/TO_VERIFY.md](docs/TO_VERIFY.md)의 5번):
+
+- [ ] Windows 10과 Windows 11 PC에서 [시험 순서](docs/AI_SECURITY_WINDOWS_TEST.md)를 하기. 발행 직전에 고친 점검 프로그램 1.4.0과 문지기 1.2.0은 어느 Windows에서도 아직 돌리지 않았다
+- [ ] 관리자가 "계정 관리"에 IT팀 전화번호를 적고, 매뉴얼의 문구를 회사 규칙과 맞춰 보기
+- [ ] 수업 전날 시연 안내를 처음부터 끝까지 해 보기
 
 ## v1.2.1 릴리스
 
 Atlas 그림을 핵냥 홈페이지 카드의 둥근 고양이 그림으로 바꿨다. 기능, DB, nginx 설정은 그대로다. 내용은 [CHANGELOG.md](CHANGELOG.md), 결과는 [VERIFICATION.md](VERIFICATION.md)의 v1.2.1 기록, 그림의 출처는 [docs/brand/ASSETS.md](docs/brand/ASSETS.md).
 
 - 2026-12-26에 [Release](https://github.com/hacknyang-back/IT-Operations-Center-ITOC/releases/tag/v1.2.1)로 발행했다. 태그 `v1.2.1`은 `d4d3620`이고, 공개된 파일을 새로 받아 체크섬과 빌드를 확인했다.
-- 남은 일: 보안 점검 15개 분야(`scripts/security/run-all.sh`)를 이 코드에서 다시 돌리면 `/trust`의 "빌드 불일치"가 사라진다. 설치·업그레이드 예행과 README 화면 사진 다시 찍기도 하지 않았다.
+- 이 버전에서 하지 않은 보안 점검 15개 분야와 설치·업그레이드 예행은 v1.3.0에서 했다. README 화면 사진은 다시 찍지 않았다.
 
 ## v1.2.0 릴리스
 
@@ -69,10 +70,19 @@ HackNyang ITOC v1.0.0 — Atlas. 리눅스·네트워크·데이터베이스를 
 - [x] 릴리스 v1.1.1 — 2026-12-23. 보안 점검 도구로 찾은 약점 20건 수정
 - [x] 릴리스 v1.2.0 — 2026-12-25. 편의 기능(대화창, 동료에게 묻기, 실시간 알림, 자리 배치도, 휴대폰, 디자인 네 가지)과 전체 검증
 - [x] 발행 문(`memory/`) — 2026-12-25. 기록이 빠진 버전 태그를 막는다. 제품의 기능은 그대로이고 다음 버전에 함께 나간다
-- [ ] 릴리스 v1.3.0 AI 보안 — 2026-12-28에 만들고 가지에 올림. 위의 "발행하기 전에 할 일"이 남음
-- [ ] 실사용 시험 — 2027년 2~3월 예정. 운영 서버를 v1.2.0으로 올리고, root가 있어야 하는 점검과 사람 손이 필요한 확인을 한다. 순서는 [docs/TO_VERIFY.md](docs/TO_VERIFY.md)
+- [x] 릴리스 v1.3.0 AI 보안 — 2026-12-29. 순서가 배울 거리다
+  1. 무엇이 무서운지부터 적었다: 남이 만든 스킬이 자료를 빼 가거나 지우는 일, AI가 실수로 지우는 일
+  2. 막는 곳을 정했다. ITOC가 PC에 명령을 내리면 ITOC 하나가 뚫릴 때 모든 PC가 뚫린다. 그래서 PC가 스스로 막고 ITOC는 승인 목록과 기록만 맡는다
+  3. 만든 뒤에는 일부러 꺼 보고, 고장 내 보고, 다르게 써 보았다. 막는 기능은 이때 빈틈이 나온다
+  4. 다른 눈으로 두 번 읽어 약점 16건을 고친 다음에 내보냈다 ([첫 검토](docs/security/2026-12-28-ai-security-review.md), [둘째 검토](docs/security/2026-12-29-ai-security-review.md))
+- [ ] 실사용 시험 — 2027년 2~3월 예정. 운영 서버를 v1.3.0으로 올리고, root가 있어야 하는 점검과 사람 손이 필요한 확인을 한다. 순서는 [docs/TO_VERIFY.md](docs/TO_VERIFY.md)
 
-새 기능 계획은 아직 없다. 실사용 시험에서 나온 불편을 보고 다음 버전을 정한다.
+### 다음 할 것
+
+- **파일이 없는 스킬을 승인할 길.** 문지기는 스킬 폴더의 해시로 승인한다. 그런데 Claude Code에 들어 있는 스킬(`eval-builder` 같은 것)과 외부 연결이 주는 스킬(`context7-mcp` 같은 것)은 PC에 파일이 없어 해시를 만들 수 없다. v1.3.0은 이런 스킬을 [막아 둔다](docs/AI_SECURITY.md#막히지만-승인할-길이-없는-것). 모르는 것은 막는 쪽이 안전하기 때문이다. 이름으로 승인하면 간단하지만, 같은 이름의 다른 스킬도 통과한다. 이 둘을 가르는 방법을 정하고 나서 만든다
+- Windows 10과 Windows 11에서의 시험
+
+그 밖의 새 기능은 실사용 시험에서 나온 불편을 보고 정한다.
 
 각 Phase의 내용과 종료 조건은 `docs/MASTER_PROMPT.md` 6절, 검증 결과는 `VERIFICATION.md`.
 
@@ -91,10 +101,11 @@ HackNyang ITOC v1.0.0 — Atlas. 리눅스·네트워크·데이터베이스를 
 | ⑩ | 동시 10명 부하 시험 실측 | PASS (예시 데이터, 2 vCPU·8GB 개발 VM, `b03804e`. 운영 서버에서는 NOT TESTED) |
 
 ## 이어서 개발할 때
-예정된 작업은 없다. 새 화면은 `apps/web/src/lib/nav.ts`의 `NAV`, i18n 파일 두 개(ko·en), `scripts/ui-audit.ts`의 `ROUTES`에 함께 등록한다.
+남은 일은 로드맵의 "다음 할 것"에 있다. 새 화면은 `apps/web/src/lib/nav.ts`의 `NAV`, i18n 파일 두 개(ko·en), `scripts/ui-audit.ts`의 `ROUTES`에 함께 등록한다.
 
 ### 개발 메모
-- `main`을 받아 개발 서버로 띄우면 Security & Trust 화면에 "빌드 불일치"가 보일 수 있다. v1.2.0을 점검한 뒤 `memory/`와 `.githooks/pre-push`가 들어와 "코드가 마지막으로 바뀐 커밋"이 달라졌기 때문이다. 다음 버전에서 보안 점검을 다시 돌리면 맞는다. v1.2.0 태그로 설치한 곳에는 보이지 않는다.
+- AI의 "위험한 모양"은 세 곳에 있다: 점검 프로그램 둘(`apps/web/public/ai-check/`), 문지기 둘(`apps/web/public/ai-guard/`). 한 곳을 고치면 나머지도 고친다. 문지기의 판단은 `scripts/ai/guard-cases.json`, 승인 창에 보이는 까닭은 `ai.guard-program.test.ts`가 본다. 고치면 프로그램의 버전도 올린다
+- 단위 시험은 DB를 쓰지 않는 파일 하나만 돌려도 시작할 때 `itoc_test`를 비운다. E2E나 화면 감사가 도는 동안에는 어떤 단위 시험도 돌리지 않는다
 - 실시간 알림(`modules/events`, 화면은 `lib/live.ts`)은 DB 트리거가 커밋된 뒤 보내는 신호를 받아 "바뀌었다"만 전한다. 새 테이블의 변경을 바로 보이게 하려면 마이그레이션에 트리거를 더한다. 직원에게 가는 신호는 직원이 볼 수 있는 변경에만 건다(내부 메모와 피드백은 신호도 보내지 않는다).
 - 두 사람 시험에서 "늦게 알게 되는" 상황이 필요하면 `e2e/together.spec.ts`의 `withoutLive(page)`로 그 탭의 실시간 연결을 막는다. 그러지 않으면 화면이 먼저 새로 고쳐진다.
 - E2E에서 직원으로 접수할 때는 시험마다 다른 이름을 쓴다. 한 이름과 한 주소에서 잇달아 접수하는 수에 한도가 있다.
