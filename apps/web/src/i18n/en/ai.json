@@ -101,6 +101,7 @@
     "reason": "Reason",
     "skill": "Skill",
     "hash": "Fingerprint",
+    "approved": "Approved",
     "nothing": "Nothing found",
     "ticket": "The IT team has been told. Request number",
     "meaning": {
@@ -175,6 +176,7 @@
     "why": "Reason",
     "whyHint": "Write what you saw when you ran it in the closed room, and anything you could not see.",
     "check": "Before you approve: run it in the closed room (a container with no network) and read the files yourself. The room cannot show what Windows-only scripts do, so treat those as unknown.",
+    "danger": "Dangerous patterns were found. If you approve, they stay visible but this skill no longer makes a PC count as dangerous. Read the matching lines yourself before deciding.",
     "nothingFound": "Nothing found (this does not mean it is safe)",
     "none": "No skills match.",
     "askLead": "A team lead or administrator decides."
@@ -208,10 +210,10 @@
     "none": "No PCs registered.",
     "created": "Registered. This is the only time the token is shown",
     "token": "PC token",
-    "tokenHint": "Type it in on that PC. Do not send it by chat or email. You cannot see it again after closing this window.",
+    "tokenHint": "Type it in on that PC. Do not send it by chat or email. This window closes only when you press \"I have copied it\", and you cannot see the token again.",
     "download": "Download the guard",
     "run": "Command to run on that PC",
     "runHint": "Run it in the download folder and it will ask for the token. No administrator rights needed.",
-    "done": "I have entered the token"
+    "done": "I have copied it"
   }
 }

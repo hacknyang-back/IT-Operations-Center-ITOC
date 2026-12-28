@@ -4,6 +4,7 @@ import {
   BLOCK_REASONS,
   type BlockListQuery,
   can,
+  type DeviceCreated,
   type DeviceRow,
   deviceCreated,
   SKILL_DECISIONS,
@@ -12,8 +13,15 @@ import {
   type SkillRow,
   type SkillStatus,
   type UserRole,
+  verdictOf,
 } from '@itoc/shared';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  type UseMutationResult,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query';
+import { useBlocker } from '@tanstack/react-router';
 import { type FormEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { blocksQuery, devicesQuery, downloadGuard, GUARDS, skillsQuery } from '@/lib/ai';
@@ -208,6 +216,9 @@ function Decide({
         </p>
       </div>
       <Found skill={skill} />
+      {verdictOf(skill.reasons) === 'DANGER' && (
+        <p className="hn-guard err text-sm">{t('skill.danger')}</p>
+      )}
       <p className="hn-guard warn text-sm">{t('skill.check')}</p>
       <Field label={t('skill.why')} hint={t('skill.whyHint')} required>
         {(control) => (
@@ -351,6 +362,20 @@ export function Devices({ role }: { role: UserRole }) {
   const { data, error } = useQuery(devicesQuery);
   const [open, setOpen] = useState(false);
   const [revoking, setRevoking] = useState<DeviceRow | null>(null);
+  const queryClient = useQueryClient();
+  const create = useMutation({
+    mutationFn: (body: { name: string; platform: AiPlatform }) =>
+      apiSend('POST', '/api/ai/devices', body, deviceCreated),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: ['ai', 'devices'] }),
+  });
+  // 토큰은 다시 볼 수 없다. 적었다고 누를 때까지 창을 닫지 않고, 뒤로 가거나 새로 고치는 것도 막는다.
+  const showing = create.isPending || create.data !== undefined;
+  useBlocker({
+    disabled: !showing,
+    // 로그인이 끝나 로그인 화면으로 보내는 것까지 막지는 않는다.
+    shouldBlockFn: ({ action }) => action === 'BACK' || action === 'FORWARD' || action === 'GO',
+    enableBeforeUnload: true,
+  });
   const manage = can(role, 'ai.manage');
   return (
     <>
@@ -412,8 +437,24 @@ export function Devices({ role }: { role: UserRole }) {
         </div>
         {data?.length === 0 && <EmptyState>{t('device.none')}</EmptyState>}
       </div>
-      <Dialog open={open} title={t('device.add')} onClose={() => setOpen(false)}>
-        {open && <Register onDone={() => setOpen(false)} />}
+      <Dialog
+        open={open}
+        title={t('device.add')}
+        locked={showing}
+        onClose={() => {
+          setOpen(false);
+          create.reset();
+        }}
+      >
+        {open && (
+          <Register
+            create={create}
+            onDone={() => {
+              setOpen(false);
+              create.reset();
+            }}
+          />
+        )}
       </Dialog>
       <Dialog open={revoking !== null} title={t('device.revoke')} onClose={() => setRevoking(null)}>
         {revoking && <Revoke device={revoking} onDone={() => setRevoking(null)} />}
@@ -446,16 +487,16 @@ function Revoke({ device, onDone }: { device: DeviceRow; onDone: () => void }) {
   );
 }
 
-function Register({ onDone }: { onDone: () => void }) {
+function Register({
+  create,
+  onDone,
+}: {
+  create: UseMutationResult<DeviceCreated, Error, { name: string; platform: AiPlatform }>;
+  onDone: () => void;
+}) {
   const { t } = useTranslation('ai');
   const { t: te } = useTranslation('enums');
-  const queryClient = useQueryClient();
   const [platform, setPlatform] = useState<AiPlatform>('WINDOWS');
-  const create = useMutation({
-    mutationFn: (name: string) =>
-      apiSend('POST', '/api/ai/devices', { name, platform }, deviceCreated),
-    onSettled: () => queryClient.invalidateQueries({ queryKey: ['ai', 'devices'] }),
-  });
   const download = useMutation({ mutationFn: () => downloadGuard(platform) });
   if (create.data)
     return (
@@ -493,7 +534,12 @@ function Register({ onDone }: { onDone: () => void }) {
             />
           )}
         </Field>
-        <button type="button" className="hn-btn justify-self-end" onClick={onDone}>
+        <button
+          type="button"
+          className="hn-btn justify-self-end"
+          data-testid="token-copied"
+          onClick={onDone}
+        >
           {t('device.done')}
         </button>
       </div>
@@ -503,7 +549,8 @@ function Register({ onDone }: { onDone: () => void }) {
       className="grid gap-3"
       onSubmit={(e) => {
         e.preventDefault();
-        create.mutate(String(new FormData(e.currentTarget).get('name')).trim());
+        const name = String(new FormData(e.currentTarget).get('name')).trim();
+        create.mutate({ name, platform });
       }}
     >
       <Field

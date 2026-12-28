@@ -164,7 +164,10 @@ export const checkedSkill = z.object({
   name: z.string(),
   hash: z.string().nullable(),
   verdict: z.enum(AI_VERDICTS),
+  /** 승인된 스킬이라도 PC가 찾은 까닭은 그대로 남긴다. */
   reasons: z.array(z.enum(AI_REASON_CODES)),
+  /** 결과를 받은 때에 IT팀이 승인한 해시였는지. 1.3.0 개발 중에 받은 옛 결과에는 없다. */
+  approved: z.boolean().optional(),
 });
 export type CheckedSkill = z.infer<typeof checkedSkill>;
 
@@ -198,6 +201,8 @@ function windowsReasons(facts: WindowsFacts, now: Date) {
   } satisfies Record<(typeof WINDOWS_CHECK_ITEMS)[number], AiReason[]>;
 }
 
+const isUnseen = (r: AiReason) => AI_REASONS[r] === 'UNKNOWN';
+
 /** 서버가 다시 매긴 결과. approved는 승인 목록에 있는 해시다. */
 export function judge(
   input: Pick<CheckSubmission, 'platform' | 'items' | 'skills' | 'windows'>,
@@ -205,15 +210,16 @@ export function judge(
   now = new Date(),
 ): { verdict: AiVerdict; items: CheckedItem[]; skills: CheckedSkill[] } {
   const skills = input.skills.map(({ name, hash, reasons: sent }) => {
-    // 승인은 담당자가 내용을 본 뒤 그 해시에 준 것이다. 해시가 같으면 실행 파일이 있다는 주의는 이미 확인했다.
-    // 위험한 까닭은 승인됐더라도 남긴다. 승인한 뒤에 알게 된 위험일 수 있다.
+    // 승인은 담당자가 찾은 까닭과 내용을 본 뒤 그 해시에 준 것이다. 해시가 같으면 그때 본 것과 한 글자도 다르지 않다.
+    // 까닭은 지우지 않고 보여 주되 판정에는 넣지 않는다. 다 보지 못했다는 까닭만은 승인으로 덮지 않는다.
     const isApproved = hash !== null && approved.has(hash);
-    const own = sent.filter((r) => !isApproved || r !== 'HAS_SCRIPT');
+    const own = [...sent];
     if (!isApproved) own.push('NOT_APPROVED');
     if (hash === null && verdictOf(own) !== 'UNKNOWN' && !own.includes('CANNOT_READ'))
       own.push('CANNOT_READ');
     const unique = [...new Set(own)];
-    return { name, hash, reasons: unique, verdict: verdictOf(unique) };
+    const verdict = verdictOf(isApproved ? unique.filter(isUnseen) : unique);
+    return { name, hash, reasons: unique, verdict, approved: isApproved };
   });
   const onWindows = input.platform === 'WINDOWS';
   const facts = onWindows && input.windows ? windowsReasons(input.windows, now) : null;
@@ -225,7 +231,7 @@ export function judge(
     if (item === 'SKILLS') {
       // 세었다는 수와 보낸 목록이 다르면 빠뜨린 것이 있다.
       if (sent[0] && sent[0].count !== skills.length) own.push('TOO_LARGE');
-      own.push(...skills.flatMap((s) => s.reasons));
+      own.push(...skills.flatMap((s) => (s.approved ? s.reasons.filter(isUnseen) : s.reasons)));
     }
     const unique = [...new Set(own)];
     return { item, reasons: unique, verdict: verdictOf(unique), count: sent[0]?.count ?? 0 };
@@ -407,6 +413,7 @@ export const createDeviceRequest = z.object({
 });
 /** 토큰은 이때 한 번만 보여 준다. */
 export const deviceCreated = z.object({ id: z.int(), token: z.string() });
+export type DeviceCreated = z.infer<typeof deviceCreated>;
 export const deviceRow = z.object({
   id: z.int(),
   name: z.string(),

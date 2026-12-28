@@ -6,7 +6,9 @@ AI 스킬 공격에 대비해 직원의 PC 점검, 개발자 PC의 문지기, IT
 
 발행하기 전에 할 일:
 
-- [ ] Windows 11 PC에서 [시험 순서](docs/AI_SECURITY_WINDOWS_TEST.md)를 끝까지 하기
+- [x] Windows Server 2022(Windows PowerShell 5.1)에서 [시험 순서](docs/AI_SECURITY_WINDOWS_TEST.md)를 하기 — 2026-12-28. NOT RUN으로 남은 칸이 있다
+- [ ] Windows 10과 Windows 11 PC에서 같은 시험을 하기
+- [ ] 파일이 없어 [승인할 길이 없는 스킬](docs/AI_SECURITY.md#막히지만-승인할-길이-없는-것)을 어떻게 할지 정하기
 - [ ] 테스트 리눅스 VM에서 [시험 순서](docs/AI_SECURITY_LINUX_TEST.md)를 하기. AI 전용 계정과 컨테이너는 아직 한 번도 돌리지 않았다
 - [ ] E2E 전체, 전체 화면 감사, 보안 점검 15개 분야, 부하 시험, 설치·업그레이드·롤백 예행
 - [ ] 관리자가 IT팀 전화번호를 적고, 직원에게 돌릴 매뉴얼의 문구를 회사 규칙과 맞춰 보기

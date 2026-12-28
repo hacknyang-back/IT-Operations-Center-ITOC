@@ -2,6 +2,24 @@
 
 최신이 위. 판정 용어는 [docs/QUALITY_GATES.md](docs/QUALITY_GATES.md) 1절을 따른다. 실행하지 않은 검사는 통과로 세지 않는다. 이 기록은 인증이 아니다.
 
+## 2026-12-29 · v1.3.0 AI 보안, Windows 시험 (가지 feature/ai-security) · Windows Server 2022
+환경: Windows Server 2022 21H2(빌드 20348), Windows PowerShell 5.1.20348.1, Claude Code 2.1.358, Edge 159, Node 26.15.1, PostgreSQL 18.7. **Windows 10과 Windows 11에서는 시험하지 않았다.** 앞의 네 줄은 `f715ba6`이 도는 개발 서버로 2026-12-28에, 나머지는 이 기록과 같은 커밋의 코드로 이 PC에서 했다. 모두 예시 데이터 기준이다.
+
+| 항목 | 방법 | 판정 | 결과 |
+|---|---|---|---|
+| 점검 프로그램 | [시험 순서](docs/AI_SECURITY_WINDOWS_TEST.md) 1절 | PASS | 1.2.0에서 5번이 FAIL이라 고친 1.3.0으로 다시 함. NOT RUN인 칸은 그 표에 적음 |
+| 문지기의 판단 | `scripts/ai/test-guard.ps1`, Windows PowerShell 5.1 | PASS | 109개, 0개 실패. 처음에는 시작하지 못해(FAIL) 고침 |
+| 문지기 설치부터 지우기까지 | 같은 문서 2-4, 진짜 Claude Code | PASS | 15개 중 14개. 2번(토큰 파일 보기)은 NOT RUN |
+| 지우기 명령의 다른 모양 | 시험용 폴더, 7개 | PASS | 모두 막히고 파일이 남음 |
+| 토큰 창 | E2E(Edge): Esc 3번, 바깥 누르기, 다른 창에 다녀오기, 뒤로 가기, 새로고침 | PASS | "복사했습니다"로만 닫힘. 잠금을 빼면 이 시험이 실패하는 것도 확인. 저절로 닫힌 원인은 다시 만들어 보지 못함 |
+| 승인한 스킬의 판정 | E2E(Edge)와 단위 시험 | PASS | 위험 → 승인 → 다시 보내면 "승인됨"과 정상 → 해시가 바뀌면 다시 위험 |
+| 단위·API 시험 | Vitest. 아래 두 파일은 뺌 | FAIL | 351개 중 338개 통과, 13개 실패. 실패 13개는 고치기 전 커밋에서도 똑같이 실패한다. 이 PC에 `bash`, 리눅스 Python, 리눅스 파일 권한이 없거나 줄바꿈이 CRLF라서다 |
+| `ai.guard-program.test.ts`, `ai.check-program.test.ts` | Vitest | NOT RUN | 리눅스용 프로그램과 `pwsh`가 필요하다. 앞의 것은 이 PC에서 끝나지 않아 멈춤 |
+| 타입 | `pnpm typecheck` | PASS | 오류 0 |
+| 우분투에서 `pnpm test`, E2E 전체, 전체 화면 감사 | | NOT RUN | 이 커밋으로 우분투에서 해야 한다 |
+
+이 저장소의 시험은 Windows에서 돌도록 만든 것이 아니다. 파일 주소의 `/C:/…`를 읽게 하는 보정을 저장소 밖에 두고 돌렸고, 제품 코드는 그 때문에 바꾸지 않았다.
+
 ## 2026-12-28 · v1.3.0 AI 보안 (가지 feature/ai-security, 코드 커밋 491bb3e) · 개발 VM
 환경: Ubuntu 22.04.5, Node 26, PostgreSQL 18, Claude Code 2.1.358, PowerShell 7.7.1(우분투용). 예시 데이터(`itoc_dev`, `itoc_test`) 기준이다. 운영 ITOC와 그 DB는 쓰지 않았다. 따로 있는 테스트 리눅스 VM에 들어갈 수 없어, **ITOC와 개발자 PC 역할을 같은 VM에서 홈 폴더만 나누어** 했다. 계정을 새로 만들려면 sudo가 필요해 같은 계정으로 했다.
 

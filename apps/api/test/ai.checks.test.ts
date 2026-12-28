@@ -130,14 +130,41 @@ describe('판정', () => {
     );
   });
 
-  it('승인한 해시만 정상이고, 승인됐어도 위험한 까닭은 남는다', () => {
+  it('승인한 해시만 정상이다. 찾은 까닭은 보이지만 PC를 위험으로 만들지 않는다', () => {
     const hash = 'a'.repeat(64);
+    const changed = 'c'.repeat(64);
     const of = (h: string | null, reasons: AiReason[]) =>
-      judge(result('', { skills: [{ name: 's', hash: h, reasons }] }), new Set([hash])).verdict;
-    expect(of(hash, ['HAS_SCRIPT'])).toBe('OK');
-    expect(of('c'.repeat(64), [])).toBe('CAUTION');
-    expect(of(null, [])).toBe('UNKNOWN');
-    expect(of(hash, ['RUNS_DOWNLOAD'])).toBe('DANGER');
+      judge(result('', { skills: [{ name: 's', hash: h, reasons }] }), new Set([hash]));
+    expect(of(hash, ['HAS_SCRIPT']).verdict).toBe('OK');
+    expect(of(changed, []).verdict).toBe('CAUTION');
+    expect(of(null, []).verdict).toBe('UNKNOWN');
+
+    const approved = of(hash, ['RUNS_DOWNLOAD', 'READS_SECRETS']);
+    expect(approved.verdict).toBe('OK');
+    expect(approved.skills[0]).toMatchObject({
+      approved: true,
+      verdict: 'OK',
+      reasons: ['RUNS_DOWNLOAD', 'READS_SECRETS'],
+    });
+    expect(approved.items.find((i) => i.item === 'SKILLS')?.reasons).toEqual([]);
+
+    // 한 글자라도 바뀌면 해시가 달라져 승인이 풀리고 다시 위험이다.
+    const after = of(changed, ['RUNS_DOWNLOAD']);
+    expect(after.verdict).toBe('DANGER');
+    expect(after.skills[0]).toMatchObject({ approved: false, verdict: 'DANGER' });
+  });
+
+  it('승인은 그 스킬에만 통한다. 못 본 것과 다른 위험은 덮지 않는다', () => {
+    const hash = 'a'.repeat(64);
+    const of = (skills: { hash: string; reasons: AiReason[] }[], items = {}) =>
+      judge(
+        result('', { skills: skills.map((s) => ({ name: 's', ...s })) }, items),
+        new Set([hash]),
+      ).verdict;
+    const ok = { hash, reasons: ['RUNS_DOWNLOAD' as const] };
+    expect(of([ok, { hash: 'd'.repeat(64), reasons: ['RUNS_DOWNLOAD'] }])).toBe('DANGER');
+    expect(of([{ hash, reasons: ['RUNS_DOWNLOAD', 'TOO_LARGE'] }])).toBe('UNKNOWN');
+    expect(of([ok], { HOOKS: ['RUNS_DOWNLOAD'] })).toBe('DANGER');
   });
 });
 

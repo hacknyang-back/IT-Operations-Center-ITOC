@@ -209,7 +209,11 @@ function SkillTable({ skills }: { skills: readonly CheckedSkill[] }) {
                 {s.name}
               </td>
               <td data-label={t('result.verdict')}>
-                <StateBadge state={s.verdict} />
+                {s.approved && s.verdict === 'OK' ? (
+                  <span className="hn-badge ok">{t('result.approved')}</span>
+                ) : (
+                  <StateBadge state={s.verdict} />
+                )}
               </td>
               <td data-label={t('result.reason')}>
                 <Reasons reasons={s.reasons} />

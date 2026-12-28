@@ -61,11 +61,11 @@
 | F-OPS-03 | 매일 백업, 복원 비교 | 시스템·서버 관리자 | 없음 | deploy/backup.sh, restore.sh | scripts/release/rehearse.sh | NOT TESTED |  | 예행만 통과 |
 | F-OPS-04 | 운영 점검 `itoc doctor` | 서버 관리자 | 없음 | deploy/itoc | scripts/release/rehearse.sh | NOT TESTED |  | 예행만 통과 |
 | F-AI-01 | "AI 사용" 탭: 매뉴얼, 급한 사람에게 "인터넷을 끊고 전화" 먼저 | 직원 | /ai, /ai/manual | GET /api/intake/ai/context | ai.checks.test.ts | PASS | 2026-12-28 · 7d5ee20 |  |
-| F-AI-02 | 내 PC 점검(1회용 코드, 내려받기, 결과 보기) | 직원 | /ai/check | /api/intake/ai/check-codes, /checks | ai.checks.test.ts, ai.check-program.test.ts | PASS | 2026-12-28 · 7d5ee20 | 우분투에서만. Windows 11은 NOT TESTED |
+| F-AI-02 | 내 PC 점검(1회용 코드, 내려받기, 결과 보기) | 직원 | /ai/check | /api/intake/ai/check-codes, /checks | ai.checks.test.ts, ai.check-program.test.ts | PASS | 2026-12-28 · 7d5ee20 | 우분투와 Windows Server 2022(2026-12-28 · f715ba6). Windows 10과 11은 NOT TESTED |
 | F-AI-03 | AI 사고 신고 | 직원 | /ai/report | POST /api/intake/tickets | intake.test.ts | NOT TESTED |  | 기존 접수를 그대로 쓴다 |
 | F-AI-04 | PC 현황, 점검 결과, 장비와 잇기 | IT팀(잇기는 팀장·관리자) | /ai-security | /api/ai/pcs, /checks | ai.checks.test.ts | NOT TESTED |  | 목록은 브라우저로 보았고, 잇기는 자동 시험만 |
 | F-AI-05 | 스킬 승인·거절·거두기 | 팀장·관리자 | /ai-security?view=skills | /api/ai/skills | ai.guard.test.ts | PASS | 2026-12-28 · de944e3 |  |
-| F-AI-06 | 문지기와 막은 기록 | 개발자, IT팀 | /ai-security?view=blocks | /api/ai-guard/* | ai.guard-program.test.ts | PASS | 2026-12-28 · de944e3 | 진짜 Claude Code로 우분투에서만 |
+| F-AI-06 | 문지기와 막은 기록 | 개발자, IT팀 | /ai-security?view=blocks | /api/ai-guard/* | ai.guard-program.test.ts | PASS | 2026-12-28 · de944e3 | 진짜 Claude Code로 우분투와 Windows Server 2022(2026-12-28 · f715ba6). Windows 10과 11은 NOT TESTED |
 | F-AI-07 | 문지기 PC 등록, 토큰 거두기 | 팀장·관리자 | /ai-security?view=devices | /api/ai/devices | ai.guard.test.ts | NOT TESTED |  | 등록은 브라우저로 했고, 거두기는 자동 시험만 |
 | F-AI-08 | 대표용 AI 보안 보고서 | 보고서 권한 | /reports?view=ai | GET /api/reports/ai-security(/export) | reports.test.ts | PASS | 2026-12-28 · 60355e2 | PDF 한 장 |
 | F-AI-09 | AI 전용 계정과 닫힌 작업방 | 담당자 | 없음 | deploy/ai-room/ | 없음 | NOT TESTED |  | 관찰 프로그램만 bubblewrap에서 확인 |
