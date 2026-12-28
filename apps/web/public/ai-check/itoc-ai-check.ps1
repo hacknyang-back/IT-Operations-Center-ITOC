@@ -19,7 +19,7 @@ param(
 $ErrorActionPreference = 'Stop'
 $Server = '__ITOC_SERVER__'
 $Code = '__ITOC_CODE__'
-$Version = '1.1.0'
+$Version = '1.2.0'
 # PowerShell 7에서 이 파일을 5.1로 부르면 7의 모듈 경로가 넘어와 기본 명령을 못 찾습니다.
 if ($PSVersionTable.PSVersion.Major -lt 6) { $env:PSModulePath = "$PSHOME\Modules;$env:ProgramFiles\WindowsPowerShell\Modules" }
 
@@ -121,17 +121,20 @@ function Read-Skill([string]$Folder) {
         $total = 0
         $queue = New-Object 'System.Collections.Generic.Queue[string]'
         $queue.Enqueue($Folder)
+        # 명령 파일은 파일 하나가 한 묶음입니다.
+        $only = if ([IO.File]::Exists($Folder)) { New-Object IO.FileInfo $Folder } else { $null }
+        $base = if ($only) { $only.DirectoryName } else { $Folder }
         $sha = [Security.Cryptography.SHA256]::Create()
         while ($queue.Count) {
             $dir = New-Object IO.DirectoryInfo $queue.Dequeue()
-            foreach ($entry in $dir.GetFileSystemInfos()) {
+            foreach ($entry in $(if ($only) { $only } else { $dir.GetFileSystemInfos() })) {
                 # 바로가기 폴더는 묶음 밖을 가리킬 수 있어 따라가지 않습니다.
-                if ($entry.Attributes -band [IO.FileAttributes]::ReparsePoint) { throw 'CANNOT_READ' }
+                if (-not $only -and ($entry.Attributes -band [IO.FileAttributes]::ReparsePoint)) { throw 'CANNOT_READ' }
                 if ($entry -is [IO.DirectoryInfo]) { $queue.Enqueue($entry.FullName); continue }
                 $total += $entry.Length
                 if ($rows.Count -ge $MaxFiles -or $total -gt $MaxBytes) { throw 'TOO_LARGE' }
                 $bytes = [IO.File]::ReadAllBytes($entry.FullName)
-                $rel = $entry.FullName.Substring($Folder.Length).TrimStart('\', '/').Replace('\', '/')
+                $rel = $entry.FullName.Substring($base.Length).TrimStart('\', '/').Replace('\', '/')
                 # 이름이 앞, 해시가 뒤인 줄로 모아 이름순으로 세웁니다.
                 $rows.Add($rel + "`0" + [BitConverter]::ToString($sha.ComputeHash($bytes)).Replace('-', '').ToLowerInvariant())
                 if ($ScriptTypes -contains $entry.Extension.ToLowerInvariant()) { [void]$reasons.Add('HAS_SCRIPT') }
@@ -173,6 +176,23 @@ function Get-Folders([string]$Path) {
     catch {
         if (-not (Test-Missing $_)) { Add-Reason 'SKILLS' 'CANNOT_READ' }
         return @()
+    }
+}
+
+# 명령 파일(.md)도 스킬처럼 불립니다. 문지기와 같이 하위 폴더까지 보고, 파일 하나를 한 묶음으로 셉니다.
+function Add-Commands([string]$Path) {
+    try { $entries = @((New-Object IO.DirectoryInfo $Path).GetFileSystemInfos() | Sort-Object Name) }
+    catch {
+        if (-not (Test-Missing $_)) { Add-Reason 'SKILLS' 'CANNOT_READ' }
+        return
+    }
+    foreach ($entry in $entries) {
+        if ($entry -is [IO.DirectoryInfo]) {
+            # 바로가기 폴더는 따라가지 않으므로 다 본 것이 아닙니다.
+            if ($entry.Attributes -band [IO.FileAttributes]::ReparsePoint) { Add-Reason 'SKILLS' 'CANNOT_READ' }
+            else { Add-Commands $entry.FullName }
+        }
+        elseif ($entry.Extension -eq '.md') { Add-Skill $entry.FullName ([IO.Path]::GetFileNameWithoutExtension($entry.Name)) }
     }
 }
 
@@ -249,6 +269,7 @@ function Invoke-Check {
             else { Add-Skill $folder }
         }
     }
+    Add-Commands (Join-Path $HomeDir '.claude\commands')
     Add-Plugins (Join-Path $HomeDir '.claude\plugins\cache')
 
     # 2. Claude Code 설정: 권한, 훅, 연결

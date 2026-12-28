@@ -13,7 +13,7 @@ export LC_ALL=C.UTF-8
 
 server='__ITOC_SERVER__'
 code='__ITOC_CODE__'
-version='1.0.0'
+version='1.2.0'
 print_only=false
 [ "${1:-}" = --print-only ] && print_only=true
 
@@ -95,7 +95,12 @@ def read_skill(folder):
     try:
         # 스킬 폴더 자체가 바로가기인 것은 Claude Code도 따라가 읽는다. 안에 든 바로가기는 묶음 밖을 가리킬 수 있어 멈춘다.
         base = os.path.realpath(folder)
-        for here, dirs, files in os.walk(base, onerror=fail):
+        if os.path.isfile(base):  # 명령 파일은 파일 하나가 한 묶음이다
+            base, only = os.path.split(base)
+            walk = [(base, [], [only])]
+        else:
+            walk = os.walk(base, onerror=fail)
+        for here, dirs, files in walk:
             for name in dirs + files:
                 path = os.path.join(here, name)
                 info = os.lstat(path)
@@ -144,6 +149,21 @@ def folders(path):
     except OSError:
         add('SKILLS', 'CANNOT_READ')
         return []
+
+
+def commands(path):
+    # 명령 파일(.md)도 스킬처럼 불린다. 문지기와 같이 하위 폴더까지 보고, 파일 하나를 한 묶음으로 센다.
+    def fail(err):
+        if not isinstance(err, (FileNotFoundError, NotADirectoryError)):
+            add('SKILLS', 'CANNOT_READ')
+
+    for here, dirs, files in os.walk(path, onerror=fail):
+        dirs.sort()
+        if any(os.path.islink(os.path.join(here, d)) for d in dirs):
+            add('SKILLS', 'CANNOT_READ')  # 바로가기 폴더는 따라가지 않으므로 다 본 것이 아니다
+        for name in sorted(files):
+            if name.endswith('.md'):
+                add_skill(os.path.join(here, name), name[:-3])
 
 
 def plugins(path):
@@ -276,6 +296,7 @@ for root in ('.claude', '.codex', '.agents', '.gemini', '.cursor'):
                 add_skill(inner)
         else:
             add_skill(folder)
+commands(at('.claude', 'commands'))
 plugins(at('.claude', 'plugins', 'cache'))
 for name in ('settings.json', 'settings.local.json'):
     settings(at('.claude', name), ('PERMISSIONS', 'HOOKS', 'MCP'), claude_settings)
