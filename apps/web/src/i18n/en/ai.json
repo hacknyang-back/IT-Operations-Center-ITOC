@@ -3,7 +3,7 @@
     "title": "Using AI",
     "lead": "Rules for using AI at work, and what to do when something looks wrong. No sign-in needed.",
     "manual": "Read the manual",
-    "manualHint": "What never to put into an AI, and what to check before using a skill",
+    "manualHint": "What is fine, what to ask about, what never to do, and what to do if it already happened",
     "check": "Check my PC",
     "checkHint": "Reads only this PC's AI folders, settings and basic Windows security status. Changes and deletes nothing.",
     "report": "Report an incident",
@@ -17,33 +17,103 @@
     "keep": "Do not turn the PC off. The traces of what happened could be lost. You can report from another PC or a phone."
   },
   "manual": {
-    "title": "AI manual",
-    "lead": "Rules every employee follows.",
-    "paste": {
-      "title": "Never paste into a web AI",
-      "a": "Customer lists, contacts, contracts or anything with other people's information",
-      "b": "Passwords, one-time codes and access keys",
-      "c": "Pay, personnel or unannounced company material",
-      "note": "People keep this rule. No program stops you from pasting. If you already did, report it right away instead of hiding it."
+    "title": "Company AI Security Manual v1.0",
+    "facts": {
+      "target": "Applies to",
+      "targetValue": "All employees",
+      "account": "Account to use",
+      "accountValue": "The work AI account approved by the company",
+      "owner": "Managed by",
+      "ownerValue": "Information security officer",
+      "since": "Effective",
+      "sinceValue": "December 28, 2026"
     },
-    "skill": {
-      "title": "Before you get an AI skill",
-      "a": "A skill is a set of instructions and programs for an AI. A bad one can make the AI steal or delete files.",
-      "b": "Use only skills the IT team approved. Ask the IT team if you need another one.",
-      "c": "If even one character of an approved skill changes, the approval no longer counts and it must be checked again.",
-      "d": "Many stars or downloads do not make a skill safe."
+    "staff": "All staff",
+    "dev": "Developers and AI skill users",
+    "allowed": {
+      "title": "1. Fine to do",
+      "staffTitle": "All staff - entering material into an AI",
+      "staff": {
+        "a": "Company material already public on the website",
+        "b": "Public technical documents and general work questions",
+        "c": "Sample data with no personal information or company secrets"
+      },
+      "dev": {
+        "a": "Skills on the company's approved list",
+        "b": "A version whose files are all identical to when it was approved",
+        "c": "Use in the work environment the company designated"
+      }
     },
+    "ask": {
+      "title": "2. Stop and ask first",
+      "staff": {
+        "a": "Quotes and contract material from business partners",
+        "b": "Documents that may or may not be public",
+        "c": "Company source code and internal work material"
+      },
+      "dev": {
+        "a": "Updates to an approved skill",
+        "b": "New skills and requests for extra permissions",
+        "c": "Executable files whose content cannot be checked",
+        "d": "Features that communicate with outside servers"
+      },
+      "note": "Do not use these until the information security officer approves."
+    },
+    "never": {
+      "title": "3. Never do",
+      "staff": {
+        "a": "Company work with a personal AI account",
+        "b": "Entering customers' personal information or employee pay data",
+        "c": "Entering passwords, API keys or authentication tokens"
+      },
+      "dev": {
+        "a": "Installing or running unapproved skills on your own",
+        "b": "Using skills that demand to run without user confirmation",
+        "c": "Granting administrator rights on your own",
+        "d": "Turning off the company's security settings on your own"
+      }
+    },
+    "done": {
+      "title": "4. If it already happened",
+      "who": "Report to",
+      "whoValue": "Information security officer",
+      "how": "How to report",
+      "phoneUnset": "The IT team's phone number has not been registered yet.",
+      "phoneFailed": "Could not load the IT team's phone number. Refresh the page.",
+      "installedTitle": "You only installed a suspicious skill",
+      "installed": {
+        "a": "Do not run it.",
+        "b": "Do not delete the related files or records.",
+        "c": "Report it to the security officer."
+      },
+      "ranTitle": "You ran it, or do not know whether it ran",
+      "ran": {
+        "a": "Cut the wired and wireless network connections.",
+        "b": "Call the security officer immediately.",
+        "c": "Write down where it came from, when it ran and what you were doing.",
+        "d": "Follow the officer's guidance to change passwords and end sign-in sessions from another, safe device."
+      },
+      "leakedTitle": "You entered company material by mistake",
+      "leaked": {
+        "a": "Stop entering and sending anything more.",
+        "b": "Write down the AI service, the account, the kind of material and the time.",
+        "c": "Report it to the security officer immediately."
+      }
+    },
+    "unsure": {
+      "title": "5. When these rules do not give an answer",
+      "list": {
+        "a": "If it is hard to judge, stop the work.",
+        "b": "Ask the information security officer.",
+        "c": "Questions that keep coming up go into the next revision."
+      }
+    },
+    "more": "Also good to know",
     "command": {
       "title": "Do not run commands you do not know",
       "a": "If a website or an AI says \"copy and paste this command\", stop and ask the IT team.",
       "b": "A page that offers to fix an error if you open a run window may be an attack.",
       "c": "The IT team never asks you to paste commands by chat or mail."
-    },
-    "agent": {
-      "title": "When an AI runs things for you",
-      "a": "When the AI asks whether it may run something, read it first. Do not turn the question off.",
-      "b": "Before it deletes or overwrites anything, make sure there is a backup.",
-      "c": "Do not open a whole folder of company files to the AI. Open only the folder it needs."
     },
     "check": {
       "title": "What the check program does",

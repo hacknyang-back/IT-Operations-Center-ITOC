@@ -1,7 +1,7 @@
-// AI 보안: 한 번만 보이는 토큰 창, 승인한 스킬의 판정
+// AI 보안: 한 번만 보이는 토큰 창, 승인한 스킬의 판정, 매뉴얼의 전화번호
 import { AI_CHECK_ITEMS, WINDOWS_CHECK_ITEMS } from '../packages/shared/index.ts';
 import { type APIRequestContext, expect, type Page, test } from '@playwright/test';
-import { closeEveryone, refocus, signIn } from './helpers.ts';
+import { closeEveryone, newPerson, panel, refocus, signIn } from './helpers.ts';
 
 test.setTimeout(90_000);
 test.use({ actionTimeout: 10_000 });
@@ -143,4 +143,29 @@ test('승인한 스킬은 걸린 곳이 있어도 "승인됨"이고, 바뀌면 �
   const changed = await open();
   await expect(changed).toContainText('위험');
   await expect(changed).not.toContainText('승인됨');
+});
+
+test('매뉴얼은 계정 관리에 적은 전화번호를 보이고, 없으면 등록되지 않았다고 한다', async ({
+  browser,
+}) => {
+  const staff = await newPerson(browser);
+  const how = panel(staff, '4. 이미 했다면');
+  await staff.goto('/ai/manual');
+  await expect(how).toContainText('IT팀 전화번호가 아직 등록되지 않았습니다.');
+
+  const admin = await signIn(browser, 'admin');
+  await admin.goto('/users');
+  const setting = panel(admin, '사고 때 걸 전화');
+  const save = async (number: string) => {
+    await setting.getByLabel('전화번호').fill(number);
+    await setting.getByRole('button', { name: '저장' }).click();
+    await expect(setting.getByRole('button', { name: '저장' })).toBeDisabled();
+    await staff.reload();
+  };
+  await save('시험 번호 0000');
+  await expect(how).toContainText('시험 번호 0000');
+  await expect(how).not.toContainText('등록되지 않았습니다');
+  // 다시 비우면 앞의 번호가 남지 않는다.
+  await save('');
+  await expect(how).toContainText('IT팀 전화번호가 아직 등록되지 않았습니다.');
 });
