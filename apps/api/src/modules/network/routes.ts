@@ -107,7 +107,7 @@ export const networkRoutes: FastifyPluginAsyncZod = async (app) => {
   app.get(
     '/addresses/:address',
     { config: read, schema: { params: addressParams, response: { 200: addressDetail } } },
-    async (req) => service.getAddress(db, req.params.address),
+    async (req) => service.getAddress(db, requireSession(req).user, req.params.address),
   );
   app.post(
     '/ips',

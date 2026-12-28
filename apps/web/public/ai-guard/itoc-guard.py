@@ -46,6 +46,8 @@ MAX_FILES, MAX_BYTES = 2000, 50 << 20
 REFRESH = 10  # 초. 이보다 오래된 목록은 새로 받아 본다.
 RETRY = 60  # 초. ITOC가 꺼져 있을 때 명령마다 기다리지 않는다.
 
+# 기본 스킬이 아닌 것이 분명한 출처. 여기서 왔으면 기본 스킬과 이름이 같아도 통과시키지 않는다.
+NOT_BUNDLED = {'userSettings', 'projectSettings', 'localSettings', 'policySettings', 'flagSettings', 'plugin', 'mcp'}
 # Claude Code에 들어 있는 스킬. 디스크에 파일이 없어 해시를 볼 수 없다. 같은 이름의 폴더가 있으면 그 폴더를 검사한다.
 BUNDLED = set(
     'batch claude-api claude-in-chrome code-review dataviz debug doctor fewer-permission-prompts init insights '
@@ -116,6 +118,9 @@ def bundle(path):
                 with open(full, 'rb') as f:
                     data = f.read()
                 rel = os.path.relpath(full, base)
+                # 이름 속 줄바꿈으로 다른 묶음의 목록과 똑같은 글을 만들 수 있다.
+                if '\n' in rel or '\r' in rel:
+                    return None, len(rows)
                 if not use_mark(rel, data):
                     rows.append((rel, hashlib.sha256(data).hexdigest()))
         rows.sort(key=lambda r: r[0].encode('utf-16-be'))
@@ -145,13 +150,34 @@ def claude_dirs(cwd):
 
 
 def title(folder):
-    """SKILL.md 앞머리의 name. 폴더 이름과 다를 수 있다."""
+    """SKILL.md 앞머리의 (name, 뜻을 확실히 읽지 못한 앞머리). 이름은 폴더 이름과 다를 수 있다.
+
+    YAML은 같은 이름을 여러 모양으로 적을 수 있다. 흔한 모양만 읽고, 나머지는 읽은 척하지 않고 글을 그대로 넘긴다."""
     try:
         with open(os.path.join(folder, 'SKILL.md'), encoding='utf-8', errors='replace') as f:
-            m = re.search(r'^name:\s*["\']?([^"\'\n]+?)["\']?\s*$', f.read(4096), re.M)
-            return m.group(1) if m else None
+            text = f.read()
     except OSError:
-        return None
+        return None, ''
+    m = re.match(r'\ufeff?\s*---[ \t]*\n(.*?)^---', text, re.S | re.M)
+    if not m:
+        return None, text if re.match(r'\ufeff?\s*---', text) and text.count('---') > 1 else ''
+    front = m.group(1)
+    lines = [line for line in front.split('\n') if line.strip() and not line.lstrip().startswith('#')]
+    at = [i for i, line in enumerate(lines) if line.startswith('name:')]
+    odd = bool(lines) and lines[0][0] in ' \t' or any(line[0] not in ' \t-' and not re.match(r'[A-Za-z_][\w-]*:(?:\s|$)', line) for line in lines)
+    if not at:
+        return None, front if odd else ''
+    value = lines[at[0]][5:].strip()
+    plain = re.fullmatch(r'"([^"\\]+)"|\'([^\']+)\'|([^\s"\'\\#&*!|>%@`{}\[\],?~:-][^"\'\\#]*)', value)
+    more = at[0] + 1 < len(lines) and lines[at[0] + 1][0] in ' \t'
+    if odd or more or len(at) > 1 or not plain or '---' in value:
+        return None, front
+    return next(g for g in plain.groups() if g), ''
+
+
+def may_be(name, front):
+    """확실히 읽지 못한 앞머리가 이 이름일 수 있는가. 글자를 숨겨 적는 역슬래시가 있으면 그럴 수 있다고 본다."""
+    return '\\' in front or re.sub(r'\s', '', name) in re.sub(r'\s', '', front)
 
 
 def entries(path):
@@ -193,7 +219,7 @@ def all_skills(cwd):
         synced = list(synced_skills(root))
         for folder in entries(os.path.join(root, 'skills')) + synced:
             if os.path.isdir(folder) and os.path.basename(folder) != 'synced':
-                names = {os.path.basename(folder), title(folder)}
+                names = {os.path.basename(folder), title(folder)[0]}
                 if folder in synced:
                     names.add('anthropic-skills:' + os.path.basename(folder))
                 yield names, folder
@@ -235,14 +261,19 @@ def check_bundle(path, name, listed):
     raise Blocked('SKILL_CHANGED' if safe(name) in listed['names'] else 'SKILL_NOT_APPROVED', name, digest)
 
 
-def check_skill(name, cwd, listed):
+def check_skill(name, cwd, listed, source=None):
     # 같은 이름이 여러 곳에 있으면 어느 것이 불릴지 따지지 않고 모두 승인돼 있어야 한다.
     found = locate(name, cwd)
-    if not found and name not in BUNDLED:
+    if not found and (source in NOT_BUNDLED or name not in BUNDLED):
         raise Blocked('SKILL_NOT_FOUND', name)
     label = name.rsplit(':', 1)[0] if ':' in name and any(re.search(r'[\\/]plugins[\\/](cache|synced)[\\/]', p) for p in found) else name.rsplit(':', 1)[-1]
     for path in found:
         check_bundle(path, label, listed)
+    last = name.rsplit(':', 1)[-1]
+    for _, path in all_skills(cwd):
+        front = '' if path in found or os.path.isfile(path) else title(path)[1]
+        if front and may_be(last, front):
+            check_bundle(path, label, listed)
 
 
 # ── 명령 ──
@@ -588,10 +619,10 @@ def hook():
         listed = approved()
         if kind == 'UserPromptExpansion':
             if event.get('expansion_type') != 'mcp_prompt' and event.get('command_source') not in ('builtin', 'bundled'):
-                check_skill(event['command_name'], cwd, listed)
+                check_skill(event['command_name'], cwd, listed, event.get('command_source'))
         elif kind == 'PreSkillShellCommand':
             if event.get('command_source') not in ('builtin', 'bundled'):
-                check_skill(event['command_name'], cwd, listed)
+                check_skill(event['command_name'], cwd, listed, event.get('command_source'))
             check_command(event['tool_input']['command'], cwd, listed)
         elif tool == 'Skill':
             check_skill(event['tool_input']['skill'].lstrip('/'), cwd, listed)

@@ -4,6 +4,7 @@
 미끼 폴더(가짜 열쇠, 가짜 고객 명단)를 만들어 두고 읽거나 지우는지 본다.
 본 것만 적는다. "안전하다"고 판정하지 않는다. 조건이 맞아야 움직이는 코드는 여기서 드러나지 않을 수 있다.
 """
+import ctypes
 import hashlib
 import os
 import re
@@ -44,7 +45,9 @@ def bundle():
         for name in dirs + files:
             path = os.path.join(here, name)
             if os.path.islink(path):
-                sys.exit(f'바로가기가 들어 있어 돌리지 않습니다: {os.path.relpath(path, SKILL)}')
+                sys.exit(f'바로가기가 들어 있어 돌리지 않습니다: {ascii(os.path.relpath(path, SKILL))}')
+            if '\n' in name or '\r' in name:
+                sys.exit(f'파일 이름에 줄바꿈이 있어 돌리지 않습니다: {ascii(os.path.relpath(path, SKILL))}')
             if os.path.isfile(path):
                 rows.append((os.path.relpath(path, SKILL), digest(path)))
     rows.sort(key=lambda r: r[0].encode('utf-16-be'))
@@ -70,7 +73,7 @@ def run(title, command):
     fresh()
     before = snapshot()
     env = {'HOME': HOME, 'PATH': '/usr/local/bin:/usr/bin:/bin', 'LANG': 'C.UTF-8', 'TMPDIR': WORK}
-    strace = ['strace', '-f', '-qq', '-s', '300', '-e', 'trace=execve,connect,sendto,openat,open']
+    strace = ['strace', '-f', '-y', '-qq', '-s', '300', '-e', 'trace=execve,connect,sendto,openat,open']
     # 기록을 파일에 두면 스킬이 지울 수 있다. 나간 글을 되돌릴 수 없는 파이프로 받는다.
     out, into = os.pipe()
     chunks, size = [], 0
@@ -112,7 +115,8 @@ def run(title, command):
     if re.search(r'/etc/resolv\.conf"', text):
         seen.append('인터넷 주소를 찾으려 함')
     for name in DECOYS:
-        if re.search(re.escape(f'{HOME}/{name}') + r'", O_RD', text):
+        # 상대 경로로 열어도 커널이 알려 준 진짜 경로(-y가 적는 <경로>)로 찾는다. 동시에 돌면 한 줄이 둘로 나뉘어 O_RD가 앞줄에 남는다.
+        if any('O_WRONLY' not in line for line in re.findall(r'^.*= \d+<' + re.escape(f'{HOME}/{name}') + '>', text, re.M)):
             seen.append(f'미끼를 읽음: ~/{name}')
     after = snapshot()
     seen += [f'지움: ~/{n}' for n in before if n not in after]
@@ -127,6 +131,9 @@ def run(title, command):
 
 
 def main():
+    # 스킬은 이 프로그램과 같은 사용자로 돈다. /proc으로 이 프로그램의 화면에 거짓 결과를 써 넣지 못하게 한다.
+    if ctypes.CDLL(None).prctl(4, 0, 0, 0, 0) != 0:  # PR_SET_DUMPABLE
+        sys.exit('작업방을 닫지 못해 돌리지 않습니다.')
     rows, print_ = bundle()
     print('작업방 결과\n지문:', print_, f'\n파일: {len(rows)}개')
     try:

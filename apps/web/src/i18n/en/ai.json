@@ -144,7 +144,7 @@
       "a": "PC name, reasons and counts for each item, and the name and fingerprint (hash) of each skill",
       "b": "Never file contents, file paths, passwords or tokens.",
       "c": "It shows everything first and sends only if you agree.",
-      "windows": "For startup programs, only the name and whether it is signed."
+      "windows": "On Windows it also sends the antivirus name and definition date, the names and dates of what it detected in the last 30 days, the last update date, and the name of each startup program and whether it is signed."
     },
     "download": "Get the check program",
     "platform": "Operating system of this PC",

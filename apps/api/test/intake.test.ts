@@ -678,6 +678,11 @@ describe('진행 확인', () => {
     );
     expect(statuses.sort()).toEqual([200, 404]);
     expect((await browser().send('GET', `/attachments/${ids[0]}`)).statusCode).toBe(404);
+    // 한도에 걸리는 때로 숨은 증빙 파일의 수를 알 수 없다. 보이는 파일만 10개까지 센다.
+    const more = (n: number) =>
+      b.send('POST', `/tickets/${ticketNo}/attachments`, file(`${n}.txt`), type);
+    for (let n = 2; n <= 10; n += 1) expect((await more(n)).statusCode).toBe(204);
+    expect(code(await more(11))).toBe('TOO_MANY_FILES');
   });
 
   it('직원이 하루에 올릴 수 있는 첨부의 크기에는 주소마다, 전체로 한도가 있다', async () => {

@@ -3,7 +3,7 @@ import { and, eq } from 'drizzle-orm';
 import type { InjectOptions } from 'fastify';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { z } from 'zod';
-import { assets, auditLogs, employees } from '../src/db/schema.ts';
+import { assets, auditLogs, categories, employees, tickets } from '../src/db/schema.ts';
 import { parseCsv } from '../src/lib/csv.ts';
 import { buildTestApp, createEmployee, createUser, sessionHeaders } from './helpers.ts';
 
@@ -204,6 +204,30 @@ describe('IP', () => {
     expect((await address(net(10, 6))).ip).toBeNull();
     expect((await assign(net(10, 6), { status: 'RESERVED' })).statusCode).toBe(201);
     expect((await address(net(10, 6))).events[0]?.action).toBe('RESERVE');
+  });
+
+  it('담당자가 볼 수 없는 민감 요청의 번호는 IP 이력에도 나오지 않는다', async () => {
+    const [category] = await app.db.select().from(categories).where(eq(categories.code, 'PC'));
+    const created = await send('POST', '/tickets', {
+      channel: 'PHONE',
+      requesterName: '김직원',
+      title: 'IP가 필요해요',
+      categoryId: category?.id,
+    });
+    expect(created.statusCode, created.body).toBe(201);
+    const { id, ticketNo } = created.json();
+    const used = await assign(net(10, 9), { purpose: 'x', ticketNo });
+    expect(used.statusCode, used.body).toBe(201);
+    const seenBy = async (headers: Headers) => {
+      const res = await send('GET', `/addresses/${net(10, 9)}`, undefined, headers);
+      const { events } = addressDetail.parse(res.json());
+      expect(events).toHaveLength(1);
+      return events[0]?.ticketNo;
+    };
+    expect(await seenBy(agent)).toBe(ticketNo);
+    await app.db.update(tickets).set({ isSensitive: true }).where(eq(tickets.id, id));
+    expect(await seenBy(agent)).toBeNull();
+    expect(await seenBy(admin)).toBe(ticketNo);
   });
 
   it('검색·내보내기가 같은 조건을 쓴다', async () => {

@@ -51,12 +51,13 @@ const SIGNATURES: Record<string, Buffer[]> = {
 function detectType(name: string, content: Buffer): string {
   const ext = extname(name).slice(1).toLowerCase();
   const mime = Object.hasOwn(ATTACHMENT_TYPES, ext) ? ATTACHMENT_TYPES[ext] : undefined;
+  if (!mime) throw new AppError('FILE_TYPE_NOT_ALLOWED');
   const signatures = SIGNATURES[ext];
   const matches = signatures
     ? signatures.some((s) => content.subarray(0, s.length).equals(s)) &&
       (ext !== 'webp' || content.subarray(8, 12).toString() === 'WEBP')
     : !content.includes(0); // 텍스트 파일에는 NUL 바이트가 없다.
-  if (!mime || content.length === 0 || !matches) throw new AppError('FILE_TYPE_NOT_ALLOWED');
+  if (content.length === 0 || !matches) throw new AppError('FILE_TYPE_NOT_ALLOWED');
   return mime;
 }
 
@@ -149,7 +150,13 @@ async function store(
       const [existing] = await tx
         .select({ n: count() })
         .from(attachments)
-        .where(eq(attachments.ticketId, ticketId));
+        .where(
+          and(
+            eq(attachments.ticketId, ticketId),
+            // 요청자의 한도에 증빙 파일을 세면 볼 수 없는 파일의 수를 알게 된다.
+            actor === 'REQUESTER' ? isNull(attachments.workLogId) : undefined,
+          ),
+        );
       if ((existing?.n ?? 0) >= MAX_ATTACHMENTS) throw new AppError('TOO_MANY_FILES');
       if (workLogId !== undefined) {
         const [log] = await tx

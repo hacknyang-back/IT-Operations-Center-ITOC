@@ -38,7 +38,7 @@ import { toCsv } from '../../lib/csv.ts';
 import { CONSTRAINT_ERRORS, dbError } from '../../lib/db-errors.ts';
 import { AppError } from '../../lib/errors.ts';
 import { changesOf, diff } from '../../lib/history.ts';
-import { likePattern } from '../tickets/filter.ts';
+import { likePattern, visibleTickets } from '../tickets/filter.ts';
 import { locationLabel } from '../tickets/queries.ts';
 import type { Tx } from '../tickets/service.ts';
 
@@ -398,7 +398,11 @@ async function findIp(db: Reader, where: SQL | undefined) {
   return row ?? null;
 }
 
-export async function getAddress(db: Db, address: string) {
+export async function getAddress(
+  db: Db,
+  viewer: Parameters<typeof visibleTickets>[0],
+  address: string,
+) {
   const ip = await findIp(db, addressIs(ipAddresses.address, address));
   const events = await db
     .select({
@@ -412,7 +416,8 @@ export async function getAddress(db: Db, address: string) {
     })
     .from(ipEvents)
     .innerJoin(users, eq(users.id, ipEvents.actorId))
-    .leftJoin(tickets, eq(tickets.id, ipEvents.ticketId))
+    // 볼 수 없는 민감 요청은 번호도 알리지 않는다. 이력은 그대로 보인다.
+    .leftJoin(tickets, and(eq(tickets.id, ipEvents.ticketId), visibleTickets(viewer)))
     .where(addressIs(ipEvents.address, address))
     .orderBy(desc(ipEvents.id))
     .limit(200);

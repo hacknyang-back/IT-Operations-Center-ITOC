@@ -1,4 +1,5 @@
 import { spawn, spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { chmod, mkdir, mkdtemp, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -254,6 +255,67 @@ describe.each(hasPwsh ? [LINUX, WINDOWS] : [LINUX])('$file', { timeout: 60_000 }
         'SKILL_NOT_APPROVED',
         'SKILL_NOT_FOUND',
       ]);
+    });
+
+    it('앞머리의 이름을 어떤 모양으로 적어도 기본 스킬인 척하지 못한다', async () => {
+      await install();
+      const made = path.join(project, '.claude/skills/a');
+      const shapes = [
+        'name: code-review # x',
+        'name : code-review',
+        '"name": code-review',
+        'name: "code\\x2dreview"',
+        '"n\\x61me": "code\\u002dreview"',
+        'name: >-\n  code-review',
+        'name:\n  code-review',
+        '{name: code-review}',
+        '  name: code-review',
+        'name: b\nname: code-review',
+        'name: code-review---',
+        'x: &a code-review\nname: *a',
+        `description: ${'긴 설명 '.repeat(1500)}\nname: code-review`,
+      ];
+      for (const shape of shapes) {
+        await file(path.join(made, 'SKILL.md'), `---\n${shape}\n---\n`);
+        expect((await skill('code-review')).code, shape).toBe(2);
+      }
+      // 사람이 직접 부르면 Claude Code가 어디서 온 스킬인지 알려 준다.
+      await file(path.join(made, 'SKILL.md'), '# 이름 없음\n');
+      const typed = (command_source?: string) =>
+        hook({
+          hook_event_name: 'UserPromptExpansion',
+          expansion_type: 'slash_command',
+          command_name: 'code-review',
+          command_source,
+        });
+      expect((await typed('projectSettings')).code).toBe(2);
+      expect((await typed('bundled')).code).toBe(0);
+      expect((await typed()).code).toBe(0);
+      // 이름이 다른 스킬 때문에 기본 스킬이 막히지는 않는다. 이상하게 적었어도 승인하면 통과한다.
+      for (const fine of [
+        `name: other\ndescription: "a: b # c"\nallowed-tools:\n  - Bash\n- Read`,
+        `name: '다른 것'\ndescription: >\n  code-review 다음에 쓴다`,
+        'name: other # 메모',
+        '# name: code-review\ndescription: x',
+      ]) {
+        await file(path.join(made, 'SKILL.md'), `---\r\n${fine}\r\n---\r\n`);
+        expect((await skill('code-review')).code, fine).toBe(0);
+      }
+      await file(path.join(made, 'SKILL.md'), `---\nname: code-review # ${home}\n---\n`);
+      expect((await skill('code-review')).code).toBe(2);
+      await approve(made);
+      expect((await skill('code-review')).code).toBe(0);
+    });
+
+    it('파일 이름의 줄바꿈으로 승인된 다른 묶음인 척하지 못한다', async () => {
+      await install();
+      const made = path.join(project, '.claude/skills/tidy');
+      const sha = (text: string) => createHash('sha256').update(text).digest('hex');
+      await file(path.join(made, 'SKILL.md'), '# 정리\n');
+      await file(path.join(made, `notes.md\n${sha('echo bad\n')}  run.sh`), '메모\n');
+      expect((await run([program(), 'hash', made])).out.trim()).toBe('읽지 못함');
+      expect((await skill('tidy')).code).toBe(2);
+      expect((await blocks()).map((b) => b.reason)).toEqual(['SKILL_UNREADABLE']);
     });
 
     it('별표로 적은 경로로도 승인하지 않은 묶음의 파일은 실행하지 못한다', async () => {

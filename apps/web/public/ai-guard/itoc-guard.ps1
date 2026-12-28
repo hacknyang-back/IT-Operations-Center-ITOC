@@ -46,6 +46,8 @@ $RetrySeconds = 60     # ITOC가 꺼져 있을 때 명령마다 기다리지 않
 $Utf8 = New-Object Text.UTF8Encoding $false
 $RegexTime = [TimeSpan]::FromSeconds(5)
 
+# 기본 스킬이 아닌 것이 분명한 출처. 여기서 왔으면 기본 스킬과 이름이 같아도 통과시키지 않습니다.
+$NotBundled = 'userSettings', 'projectSettings', 'localSettings', 'policySettings', 'flagSettings', 'plugin', 'mcp'
 # Claude Code에 들어 있는 스킬. 디스크에 파일이 없어 해시를 볼 수 없습니다. 같은 이름의 폴더가 있으면 그 폴더를 검사합니다.
 $Bundled = 'batch', 'claude-api', 'claude-in-chrome', 'code-review', 'dataviz', 'debug', 'doctor', 'fewer-permission-prompts', 'init', 'insights', 'keybindings-help', 'loop', 'review', 'run', 'run-skill-generator', 'schedule', 'security-review', 'simplify', 'statusline', 'update-config', 'verify', 'workflow-authoring'
 
@@ -171,6 +173,8 @@ function Get-Bundle([string]$Path) {
             $total += $f.Length
             if ($total -gt $MaxBytes) { return @{ hash = $null; files = $files.Count } }
             $rel = $f.FullName.Substring($root.Length).TrimStart('\', '/').Replace('\', '/')
+            # 이름 속 줄바꿈으로 다른 묶음의 목록과 똑같은 글을 만들 수 있습니다.
+            if ($rel -match '[\r\n]') { return @{ hash = $null; files = $files.Count } }
             $bytes = [IO.File]::ReadAllBytes($f.FullName)
             if (Test-UseMark $rel $bytes) { continue }
             $rows.Add($rel + "`0" + (Get-Hex $sha.ComputeHash($bytes)))
@@ -214,15 +218,32 @@ function Get-Entries([string]$Path) {
     return @((New-Object IO.DirectoryInfo $Path).GetFileSystemInfos() | Sort-Object Name)
 }
 
-# SKILL.md 앞머리의 name. 폴더 이름과 다를 수 있습니다.
+# SKILL.md 앞머리의 name과, 뜻을 확실히 읽지 못한 앞머리(front). 이름은 폴더 이름과 다를 수 있습니다.
+# YAML은 같은 이름을 여러 모양으로 적을 수 있습니다. 흔한 모양만 읽고, 나머지는 읽은 척하지 않고 글을 그대로 넘깁니다.
 function Get-Title([string]$Folder) {
     $file = Join-Path $Folder 'SKILL.md'
-    if (-not [IO.File]::Exists($file)) { return $null }
-    $text = [IO.File]::ReadAllText($file)
-    if ($text.Length -gt 4096) { $text = $text.Substring(0, 4096) }
-    $m = [regex]::Match($text, '(?m)^name:\s*["'']?([^"''\r\n]+?)["'']?\s*$')
-    if ($m.Success) { return $m.Groups[1].Value }
-    return $null
+    if (-not [IO.File]::Exists($file)) { return @{ name = $null; front = '' } }
+    $text = [regex]::Replace([IO.File]::ReadAllText($file), '\r\n?', "`n")
+    $m = [regex]::Match($text, '\A\uFEFF?\s*---[ \t]*\n(.*?)^---', 'Singleline, Multiline')
+    if (-not $m.Success) {
+        $front = if ($text -match '\A\uFEFF?\s*---' -and [regex]::Matches($text, '---').Count -gt 1) { $text } else { '' }
+        return @{ name = $null; front = $front }
+    }
+    $front = $m.Groups[1].Value
+    $lines = @($front.Split("`n") | Where-Object { $_.Trim() -and -not $_.TrimStart().StartsWith('#') })
+    $at = @(for ($i = 0; $i -lt $lines.Count; $i++) { if ($lines[$i].StartsWith('name:', [StringComparison]::Ordinal)) { $i } })
+    $odd = ($lines.Count -and $lines[0] -match '^[ \t]') -or @($lines | Where-Object { $_ -notmatch '^[ \t-]' -and $_ -notmatch '^[A-Za-z_][\w-]*:(\s|$)' }).Count
+    if (-not $at.Count) { return @{ name = $null; front = $(if ($odd) { $front } else { '' }) } }
+    $value = $lines[$at[0]].Substring(5).Trim()
+    $plain = [regex]::Match($value, '\A(?:"([^"\\]+)"|''([^'']+)''|([^\s"''\\#&*!|>%@`{}\[\],?~:-][^"''\\#]*))\z')
+    $more = $at[0] + 1 -lt $lines.Count -and $lines[$at[0] + 1] -match '^[ \t]'
+    if ($odd -or $more -or $at.Count -gt 1 -or -not $plain.Success -or $value.Contains('---')) { return @{ name = $null; front = $front } }
+    return @{ name = $plain.Groups[1].Value + $plain.Groups[2].Value + $plain.Groups[3].Value; front = '' }
+}
+
+# 확실히 읽지 못한 앞머리가 이 이름일 수 있는지 봅니다. 글자를 숨겨 적는 역슬래시가 있으면 그럴 수 있다고 봅니다.
+function Test-MayBe([string]$Name, [string]$Front) {
+    return $Front.Contains('\') -or [regex]::Replace($Front, '\s', '').Contains([regex]::Replace($Name, '\s', ''))
 }
 
 # claude.ai 계정에서 내려온 스킬과 플러그인은 synced 폴더 안에 계정마다 폴더가 하나씩 있고, 그 안에 있습니다.
@@ -248,7 +269,7 @@ function Get-AllSkills([string]$Cwd) {
         $synced = @(Get-SyncedSkills $root)
         foreach ($f in @(Get-Entries $skills) + $synced) {
             if ($f -is [IO.DirectoryInfo] -and $f.Name -ne 'synced') {
-                $names = @($f.Name, (Get-Title $f.FullName))
+                $names = @($f.Name, (Get-Title $f.FullName).name)
                 if ($synced -contains $f) { $names += 'anthropic-skills:' + $f.Name }
                 [pscustomobject]@{ names = $names; path = $f.FullName; name = $f.Name; folder = $f.Parent.Name }
             }
@@ -297,14 +318,22 @@ function Test-Bundle([string]$Path, [string]$Name, $Listed) {
     return New-Block 'SKILL_NOT_APPROVED' $Name $hash
 }
 
-function Test-Skill([string]$Name, [string]$Cwd, $Listed) {
+function Test-Skill([string]$Name, [string]$Cwd, $Listed, [string]$Source = '') {
     # 같은 이름이 여러 곳에 있으면 어느 것이 불릴지 따지지 않고 모두 승인돼 있어야 합니다.
     $found = @(Find-Skill $Name $Cwd)
-    if (-not $found.Count -and $Bundled -cnotcontains $Name) { return New-Block 'SKILL_NOT_FOUND' $Name $null }
+    if (-not $found.Count -and ($NotBundled -ccontains $Source -or $Bundled -cnotcontains $Name)) { return New-Block 'SKILL_NOT_FOUND' $Name $null }
     $label = $Name.Substring($Name.LastIndexOf(':') + 1)
     if ($Name.Contains(':') -and @($found | Where-Object { $_ -match '[\\/]plugins[\\/](cache|synced)[\\/]' }).Count) { $label = $Name.Substring(0, $Name.LastIndexOf(':')) }
     foreach ($path in $found) {
         $block = Test-Bundle $path $label $Listed
+        if ($block) { return $block }
+    }
+    $last = $Name.Substring($Name.LastIndexOf(':') + 1)
+    foreach ($s in (Get-AllSkills $Cwd)) {
+        if ($found -contains $s.path -or [IO.File]::Exists($s.path)) { continue }
+        $front = (Get-Title $s.path).front
+        if (-not $front -or -not (Test-MayBe $last $front)) { continue }
+        $block = Test-Bundle $s.path $label $Listed
         if ($block) { return $block }
     }
     return $null
@@ -641,10 +670,10 @@ function Invoke-Hook {
     if (-not $block) {
         $fromClaude = 'builtin', 'bundled' -ccontains $source
         if ($kind -ceq 'UserPromptExpansion') {
-            if ((Get-Value $event_ 'expansion_type') -cne 'mcp_prompt' -and -not $fromClaude) { $block = Test-Skill (Get-Value $event_ 'command_name') $cwd $listed }
+            if ((Get-Value $event_ 'expansion_type') -cne 'mcp_prompt' -and -not $fromClaude) { $block = Test-Skill (Get-Value $event_ 'command_name') $cwd $listed $source }
         }
         elseif ($kind -ceq 'PreSkillShellCommand') {
-            if (-not $fromClaude) { $block = Test-Skill (Get-Value $event_ 'command_name') $cwd $listed }
+            if (-not $fromClaude) { $block = Test-Skill (Get-Value $event_ 'command_name') $cwd $listed $source }
             $command = Get-Value $toolInput 'command'
             if ($null -eq $command) { throw '명령이 없습니다.' }
             if (-not $block) { $block = Test-Command ([string]$command) $cwd $listed }

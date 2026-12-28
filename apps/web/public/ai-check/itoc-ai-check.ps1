@@ -2,7 +2,9 @@
 #
 # 하는 일: 이 PC에서 AI 도구의 폴더와 설정만 읽어, 위험한 스킬이나 설정이 있는지 봅니다.
 # 하지 않는 일: 아무것도 고치거나 지우지 않습니다. 관리자 권한이 필요 없습니다.
-# 보내는 것: PC 이름, 항목별로 찾은 까닭과 개수, 스킬의 이름과 지문(SHA-256).
+# 보내는 것: PC 이름, 항목별로 찾은 까닭과 개수, 스킬의 이름과 지문(SHA-256),
+#   백신 이름과 백신 정보의 날짜, 최근 30일 동안 백신이 찾은 것의 이름과 날짜, 마지막 업데이트 날짜,
+#   저절로 켜지는 프로그램의 이름과 서명 여부.
 # 보내지 않는 것: 파일 내용, 파일 경로, 계정 이름, 비밀번호, 토큰.
 # 보내기 전에 보낼 내용을 모두 보여 주고 물어봅니다. Y를 누르지 않으면 보내지 않습니다.
 #
@@ -140,6 +142,8 @@ function Read-Skill([string]$Folder) {
                 if ($rows.Count -ge $MaxFiles -or $total -gt $MaxBytes) { throw 'TOO_LARGE' }
                 $bytes = [IO.File]::ReadAllBytes($entry.FullName)
                 $rel = $entry.FullName.Substring($base.Length).TrimStart('\', '/').Replace('\', '/')
+                # 이름 속 줄바꿈으로 다른 묶음의 목록과 똑같은 글을 만들 수 있습니다.
+                if ($rel -match '[\r\n]') { throw 'CANNOT_READ' }
                 if (Test-UseMark $rel $bytes) { continue }
                 # 이름이 앞, 해시가 뒤인 줄로 모아 이름순으로 세웁니다.
                 $rows.Add($rel + "`0" + [BitConverter]::ToString($sha.ComputeHash($bytes)).Replace('-', '').ToLowerInvariant())

@@ -443,7 +443,9 @@ export function assign(
     });
     if (isNew)
       await addEvent(tx, ticket.id, user, 'STATUS', { fromValue: 'NEW', toValue: 'ASSIGNED' });
-    if (ticket.assigneeId !== null) await revokeAccessCodes(tx, user, ticket.assigneeId, ticket.id);
+    // 처음 배정할 때는 대신 등록한 사람이 코드를 쥐고 있다.
+    const holderId = ticket.assigneeId ?? ticket.createdBy;
+    if (holderId !== null) await revokeAccessCodes(tx, user, holderId, ticket.id);
     await notify(tx, { to: body.assigneeId, actorId: user.id, type: 'ASSIGNED', ticket });
   });
 }

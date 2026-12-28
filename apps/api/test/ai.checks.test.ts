@@ -437,6 +437,9 @@ describe('리눅스 점검 프로그램', () => {
     expect(await readFile(path.join(home, '.claude/skills/s/SKILL.md'), 'utf8')).toBe('# a\n');
     await file('.claude/skills/s/SKILL.md', '# b\n');
     expect(await hashOf()).not.toBe(before);
+    // 줄바꿈이 든 이름으로는 다른 묶음과 똑같은 목록을 만들 수 있어 해시를 내지 않는다.
+    await file('.claude/skills/s/a\nb', 'x');
+    expect(await hashOf()).toBeNull();
   });
 
   it('AI를 쓰지 않는 PC는 정상이다', async () => {

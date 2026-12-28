@@ -122,6 +122,8 @@ def read_skill(folder):
                 with open(path, 'rb') as f:
                     data = f.read()
                 rel = os.path.relpath(path, base)
+                if '\n' in rel or '\r' in rel:  # 이름 속 줄바꿈으로 다른 묶음의 목록과 똑같은 글을 만들 수 있다
+                    raise PermissionError(path)
                 if use_mark(rel, data):
                     continue
                 rows.append((rel, hashlib.sha256(data).hexdigest()))
