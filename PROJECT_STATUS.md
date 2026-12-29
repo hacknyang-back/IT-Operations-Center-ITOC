@@ -8,14 +8,14 @@ AI 스킬 공격에 대비해 직원의 PC 점검, 개발자 PC의 문지기, IT
 - 코드가 마지막으로 바뀐 커밋은 `de56551`이고 그 뒤로는 문서와 점검 결과만 바뀌었다(`scripts/code-commit.sh`로 확인).
 - 보안 점검 15개 분야 중 10개가 PASS다. 나머지 5개(05 일부, 06 일부, 07, 08 일부, 15)는 ITOC가 설치된 운영 서버와 root 권한이 있어야 해서 `BLOCKED`나 `NOT TESTED`로 남았다. 통과로 세지 않는다.
 
-발행한 뒤 같은 날 저장소 주인이 새 Ubuntu 22.04에서 다섯 실습을, Windows 10에서 점검 프로그램을 직접 해 보았다. 결과와 하지 않은 것은 [VERIFICATION.md](VERIFICATION.md)의 맨 위 기록에 있다.
+발행한 뒤 같은 날 저장소 주인이 쓰던 Ubuntu 22.04 VM에서 다섯 실습을, 깨끗한 Ubuntu 22.04에서 설치부터 다섯 실습까지를, Windows 10에서 점검 프로그램을 직접 해 보았다. 결과와 하지 않은 것은 [VERIFICATION.md](VERIFICATION.md)의 맨 위 기록에 있다.
 
 발행한 뒤에 사람이 할 일(까닭과 순서는 [docs/TO_VERIFY.md](docs/TO_VERIFY.md)의 5번):
 
 - [ ] Windows 10과 Windows 11 PC에서 [시험 순서](docs/AI_SECURITY_WINDOWS_TEST.md)를 하기. Windows 10의 점검 프로그램 1.4.0은 했다(2026-12-29). Windows 11과, 문지기 1.2.0을 Windows에서 돌리는 것이 남았다
 - [ ] 전에 만든 작업방이 있는 VM에서 `sudo bash deploy/ai-room/setup.sh`를 다시 돌려 고친 관찰 프로그램을 넣기
 - [ ] 관리자가 "계정 관리"에 IT팀 전화번호를 적고, 매뉴얼의 문구를 회사 규칙과 맞춰 보기
-- [ ] 수업 전날 시연 안내를 처음부터 끝까지 해 보기. 새 Ubuntu 22.04에서는 2026-12-29에 끝까지 했다
+- [ ] 수업 전날 시연 안내를 처음부터 끝까지 해 보기. 깨끗한 Ubuntu 22.04에서는 2026-12-29에 끝까지 했다
 
 ## v1.2.1 릴리스
 

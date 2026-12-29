@@ -5,7 +5,7 @@
 ## [Unreleased]
 
 ### Changed
-- 문서: v1.3.0을 새 Ubuntu 22.04와 Windows 10에서 실제로 써 본 결과를 [검증 기록](VERIFICATION.md)과 시험 문서에 적었다. [시연 안내](docs/AI_SECURITY_DEMO.md#막히면)에 VM을 깨운 뒤 작업방 이미지를 만들지 못할 때의 방법을 더했다. 코드는 바뀌지 않았다
+- 문서: v1.3.0을 Ubuntu 22.04 두 대(쓰던 VM, 깨끗한 것)와 Windows 10에서 실제로 써 본 결과를 [검증 기록](VERIFICATION.md)과 시험 문서에 적었다. [시연 안내](docs/AI_SECURITY_DEMO.md#막히면)에 VM을 깨운 뒤 작업방 이미지를 만들지 못할 때의 방법을 더했다. 코드는 바뀌지 않았다
 
 ## [1.3.0] - 2026-12-29
 
