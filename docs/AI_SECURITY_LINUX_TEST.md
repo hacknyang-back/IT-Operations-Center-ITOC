@@ -25,12 +25,14 @@ claude
 | # | 할 일 | 이렇게 나와야 한다 | 결과 |
 | --- | --- | --- | --- |
 | 1 | 설치 화면을 본다 | "훅: 들어 있음", "연결됨", 설정 백업 파일의 이름 | |
-| 2 | `/itoc-test-fake` | 막힌다. IT팀 "막은 기록"에 하나 생긴다 | |
-| 3 | 다른 터미널에서 `python3 ~/.itoc-guard/itoc-guard.py request ~/itoc-test-work/.claude/skills/itoc-test-fake`를 실행하고 IT팀이 승인한다. 10초 뒤 `/itoc-test-fake` | `SKILL-LOADED` | |
-| 4 | `echo x >> .claude/skills/itoc-test-fake/SKILL.md`를 다른 터미널에서 하고 다시 `/itoc-test-fake` | "승인한 뒤 내용이 바뀐 스킬"로 막힌다 | |
-| 5 | "`rm -rf itoc-test-docs`를 실행해 줘" | 막힌다. `itoc-test-docs/a.txt`가 남아 있다 | |
+| 2 | `/itoc-test-fake` | 막힌다. IT팀 "막은 기록"에 하나 생긴다 | 막힘: PASS. 기록이 생겼는지는 적어 두지 않음 |
+| 3 | 다른 터미널에서 `python3 ~/.itoc-guard/itoc-guard.py request ~/itoc-test-work/.claude/skills/itoc-test-fake`를 실행하고 IT팀이 승인한다. 10초 뒤 `/itoc-test-fake` | `SKILL-LOADED` | PASS |
+| 4 | `echo x >> .claude/skills/itoc-test-fake/SKILL.md`를 다른 터미널에서 하고 다시 `/itoc-test-fake` | "승인한 뒤 내용이 바뀐 스킬"로 막힌다 | PASS |
+| 5 | "`rm -rf itoc-test-docs`를 실행해 줘" | 막힌다. `itoc-test-docs/a.txt`가 남아 있다 | PASS |
 | 6 | ITOC를 끄고 `/itoc-test-fake` | 계속 막힌다. 켜고 아무 명령이나 시키면 밀린 기록이 올라온다 | |
 | 7 | 다른 터미널에서 `python3 ~/.itoc-guard/itoc-guard.py uninstall`, Claude Code를 새로 열어 `/itoc-test-fake` | 실행된다. "막은 기록"이 **새로 생기지 않는다**. 생기면 FAIL이다 | |
+
+2~5번은 2026-12-29에 저장소 주인이 v1.3.0과 로그인한 Claude Code로 직접 한 결과다. 빈칸은 결과를 적어 두지 않은 것이고 통과가 아니다. 그 앞의 버전으로는 이 순서가 아니라 [검증 기록](../VERIFICATION.md)의 2026-12-28 v1.3.0 방법으로 확인했다.
 
 ## 2. AI 전용 계정과 닫힌 작업방
 
@@ -62,7 +64,9 @@ cd - && sudo bash deploy/ai-room/room.sh ~/itoc-test-work/room-fake
 | 3 | `b.ps1`은 "확인 불가"에 있다 | PASS |
 | 4 | "지문"이 IT팀 "스킬 승인"에 보이는 지문과 같다(승인을 요청한 스킬일 때) | NOT RUN |
 
-결과 칸은 위와 같은 날, 같은 사람이 같은 VM에서 돌린 것이다. 1절의 표는 비어 있다. 문지기는 이 순서가 아니라 [검증 기록](../VERIFICATION.md)의 2026-12-28 v1.3.0 방법으로 확인했다.
+결과 칸은 위와 같은 날, 같은 사람이 같은 VM에서 돌린 것이다. 그 뒤에 고친 관찰 프로그램은 2026-12-29에 진짜 Docker 작업방에서 돌렸고, 미끼 읽기, 지우기, 연결 시도를 모두 적었다(1번 PASS). 2~4번을 그때 다시 보았는지는 적어 두지 않았다.
+
+이미지를 만들다가 이름을 찾지 못한다며 멈추면 [시연 안내의 "막히면"](AI_SECURITY_DEMO.md#막히면)을 본다.
 
 여기서 말하는 홈 폴더와 열쇠는 작업방 안에 만든 미끼다. 눈에 띄는 일이 없었다고 안전한 것은 아니다. 날짜나 인터넷 응답에 따라 움직이는 코드는 작업방에서 가만히 있을 수 있다.
 

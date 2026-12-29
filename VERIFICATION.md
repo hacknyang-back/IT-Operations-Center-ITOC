@@ -2,6 +2,34 @@
 
 최신이 위. 판정 용어는 [docs/QUALITY_GATES.md](docs/QUALITY_GATES.md) 1절을 따른다. 실행하지 않은 검사는 통과로 세지 않는다. 이 기록은 인증이 아니다.
 
+## 2026-12-29 · v1.3.0을 발행한 뒤 실제로 써 보기 (태그 v1.3.0 = d269e2b) · 새 Ubuntu 22.04, Windows 10 Pro
+**저장소 주인이 직접 써 보고 알려 준 결과**를 옮겨 적었다. 자동 시험이 아니고, 이 기록을 쓰면서 다시 돌리지도 않았다. 컴퓨터 사양과 Claude Code의 버전은 적어 둔 것이 없다. Windows 10은 Pro(빌드 19045)다.
+
+다섯 실습의 이름은 [시연 안내](docs/AI_SECURITY_DEMO.md)의 순서와 이렇게 맞는다: 규칙(매뉴얼), 찾기(점검), 막기(문지기), 나누기(AI 전용 계정), 가두기(작업방).
+
+| 항목 | 방법 | 판정 | 결과 |
+|---|---|---|---|
+| 다섯 실습 | 새 Ubuntu 22.04에 v1.3.0을 받음 | PASS | 다섯 가지 모두 PASS |
+| 설치부터 다섯 실습까지 | 또 다른 깨끗한 Ubuntu 22.04 | PASS | 끝까지 이어서 마침 |
+| 직원 화면, 매뉴얼 | Windows 10 | PASS | 열리고 쓸 수 있음 |
+| 점검 프로그램 1.4.0 | Windows 10, 가짜 스킬 두 개 | PASS | 위험한 것 하나만 걸림. 정상 스킬의 지문은 [문서의 값](docs/AI_SECURITY_WINDOWS_TEST.md#1-3-지문이-리눅스와-같은지)과 같음. 위험한 결과로 요청이 저절로 생김 |
+| AI 사고 신고 | Windows 10 | PASS | P1(긴급)으로 들어옴 |
+| 문지기의 스킬 승인 | 리눅스, 로그인한 Claude Code | PASS | 승인 전에는 막힘 → 승인하면 실행됨 → 한 글자를 바꾸면 다시 막힘 |
+| 문지기의 지우기 막기 | 같은 곳에서 `rm -rf` | PASS | 막혔고 파일이 남음 |
+| 고친 관찰 프로그램 | 진짜 Docker 작업방 | PASS | 미끼 읽기, 지우기, 연결 시도를 모두 적음 |
+
+### 검증하지 않은 것
+| 항목 | 판정 | 이유 |
+|---|---|---|
+| Windows 11 | NOT RUN | 이번에도 하지 않음 |
+| Windows 10에서 문지기 | NOT RUN | 점검 프로그램만 돌림. 문지기 1.2.0은 어느 Windows에서도 아직 돌리지 않았다 |
+| 위험한 점검 결과가 나온 PC를 장비 대장과 잇는 화면 | NOT RUN | Windows 10에서 하지 않음. Windows Server 2022에서는 2026-12-28에 PASS |
+| 작업방에 거짓 결과 끼워 넣기, 상대 경로로 미끼 읽기 | NOT RUN | Docker에서 따로 해 본 기록이 없다. bubblewrap에서만 확인했다 |
+
+나머지 NOT RUN은 바로 아래 발행 전 기록과 같다.
+
+**도중에 막힌 것.** VM을 일시 중지했다가 깨운 뒤 작업방 이미지를 만들다가 멈췄다. 인터넷 주소의 이름을 찾지 못했다. 원인은 방화벽(ufw)이 아니라 Docker의 가상 네트워크 장치(`docker0`)가 IP 주소를 잃은 것이었다. 이미지를 만들 때만 `docker build --network=host`로 돌아갔다. 따라 하는 방법은 [시연 안내의 "막히면"](docs/AI_SECURITY_DEMO.md#막히면)에 있다.
+
 ## 2026-12-29 · v1.3.0 발행 전 검사 (코드 커밋 de56551) · 개발 VM 2 vCPU / RAM 8GB
 환경: Ubuntu 22.04.5, Node 26.15.1, PostgreSQL 18.7, nginx 1.18.0, Chromium, PowerShell 7(우분투용). sudo는 쓰지 않았다. 수치는 예시 데이터(`itoc_test`) 기준이다. 운영 ITOC와 그 DB, 개발 서버의 자료는 쓰지 않았다. 이 VM에는 `/etc/nginx`가 없어, 시험용 nginx 설정의 `mime.types` 경로만 바꿔 띄웠다.
 
@@ -22,6 +50,8 @@
 | 발행 뒤 공개 파일 확인 | [Release v1.3.0](https://github.com/hacknyang-back/IT-Operations-Center-ITOC/releases/tag/v1.3.0)의 파일 2개를 로그인 없이 새 폴더에 받음 | PASS | `sha256sum -c` 성공, 받은 소스로 `pnpm install`과 `pnpm build` 성공. 태그 `v1.3.0` = `d269e2b` |
 
 ### 검증하지 않은 것
+발행하기 전의 상태다. 이 가운데 발행한 뒤에 해 본 것은 위의 기록에 있다.
+
 | 항목 | 판정 | 이유 |
 |---|---|---|
 | Windows 10, Windows 11, Windows의 PowerShell 7(`pwsh`), 토큰 파일을 열어 보기 | NOT RUN | 해당하는 PC가 없었다. [시험 순서](docs/AI_SECURITY_WINDOWS_TEST.md) |

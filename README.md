@@ -115,7 +115,7 @@ flowchart LR
   T["IT팀"] -->|스킬 승인| I
 ```
 
-ITOC는 PC에 명령을 내리지 않고 원격으로 검사하지도 않습니다. 화면은 2026-12-28에 예시 데이터로 찍었습니다. Windows는 Windows Server 2022에서만 시험했고, Windows 10과 Windows 11에서는 아직 시험하지 않았습니다(NOT RUN). 수업에서 차례로 보여 주려면 [시연 안내](docs/AI_SECURITY_DEMO.md)를 봅니다.
+ITOC는 PC에 명령을 내리지 않고 원격으로 검사하지도 않습니다. 화면은 2026-12-28에 예시 데이터로 찍었습니다. Windows에서는 점검 프로그램을 Windows Server 2022와 Windows 10에서, 문지기를 Windows Server 2022에서 시험했습니다. Windows 11 전체와 Windows 10의 문지기는 아직 시험하지 않았습니다(NOT RUN). 수업에서 차례로 보여 주려면 [시연 안내](docs/AI_SECURITY_DEMO.md)를 봅니다.
 
 ## 시스템 구조
 
@@ -216,7 +216,7 @@ Claude CLI로 이어서 개발하기: `cd ~/itoc && claude`를 실행하고 "PRO
 | 보안 점검 15개 분야 중 10개(정적 분석, 패키지, 비밀정보, ZAP, 권한, 입력, 세션 등) | PASS | v1.3.0 (2026-12-29) |
 | 나머지 5개 분야(운영 서버의 첨부 악성코드·포트·격리·설치 파일·HTTPS·백업) | BLOCKED, NOT TESTED | ITOC가 설치된 운영 서버와 root 권한이 있어야 함. 마지막 PASS는 `6392710` (2026-12-17) |
 
-AI 보안의 점검 프로그램과 문지기는 우분투와 Windows Server 2022에서 시험했습니다. Windows 10과 Windows 11, 그리고 발행 직전에 고친 두 프로그램을 진짜 Windows에서 돌리는 것은 아직 하지 않았습니다(NOT RUN).
+AI 보안의 점검 프로그램과 문지기는 우분투와 Windows Server 2022에서 시험했습니다. 발행한 뒤(2026-12-29)에는 저장소 주인이 새 Ubuntu 22.04에서 설치부터 다섯 실습까지 마쳤고, 고친 점검 프로그램을 Windows 10에서 돌렸습니다. Windows 11, 그리고 고친 문지기를 진짜 Windows에서 돌리는 것은 아직 하지 않았습니다(NOT RUN).
 
 앱의 보안 검증 화면(`/trust`)에도 같은 결과가 나옵니다. 사람이 직접 확인할 것은 [docs/TO_VERIFY.md](docs/TO_VERIFY.md)에 모았습니다.
 

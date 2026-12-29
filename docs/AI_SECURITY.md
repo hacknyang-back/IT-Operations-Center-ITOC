@@ -1,6 +1,6 @@
 # AI 보안 — 무엇을 막고 무엇을 못 막나
 
-이 글의 "막힘/안 막힘"은 2026-12-28에 우분투 VM에서 진짜 Claude Code 2.1.358로 가짜 스킬을 돌려 본 결과다. 같은 날 Windows Server 2022(Windows PowerShell 5.1)에서도 돌려 보았다. Windows 10과 Windows 11에서는 아직 NOT RUN이다([Windows 시험 순서](AI_SECURITY_WINDOWS_TEST.md), [리눅스 시험 순서](AI_SECURITY_LINUX_TEST.md)).
+이 글의 "막힘/안 막힘"은 2026-12-28에 우분투 VM에서 진짜 Claude Code 2.1.358로 가짜 스킬을 돌려 본 결과다. 같은 날 Windows Server 2022(Windows PowerShell 5.1)에서도 돌려 보았다. 2026-12-29에는 발행한 v1.3.0의 문지기를 리눅스에서 다시 돌려 스킬 승인과 `rm -rf` 막기를 보았다([검증 기록](../VERIFICATION.md)). 문지기는 Windows 10과 Windows 11에서 아직 NOT RUN이다. 점검 프로그램은 Windows 10에서 돌렸다([Windows 시험 순서](AI_SECURITY_WINDOWS_TEST.md), [리눅스 시험 순서](AI_SECURITY_LINUX_TEST.md)).
 
 ## 누가 무엇을 하나
 
@@ -117,7 +117,7 @@ Claude Code의 훅은 원래 고장 나면 그냥 통과시킨다. `"onFailure":
 - AI 전용 계정 `ai-agent`는 sudo도 docker 그룹도 없다. docker 그룹에 들어가면 컨테이너로 PC 전체를 고칠 수 있어 관리자와 같다.
 - Docker는 개발자 PC에만 둔다. ITOC 서버에는 두지 않는다.
 
-2026-12-29에 관찰 프로그램을 고쳤다([전체 검토](security/2026-12-29-full-security-review.md)의 8, 9번). 전에 만든 작업방은 `sudo bash deploy/ai-room/setup.sh`를 다시 돌려야 새것이 된다. 고친 것은 bubblewrap에서만 돌려 보았고, 아래 표는 고치기 전의 결과다.
+2026-12-29에 관찰 프로그램을 고쳤다([전체 검토](security/2026-12-29-full-security-review.md)의 8, 9번). 전에 만든 작업방은 `sudo bash deploy/ai-room/setup.sh`를 다시 돌려야 새것이 된다. 고친 것도 같은 날 저장소 주인이 진짜 Docker 작업방에서 돌렸고, 미끼 읽기, 지우기, 연결 시도를 모두 적었다. 거짓 결과 끼워 넣기와 상대 경로로 미끼 읽기는 bubblewrap에서만 확인했다. 아래 표는 고치기 전의 결과다.
 
 2026-12-28에 저장소 주인이 개발 VM(Ubuntu 22.04, `docker.io`, 커밋 `f715ba6`)에서 **직접 돌린 결과**다. 자동 시험이 아니다.
 
