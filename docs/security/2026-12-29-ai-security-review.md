@@ -14,7 +14,7 @@ v1.3.0을 발행하기 직전에, [첫 검토](2026-12-28-ai-security-review.md)
 | 6 | 낮음 | 12-29, 같은 검토 | 플러그인의 외부 연결이 인터넷 주소로 적혀 있으면 세지 않았다 | 외부 연결로 센다. 훅이면 "확인 불가"다 |
 | 7 | 낮음 | 12-29, 같은 검토 | 승인한 스킬에서만 걸린 것이 있을 때 위쪽 표에는 "찾은 것 없음"이라고 나왔다. 아래 표에는 까닭이 보였다 | "승인한 스킬에서만 찾았습니다(아래 표)"라고 적는다 |
 
-1, 3, 4번은 `apps/api/test/ai.guard-program.test.ts`에, 5, 6번은 `ai.check-program.test.ts`에, 2번은 `ai.checks.test.ts`에 시험으로 남겼다. 1, 3~6번의 시험은 리눅스용과 Windows용 프로그램이 똑같이 통과해야 한다. Windows용은 우분투의 PowerShell 7로 돌렸다. **고친 프로그램을 진짜 Windows에서 돌리는 것은 NOT RUN이다.**
+1, 3, 4번은 `apps/api/test/ai.guard-program.test.ts`에, 5, 6번은 `ai.check-program.test.ts`에, 2번은 `ai.checks.test.ts`에 시험으로 남겼다. 1, 3~6번의 시험은 리눅스용과 Windows용 프로그램이 똑같이 통과해야 한다. Windows용은 우분투의 PowerShell 7로 돌렸다. 발행한 뒤 점검 프로그램 1.4.0은 Windows 10에서 돌렸다([결과](../AI_SECURITY_WINDOWS_TEST.md#windows-10에서-한-것-2026-12-29)). **고친 문지기를 진짜 Windows에서 돌리는 것은 NOT RUN이다.**
 
 ## 배운 것
 
