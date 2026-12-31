@@ -5,8 +5,8 @@ import { Download } from 'lucide-react';
 import { useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { EmptyState } from '@/components/empty-state';
-import { FilterSelect, useRowKeys } from '@/components/filters';
-import { Field, FormError } from '@/components/form';
+import { FilterSelect, ListSearch, useRowKeys } from '@/components/filters';
+import { FormError } from '@/components/form';
 import { IpTable } from '@/components/ip-table';
 import { LedgerNote } from '@/components/ledger-note';
 import { Pager } from '@/components/pager';
@@ -55,15 +55,10 @@ function Ips() {
             set({ q: q || undefined });
           }}
         >
-          <Field
-            key={filter.q ?? ''}
+          <ListSearch
             label={t('network.searchIps')}
-            name="q"
-            type="search"
-            defaultValue={filter.q}
-            placeholder={t('network.searchHint')}
-            maxLength={100}
-            className="col-span-2"
+            query={filter.q}
+            hint={t('network.searchHint')}
           />
           <FilterSelect
             label={t('field.status')}

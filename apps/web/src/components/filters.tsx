@@ -54,3 +54,38 @@ export function useRowKeys(body: React.RefObject<HTMLElement | null>) {
     return () => document.removeEventListener('keydown', onKey);
   }, [body]);
 }
+
+/** 모바일 키보드를 닫은 뒤에도 검색을 실행할 수 있다. 적용된 검색어는 주소와 함께 복원한다. */
+export function ListSearch({
+  label,
+  query,
+  hint,
+}: {
+  label: string;
+  query?: string;
+  hint: string;
+}) {
+  const { t } = useTranslation('tickets');
+  return (
+    <Field label={label} className="col-span-2">
+      {(control) => (
+        <div className="flex min-w-0 gap-2">
+          <input
+            {...control}
+            className="hn-input min-w-0 flex-1 max-md:min-h-11"
+            key={query ?? ''}
+            name="q"
+            type="search"
+            enterKeyHint="search"
+            defaultValue={query}
+            placeholder={hint}
+            maxLength={100}
+          />
+          <button className="hn-btn shrink-0 max-md:min-h-11 max-md:min-w-11" type="submit">
+            {t('search')}
+          </button>
+        </div>
+      )}
+    </Field>
+  );
+}

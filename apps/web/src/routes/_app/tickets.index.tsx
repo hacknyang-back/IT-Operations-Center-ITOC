@@ -13,8 +13,8 @@ import { Check, X } from 'lucide-react';
 import { useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { EmptyState } from '@/components/empty-state';
-import { FilterSelect, useRowKeys } from '@/components/filters';
-import { Field, FormError } from '@/components/form';
+import { FilterSelect, ListSearch, useRowKeys } from '@/components/filters';
+import { FormError } from '@/components/form';
 import { Pager } from '@/components/pager';
 import { Due, PriorityBadge, StatusBadge, Time, Unread } from '@/components/ticket-bits';
 import { categoryLabel } from '@/lib/labels';
@@ -145,17 +145,7 @@ function Inbox() {
             set({ q: q || undefined });
           }}
         >
-          <Field
-            // 빠른 보기로 조건이 바뀌면 입력칸도 맞춘다.
-            key={filter.q ?? ''}
-            label={t('search')}
-            name="q"
-            type="search"
-            defaultValue={filter.q}
-            placeholder={t('searchHint')}
-            maxLength={100}
-            className="col-span-2"
-          />
+          <ListSearch label={t('search')} query={filter.q} hint={t('searchHint')} />
           <FilterSelect
             label={t('filter.kind')}
             value={filter.kind}

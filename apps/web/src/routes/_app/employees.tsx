@@ -6,7 +6,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Dialog } from '@/components/dialog';
 import { EmptyState } from '@/components/empty-state';
-import { FilterSelect } from '@/components/filters';
+import { FilterSelect, ListSearch } from '@/components/filters';
 import { Field, FormError } from '@/components/form';
 import { ImportDialog } from '@/components/import-dialog';
 import { Pager } from '@/components/pager';
@@ -76,15 +76,10 @@ function Employees() {
             set({ q: q || undefined });
           }}
         >
-          <Field
-            key={filter.q ?? ''}
+          <ListSearch
             label={t('search', { ns: 'tickets' })}
-            name="q"
-            type="search"
-            defaultValue={filter.q}
-            placeholder={t('employees.searchHint')}
-            maxLength={100}
-            className="col-span-2"
+            query={filter.q}
+            hint={t('employees.searchHint')}
           />
           <FilterSelect
             label={t('field.department')}

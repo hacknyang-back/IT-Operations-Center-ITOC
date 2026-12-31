@@ -113,3 +113,29 @@ test('디자인 파일을 받지 못하면 쓰던 디자인이 남고 까닭을 
   await expect(page.getByRole('alert')).toBeVisible();
   await expectMode(page, 'ember', 'light');
 });
+
+test('휴대폰에서 키보드 없이 검색 적용, 조건 보존과 검색어 지우기', async ({ browser }) => {
+  const page = await signIn(browser, 'lead');
+  await page.setViewportSize({ width: 360, height: 740 });
+  const paths = ['/tickets?status=OPEN', '/assets', '/network/ips', '/employees'];
+  for (const [i, design] of Object.keys(DESIGNS).entries()) {
+    await page.evaluate((value) => localStorage.setItem('itoc.design', value), design);
+    await page.goto(paths[i] ?? '/tickets');
+    await expectMode(page, design as Design, 'light');
+    const input = page.getByRole('searchbox', { name: /검색/ });
+    const button = page.getByRole('button', { name: '검색', exact: true });
+    await input.fill('장비_확인%');
+    await input.blur();
+    await button.click();
+    await expect.poll(() => new URL(page.url()).searchParams.get('q')).toBe('장비_확인%');
+    if (i === 0) expect(new URL(page.url()).searchParams.get('status')).toBe('OPEN');
+    await page.reload();
+    await expect(input).toHaveValue('장비_확인%');
+    expect(
+      await page.locator('.hn-main').evaluate((el) => el.scrollWidth <= el.clientWidth + 1),
+    ).toBe(true);
+    await input.clear();
+    await input.press('Enter');
+    await expect.poll(() => new URL(page.url()).searchParams.has('q')).toBe(false);
+  }
+});
