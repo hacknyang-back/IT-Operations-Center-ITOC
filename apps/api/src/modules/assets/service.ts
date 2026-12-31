@@ -102,7 +102,7 @@ const selectAssets = (db: Pick<Db, 'select'>) =>
     .leftJoin(locations, eq(locations.id, assets.locationId))
     .$dynamic();
 
-export async function listAssets(db: Db, query: AssetListQuery) {
+export async function listAssets(db: Pick<Db, 'select'>, query: AssetListQuery) {
   const where = assetConditions(query);
   const [total] = await db
     .select({ n: count() })

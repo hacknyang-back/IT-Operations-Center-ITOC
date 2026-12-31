@@ -16,6 +16,7 @@ import {
   updateEmployeeRequest,
 } from '@itoc/shared';
 import { z } from 'zod';
+import { readSnapshot } from '../../db/client.ts';
 import { departments, locations } from '../../db/schema.ts';
 import { writeAudit } from '../../lib/audit.ts';
 import { csvReply, IMPORT_BODY_LIMIT } from '../../lib/csv-reply.ts';
@@ -49,7 +50,7 @@ export const directoryRoutes: FastifyPluginAsyncZod = async (app) => {
       config: read,
       schema: { querystring: employeeListQuery, response: { 200: listOf(employeeListItem) } },
     },
-    async (req) => service.listEmployees(db, req.query),
+    async (req) => readSnapshot(db, (tx) => service.listEmployees(tx, req.query)),
   );
   app.get(
     '/employees/export',

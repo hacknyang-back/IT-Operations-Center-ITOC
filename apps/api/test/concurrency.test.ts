@@ -4,6 +4,7 @@ import { notificationList, requesterTicket } from '@itoc/shared';
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import type { InjectOptions } from 'fastify';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { readSnapshot } from '../src/db/client.ts';
 import {
   assets,
   assetAssignments,
@@ -530,6 +531,34 @@ describe('직원 대장', () => {
       expect(saved).toHaveLength(3);
     }
   });
+});
+
+it('조회 도중 재배정돼도 권한을 확인한 뒤에 추가된 메모는 섞이지 않는다', async () => {
+  const id = await newTicket({ isSensitive: true, assigneeId: person(0).id });
+  await readSnapshot(app.db, async (tx) => {
+    const [start] = await tx.select().from(tickets).where(eq(tickets.id, id));
+    expect(start?.assigneeId).toBe(person(0).id);
+    await app.db
+      .update(tickets)
+      .set({ assigneeId: person(1).id })
+      .where(eq(tickets.id, id));
+    expect(
+      (
+        await send(
+          'POST',
+          `/tickets/${id}/comments`,
+          { body: '새 메모', isInternal: true },
+          person(1).headers,
+        )
+      ).statusCode,
+    ).toBe(204);
+    expect(await tx.select().from(ticketComments).where(eq(ticketComments.ticketId, id))).toEqual(
+      [],
+    );
+  });
+  expect(
+    await app.db.select().from(ticketComments).where(eq(ticketComments.ticketId, id)),
+  ).toHaveLength(1);
 });
 
 describe('연결 수', () => {

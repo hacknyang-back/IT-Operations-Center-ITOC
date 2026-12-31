@@ -78,7 +78,7 @@ const selectEmployees = (db: Pick<Db, 'select'>) =>
     .groupBy(employees.id, departments.id, locations.id)
     .$dynamic();
 
-export async function listEmployees(db: Db, query: EmployeeListQuery) {
+export async function listEmployees(db: Pick<Db, 'select'>, query: EmployeeListQuery) {
   const where = matches(query);
   const [total] = await db
     .select({ n: count() })

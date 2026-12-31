@@ -32,3 +32,7 @@ export function createDb(databaseUrl: string, onIdleError: (err: Error) => void)
   return db;
 }
 export type Db = ReturnType<typeof createDb>;
+
+/** 한 응답의 권한 검사, 건수와 본문은 같은 시점의 자료를 읽는다. */
+export const readSnapshot = <T>(db: Db, read: (tx: Pick<Db, 'select'>) => Promise<T>) =>
+  db.transaction(read, { isolationLevel: 'repeatable read', accessMode: 'read only' });

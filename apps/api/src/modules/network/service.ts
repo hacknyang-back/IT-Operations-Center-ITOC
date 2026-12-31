@@ -226,7 +226,7 @@ export function ipConditions(f: IpFilter) {
   );
 }
 
-export async function listIps(db: Db, query: IpListQuery) {
+export async function listIps(db: Pick<Db, 'select'>, query: IpListQuery) {
   const where = ipConditions(query);
   const [total] = await db
     .select({ n: count() })

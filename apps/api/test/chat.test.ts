@@ -386,6 +386,8 @@ describe('동료에게 묻기', () => {
     await ok(send('POST', `/feedback/${f?.id}/answer`, as.other, { answer: '네' }));
     const byOther = `answeredBy=${other.id}`;
     expect(await has(byOther, third, t.id)).toBe(false);
+    expect((await detail(t.id, third)).feedback).toEqual([]);
+    expect((await detail(t.id, as.lead)).feedback).toHaveLength(1);
     expect(await has(byOther, as.lead, t.id)).toBe(true);
     expect(await has('view=history', as.lead, t.id)).toBe(false);
   });
@@ -400,9 +402,25 @@ describe('동료에게 묻기', () => {
       send('POST', `/tickets/${t.id}/assignee`, as.lead, { assigneeId: other.id, version: 2 }),
     );
     expect(await has('view=history', as.agent, t.id)).toBe(false);
+    const [hidden] = await app.db
+      .select()
+      .from(notifications)
+      .where(eq(notifications.ticketId, t.id))
+      .orderBy(notifications.id);
+    if (!hidden) throw new Error('배정 알림이 없습니다.');
+    expect(hidden.userId).toBe(agent.id);
+    for (const body of [{ id: hidden.id }, { upTo: hidden.id }]) {
+      await ok(send('POST', '/notifications/read', as.agent, body));
+      const [saved] = await app.db
+        .select()
+        .from(notifications)
+        .where(eq(notifications.id, hidden.id));
+      expect(saved?.readAt).toBeNull();
+    }
     // 그 뒤에 온 답은 지금 담당자에게 알린다. 옛 담당자는 답이 온 것도 알 수 없다.
     const [f] = (await detail(t.id, as.lead)).feedback;
     await ok(send('POST', `/feedback/${f?.id}/answer`, as.lead, { answer: '네' }));
+    expect((await detail(t.id, as.other)).feedback).toMatchObject([{ answer: '네' }]);
     const told = async (who: Headers) =>
       (await send('GET', '/notifications', who))
         .json()
