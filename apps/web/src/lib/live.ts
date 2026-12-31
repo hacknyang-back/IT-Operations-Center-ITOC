@@ -57,14 +57,18 @@ function connect({ url, refresh, onReturn }: Options) {
   };
   const close = () => {
     clearTimeout(retry);
+    clearTimeout(waiting);
+    waiting = undefined;
     source?.close();
     source = undefined;
     connected = false;
   };
   const open = () => {
     if (source || document.hidden) return;
-    source = new EventSource(url);
-    source.addEventListener('ready', () => {
+    const current = new EventSource(url);
+    source = current;
+    current.addEventListener('ready', () => {
+      if (source !== current) return;
       clearTimeout(fallback);
       failures = 0;
       connected = true;
@@ -72,8 +76,11 @@ function connect({ url, refresh, onReturn }: Options) {
       returning = true;
       refreshNow(); // 끊겨 있던 사이에 바뀐 것을 받는다.
     });
-    source.addEventListener('change', refreshSoon);
-    source.addEventListener('error', () => {
+    current.addEventListener('change', () => {
+      if (source === current) refreshSoon();
+    });
+    current.addEventListener('error', () => {
+      if (source !== current) return;
       const lost = connected;
       close();
       failures += 1;
@@ -87,12 +94,24 @@ function connect({ url, refresh, onReturn }: Options) {
     });
   };
   // 보이지 않는 탭까지 연결을 차지하지 않는다. 돌아오면 다시 잇고 새로 읽는다.
-  const onVisibility = () => (document.hidden ? close() : open());
+  const onVisibility = () => {
+    if (document.hidden) {
+      clearTimeout(fallback);
+      close();
+    } else open();
+  };
+  // 모바일에서 네트워크가 돌아왔을 때 긴 재시도 간격을 기다리지 않는다.
+  const online = () => {
+    if (connected || document.hidden) return;
+    close();
+    open();
+  };
+  window.addEventListener('online', online);
   document.addEventListener('visibilitychange', onVisibility);
   open();
   return () => {
+    window.removeEventListener('online', online);
     document.removeEventListener('visibilitychange', onVisibility);
-    clearTimeout(waiting);
     clearTimeout(fallback);
     close();
   };
