@@ -101,3 +101,9 @@ activate() {
     systemctl reload-or-restart nginx &&
     wait_healthy "$rel"
 }
+
+# pg_dump와 같은 스냅샷 또는 복원 DB에서 얻은 목록을 압축 파일과 비교한다.
+ATTACHMENT_ROWS="select storage_key || E'\t' || size_bytes || E'\t' || sha256 from attachments"
+check_attachments() {
+  zstd -dc -- "$1" | python3 -I "$HERE/check-attachments.py" "$2"
+}

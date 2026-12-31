@@ -31,14 +31,17 @@ SELECT pg_export_snapshot() AS snapshot \gset
 \endif
 \o $DIR/rows.tsv
 $ROW_COUNTS;
+\o $DIR/attachments.tsv
+$ATTACHMENT_ROWS;
 COMMIT;
 SQL
 # 첨부는 DB보다 나중에 담는다. 그래야 DB에 있는 첨부가 빠지지 않는다.
 # 담는 동안 새 첨부가 생기면 tar가 1로 끝난다. 그 첨부는 위 스냅샷에 없으므로 괜찮다. 대신 묶음이 온전한지 다시 읽어 본다.
 tar -C "$VAR" --zstd -cf "$DIR/attachments.tar.zst" attachments || [ $? -eq 1 ] || die "첨부를 담지 못했습니다."
-tar --zstd -tf "$DIR/attachments.tar.zst" >/dev/null
+check_attachments "$DIR/attachments.tar.zst" "$DIR/attachments.tsv" || die "첨부가 DB와 일치하지 않아 백업을 중단했습니다."
+rm "$DIR/attachments.tsv"
 (cd "$DIR" && sha256sum db.dump rows.tsv attachments.tar.zst >SHA256SUMS)
-mv "$DIR" "$BACKUPS/$name"
+mv -T "$DIR" "$BACKUPS/$name"
 info "백업 $BACKUPS/$name ($(du -sh "$BACKUPS/$name" | cut -f1))"
 # 새 백업이 성공했을 때만 오래된 것을 지운다.
 find "$BACKUPS" -maxdepth 1 -type d -name '2*' -mtime +14 -exec rm -rf {} +

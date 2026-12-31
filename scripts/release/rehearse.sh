@@ -150,12 +150,14 @@ say "롤백"
 bash "$ITOC_PREFIX/opt/itoc/current/deploy/rollback.sh"
 [ "$(current)" = "$first" ]
 
-say "복원: 첨부 파일이 빠진 백업을 찾아낸다"
+say "백업: 누락이나 같은 크기의 내용 손상이 있으면 저장하지 않는다"
 restore=$ITOC_PREFIX/opt/itoc/current/deploy/restore.sh
-sql -d itoc -c "insert into attachments (ticket_id, original_name, storage_key, mime_type, size_bytes, sha256) select min(id), 'a.txt', 'ab-rehearse', 'text/plain', 1, 'x' from tickets"
-systemctl start itoc-backup
-refused bash "$restore" latest itoc_restore_check
-mkdir "$ITOC_PREFIX/var/lib/itoc/attachments/ab" && echo a >"$ITOC_PREFIX/var/lib/itoc/attachments/ab/ab-rehearse"
+sql -d itoc -c "insert into attachments (ticket_id, original_name, storage_key, mime_type, size_bytes, sha256) select min(id), 'a.txt', 'ab-rehearse', 'text/plain', 2, '87428fc522803d31065e7bce3cf03fe475096631e5e07bbd7a0fde60c4cf25c7' from tickets"
+refused systemctl start itoc-backup
+mkdir "$ITOC_PREFIX/var/lib/itoc/attachments/ab"
+echo b >"$ITOC_PREFIX/var/lib/itoc/attachments/ab/ab-rehearse"
+refused systemctl start itoc-backup
+echo a >"$ITOC_PREFIX/var/lib/itoc/attachments/ab/ab-rehearse"
 sleep 1 && systemctl start itoc-backup
 bash "$restore" latest itoc_restore_check
 
@@ -174,6 +176,12 @@ rm "$W/disk-full"
 say "복원: 손상·불일치를 찾아내고, 운영 DB 이름은 거부한다"
 refused bash "$restore" latest itoc
 last=$(ls -d "$ITOC_PREFIX"/var/backups/itoc/2* | tail -1)
+cp -r "$last" "$W/bad-content"
+mkdir -p "$W/wrong/attachments/ab"
+echo b >"$W/wrong/attachments/ab/ab-rehearse"
+tar -C "$W/wrong" --zstd -cf "$W/bad-content/attachments.tar.zst" attachments
+(cd "$W/bad-content" && sha256sum db.dump rows.tsv attachments.tar.zst >SHA256SUMS)
+refused bash "$restore" "$W/bad-content" itoc_restore_check
 cp -r "$last" "$W/tampered"
 sed -i 's/^public.users\t.*/public.users\t999/' "$W/tampered/rows.tsv"
 refused bash "$restore" "$W/tampered" itoc_restore_check # 해시 불일치
