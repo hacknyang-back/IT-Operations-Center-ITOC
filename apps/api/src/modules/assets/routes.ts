@@ -41,8 +41,9 @@ export const assetRoutes: FastifyPluginAsyncZod = async (app) => {
     { config: read, schema: { querystring: assetFilter } },
     async (req, reply) => {
       const csv = await service.exportAssets(db, req.query, requireSession(req).user.locale);
-      await writeAudit(db, req, { action: 'ASSET_EXPORT', after: req.query });
-      return csvReply(reply, 'assets', csv);
+      return csvReply(reply, 'assets', csv, () =>
+        writeAudit(db, req, { action: 'ASSET_EXPORT', after: req.query }),
+      );
     },
   );
   app.post(

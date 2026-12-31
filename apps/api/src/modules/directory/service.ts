@@ -7,13 +7,13 @@ import type {
   updateEmployeeRequest,
 } from '@itoc/shared';
 import { LABELS } from '@itoc/shared';
-import { and, asc, count, eq, ilike, or, type SQL } from 'drizzle-orm';
+import { and, asc, count, eq, gt, ilike, or, type SQL } from 'drizzle-orm';
 import type { FastifyRequest } from 'fastify';
 import type { z } from 'zod';
 import type { Db } from '../../db/client.ts';
 import { assets, departments, employees, locations } from '../../db/schema.ts';
 import { writeAudit } from '../../lib/audit.ts';
-import { toCsv } from '../../lib/csv.ts';
+import { ledgerCsv } from '../../lib/export.ts';
 import { AppError } from '../../lib/errors.ts';
 import { diff } from '../../lib/history.ts';
 import { lockPlaces } from '../../lib/locks.ts';
@@ -172,10 +172,18 @@ const CSV_COLUMNS = [
 ] as const;
 
 export async function exportEmployees(db: Db, filter: Filter, locale: Locale) {
-  const rows = await selectEmployees(db).where(matches(filter)).orderBy(employees.employeeNo);
-  return toCsv([
+  return ledgerCsv(
+    db,
     CSV_COLUMNS.map((c) => LABELS[locale].employeeColumn[c]),
-    ...rows.map((r) => [
+    (tx, after, limit) =>
+      selectEmployees(tx)
+        .where(
+          and(matches(filter), after === undefined ? undefined : gt(employees.employeeNo, after)),
+        )
+        .orderBy(employees.employeeNo)
+        .limit(limit),
+    (r) => r.employeeNo,
+    (r) => [
       r.employeeNo,
       r.name,
       r.phone,
@@ -184,8 +192,8 @@ export async function exportEmployees(db: Db, filter: Filter, locale: Locale) {
       r.floor,
       r.room,
       r.isActive ? 'Y' : 'N',
-    ]),
-  ]);
+    ],
+  );
 }
 
 export function importEmployees(

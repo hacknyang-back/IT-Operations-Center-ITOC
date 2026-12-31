@@ -58,8 +58,9 @@ export const directoryRoutes: FastifyPluginAsyncZod = async (app) => {
     async (req, reply) => {
       const { user } = requireSession(req);
       const csv = await service.exportEmployees(db, req.query, user.locale);
-      await writeAudit(db, req, { action: 'EMPLOYEE_EXPORT', after: req.query });
-      return csvReply(reply, 'employees', csv);
+      return csvReply(reply, 'employees', csv, () =>
+        writeAudit(db, req, { action: 'EMPLOYEE_EXPORT', after: req.query }),
+      );
     },
   );
   app.post(

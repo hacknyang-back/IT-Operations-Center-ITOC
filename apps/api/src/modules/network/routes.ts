@@ -101,8 +101,9 @@ export const networkRoutes: FastifyPluginAsyncZod = async (app) => {
     { config: read, schema: { querystring: ipFilter } },
     async (req, reply) => {
       const csv = await service.exportIps(db, req.query, requireSession(req).user.locale);
-      await writeAudit(db, req, { action: 'IP_EXPORT', after: req.query });
-      return csvReply(reply, 'ips', csv);
+      return csvReply(reply, 'ips', csv, () =>
+        writeAudit(db, req, { action: 'IP_EXPORT', after: req.query }),
+      );
     },
   );
   app.get(
