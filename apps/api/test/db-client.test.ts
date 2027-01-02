@@ -1,5 +1,6 @@
-import { eq, inArray } from 'drizzle-orm';
+import { eq, inArray, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { readSnapshot } from '../src/db/client.ts';
 import { departments } from '../src/db/schema.ts';
 import { dbError } from '../src/lib/db-errors.ts';
 import { buildTestApp } from './helpers.ts';
@@ -57,5 +58,26 @@ describe('트랜잭션 재시도', () => {
       .catch((err: unknown) => err);
     expect(dbError(failed).code).toBe('23505');
     expect(tries).toBe(1);
+  });
+});
+
+describe('조회 중에 DB 연결이 끊기면', () => {
+  it('그 조회만 실패하고 프로세스와 연결 묶음은 남는다', async () => {
+    const pool = app.db.$client;
+    // 연결 묶음의 크기(10)보다 많이 끊어, 끊긴 연결이 자리를 차지한 채 남지 않는지도 본다.
+    for (let i = 0; i < 12; i++) {
+      const cut = readSnapshot(app.db, async (tx) => {
+        const [me] = await tx.select({ pid: sql<number>`pg_backend_pid()` }).from(departments);
+        await app.db.execute(sql`SELECT pg_terminate_backend(${me?.pid})`);
+        // 질의가 없는 사이에 끊긴 것을 연결이 알아챌 때까지 기다린다.
+        await new Promise((resolve) => setTimeout(resolve, 20));
+        return tx.select().from(departments).limit(1);
+      });
+      expect(await cut.catch((err: unknown) => err)).toBeInstanceOf(Error);
+    }
+    expect(pool.totalCount - pool.idleCount).toBe(0);
+    expect(await readSnapshot(app.db, (tx) => tx.select().from(departments).limit(1))).toHaveLength(
+      1,
+    );
   });
 });

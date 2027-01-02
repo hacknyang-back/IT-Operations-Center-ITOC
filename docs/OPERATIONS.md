@@ -83,7 +83,8 @@ sudo bash deploy/install.sh dist/itoc-1.2.0.tar.gz --empty    # 관리자 계정
 | `/opt/itoc/current`, `previous` | 실행 중인 릴리스와 바로 전 릴리스 (`releases/<커밋>`) |
 | `/etc/itoc` | 비밀 값과 인증서. root만 읽는다 |
 | `/var/lib/itoc/attachments` | 첨부 파일 |
-| `/var/backups/itoc/<시각>` | 백업. 14일 보관 |
+| `/var/backups/itoc/<시각>` | 완전한 백업. 14일 보관. 일부 실패가 이어지는 동안에는 오래된 것도 지우지 않는다 |
+| `/var/backups/itoc/incomplete-<시각>` | 일부 실패한 백업. DB와 멀쩡한 첨부가 들어 있고, 잘못된 첨부는 `attachments-failed.tsv`에 적힌다. 14일 보관 |
 
 ## 일상 운영
 
@@ -99,6 +100,32 @@ sudo systemctl start itoc-backup        # 지금 백업
 백업이 끝난 뒤에도 디스크에 2GB가 남을 만큼 여유가 있어야 백업한다. 모자라면 백업하지 않고 실패로 남으며 `doctor`가 알린다. 디스크 여유가 3GB보다 적으면 첨부도 받지 않는다.
 
 **백업은 같은 서버에만 있다.** VM이 통째로 사라지는 경우에 대비해 `/var/backups/itoc`를 다른 장비로 주기적으로 복사해야 한다.
+
+### 백업이 일부 실패했을 때
+
+첨부가 없거나, 비었거나, 내용이 DB의 기록과 다르면 백업은 **일부 실패**로 끝난다. DB와 나머지 첨부는 `incomplete-<시각>`에 남는다. `doctor`가 실패로 알리고, `journalctl -u itoc-backup -n 30`에 잘못된 첨부의 번호, 저장 이름, 까닭이 나온다. 첨부를 고칠 때까지 매일 그렇다.
+
+1. 한 번 더 백업해 본다: `sudo systemctl start itoc-backup`. 백업하는 몇 초 사이에 누가 첨부를 지웠다면 이번에는 완전한 백업이 된다.
+2. 어느 요청의 첨부인지 본다. `1, 2` 자리에 나온 번호를 적는다.
+   ```bash
+   sudo cat /var/backups/itoc/incomplete-<시각>/attachments-failed.tsv
+   sudo -u postgres psql -d itoc -c 'select a.id, t.ticket_no, a.original_name, a.created_at from attachments a join tickets t on t.id = a.ticket_id where a.id in (1, 2)'
+   ```
+3. 마지막 완전한 백업에서 그 파일만 되살린다. `ab`는 저장 이름의 앞 두 글자다. 악성코드 때문에 일부러 지운 파일이면 되살리지 않는다.
+   ```bash
+   sudo tar -C /var/lib/itoc --zstd -xpf /var/backups/itoc/<시각>/attachments.tar.zst --no-recursion attachments attachments/ab attachments/ab/<저장 이름>
+   ```
+   폴더 이름(`attachments`, `attachments/ab`)도 함께 적는다. 폴더째 사라졌을 때 파일만 풀면 root의 폴더가 새로 생겨, 그 뒤로 ITOC가 거기에 첨부를 저장하지 못한다.
+4. 되살릴 곳이 없으면, 진행 중인 요청은 올린 사람이 화면에서 그 첨부를 지우고 다시 올린다. 이미 종결된 요청은 화면에서 지울 수 없어 일부 실패로 남는다.
+5. 다시 백업해 `<시각>` 폴더가 생겼는지 본다.
+
+업그레이드는 일부 실패한 백업에서 멈춘다. 위의 방법으로 고칠 수 없고, 나온 첨부가 백업에 없어도 된다고 판단했으면 그때 나온 이름을 붙여 다시 실행한다. 백업을 새로 만들어 잘못된 첨부가 그 이름의 목록과 똑같을 때만 진행하고, 누가 언제 무엇을 허락했는지 `/var/backups/itoc/accepted-incomplete.log`에 남긴다.
+
+```bash
+sudo bash deploy/upgrade.sh dist/itoc-<버전>.tar.gz --accept-incomplete incomplete-<시각>
+```
+
+첨부 폴더에 있는 관계없는 파일(편집기의 임시 파일 같은 것)은 담지 않고 수만 알린다. 이것 때문에 백업이 실패하지는 않는다.
 
 ## 보안 점검
 
@@ -124,6 +151,8 @@ sudo bash /opt/itoc/current/deploy/rollback.sh        # 바로 전 릴리스로
 ## 백업으로 되돌리기
 
 복원 시험(운영에 영향 없음): `sudo bash /opt/itoc/current/deploy/restore.sh latest itoc_restore_check`
+
+`latest`는 완전한 백업만 고른다. 더 새로운 일부 실패 백업이 있으면 알려 준다. 최근에 입력한 내용이 중요하면 그 폴더(`incomplete-<시각>`)를 적어 복원하고, 빠진 첨부만 앞의 완전한 백업에서 되살린다.
 
 실제 복구. 백업 이후에 입력한 내용은 사라진다. 지금 DB는 지우지 않고 이름만 바꿔 남겨 둔다.
 

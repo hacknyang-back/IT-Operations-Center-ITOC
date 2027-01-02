@@ -172,6 +172,8 @@ partly() {
 say "백업 1/5: 모두 정상"
 attach ab-rehearse a
 attach cd-good good
+chmod 2710 "$files/ab" # 저절로 생기는 폴더와 구별되는 권한. 되살린 뒤에도 같아야 한다.
+ab_mode=2710
 sleep 1 && systemctl start itoc-backup
 [ "$(count 'incomplete-*')" = 0 ] && [ ! -e "$(newest '2*')/attachments-failed.tsv" ]
 bash "$restore" latest itoc_restore_check
@@ -221,7 +223,10 @@ bash "$ITOC_PREFIX/opt/itoc/current/deploy/rollback.sh"
 [ "$(current)" = "$first" ]
 
 say "백업 5/5: 관계없는 파일이 있어도 완전한 백업이 되고, 그 파일은 담지 않는다"
-cp "$W/kept" "$files/ab/ab-rehearse"
+# docs/OPERATIONS.md의 '백업이 일부 실패했을 때': 폴더째 사라진 첨부를 마지막 완전한 백업에서 되살려도 서비스 그룹이 쓸 수 있다.
+mv "$files/ab" "$W/broken-ab"
+tar -C "$ITOC_PREFIX/var/lib/itoc" --zstd -xpf "$(newest '2*')/attachments.tar.zst" --no-recursion attachments attachments/ab attachments/ab/ab-rehearse
+cmp "$W/kept" "$files/ab/ab-rehearse" && [ "$(stat -c %a "$files/ab")" = "$ab_mode" ]
 touch "$files/.note.swp" "$files/ab/메모 1.txt" && mkdir "$files/lost+found" && mkfifo "$files/ab/pipe" && ln -s /etc/passwd "$files/ab/ab-link"
 sleep 1 && systemctl start itoc-backup
 [ "$(tar --zstd -tf "$(newest '2*')/attachments.tar.zst" | sort | xargs)" = 'attachments/ attachments/ab/ attachments/ab/ab-rehearse attachments/cd/ attachments/cd/cd-good' ]

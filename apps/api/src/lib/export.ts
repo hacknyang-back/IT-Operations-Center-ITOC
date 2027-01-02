@@ -26,7 +26,6 @@ export function ledgerCsv<Row>(
     try {
       await unlink(path);
       const size = await readSnapshot(db, async (tx) => {
-        // 트랜잭션이 재시도되면 처음부터 다시 쓴다.
         let offset = 0;
         const write = async (csv: string) => {
           const buffer = Buffer.from(csv);
