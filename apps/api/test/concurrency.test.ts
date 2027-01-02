@@ -4,7 +4,6 @@ import { notificationList, requesterTicket } from '@itoc/shared';
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import type { InjectOptions } from 'fastify';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { readSnapshot } from '../src/db/client.ts';
 import {
   assets,
   assetAssignments,
@@ -533,32 +532,44 @@ describe('직원 대장', () => {
   });
 });
 
-it('조회 도중 재배정돼도 권한을 확인한 뒤에 추가된 메모는 섞이지 않는다', async () => {
-  const id = await newTicket({ isSensitive: true, assigneeId: person(0).id });
-  await readSnapshot(app.db, async (tx) => {
-    const [start] = await tx.select().from(tickets).where(eq(tickets.id, id));
-    expect(start?.assigneeId).toBe(person(0).id);
-    await app.db
-      .update(tickets)
-      .set({ assigneeId: person(1).id })
-      .where(eq(tickets.id, id));
-    expect(
-      (
-        await send(
-          'POST',
-          `/tickets/${id}/comments`,
-          { body: '새 메모', isInternal: true },
-          person(1).headers,
-        )
-      ).statusCode,
-    ).toBe(204);
-    expect(await tx.select().from(ticketComments).where(eq(ticketComments.ticketId, id))).toEqual(
-      [],
+it('조회 도중 재배정돼도 권한을 확인한 뒤에 추가된 내용은 섞이지 않는다', async () => {
+  const user = await createUser(app.db, { role: 'AGENT', name: '옛 담당자' });
+  const headers = await sessionHeaders(app.db, user.id);
+  const id = await newTicket({ isSensitive: true, assigneeId: user.id });
+  const open = () => send('GET', `/tickets/${id}`, undefined, headers);
+  const waiting = async () => {
+    const { rows } = await owner.execute<{ n: number }>(
+      sql`SELECT count(*)::int AS n FROM pg_locks WHERE relation = 'ticket_feedback'::regclass AND NOT granted`,
     );
-  });
-  expect(
-    await app.db.select().from(ticketComments).where(eq(ticketComments.ticketId, id)),
-  ).toHaveLength(1);
+    return rows[0]?.n;
+  };
+
+  // 부탁 표를 잠가, 권한을 확인한 조회를 부탁을 읽기 직전에 세운다. 그 사이에 재배정하고 새 담당자가 묻는다.
+  const blocker = await owner.$client.connect();
+  let reading: ReturnType<typeof open>;
+  try {
+    await blocker.query('BEGIN');
+    await blocker.query('LOCK TABLE ticket_feedback IN ACCESS EXCLUSIVE MODE');
+    reading = open();
+    await expect.poll(waiting).toBe(1);
+    await blocker.query('UPDATE tickets SET assignee_id = $1 WHERE id = $2', [person(1).id, id]);
+    await blocker.query(
+      `INSERT INTO ticket_feedback (ticket_id, asked_by, asked_to, question, created_at) VALUES ($1, $2, $3, '새 질문', now())`,
+      [id, person(1).id, person(2).id],
+    );
+    await blocker.query('COMMIT');
+  } finally {
+    await blocker.query('ROLLBACK');
+    blocker.release();
+  }
+
+  const seen = await reading;
+  expect(seen.statusCode, seen.body).toBe(200);
+  expect(seen.json().assigneeId).toBe(user.id);
+  expect(seen.json().feedback).toEqual([]);
+  expect((await open()).statusCode).toBe(404);
+  const now = await send('GET', `/tickets/${id}`, undefined, person(1).headers);
+  expect(now.json().feedback).toMatchObject([{ question: '새 질문' }]);
 });
 
 describe('연결 수', () => {
