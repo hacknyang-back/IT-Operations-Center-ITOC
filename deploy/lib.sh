@@ -101,3 +101,31 @@ activate() {
     systemctl reload-or-restart nginx &&
     wait_healthy "$rel"
 }
+
+# pg_dump와 같은 스냅샷 또는 복원 DB에서 얻은 목록을 압축 파일과 비교한다.
+# 잘못된 첨부를 한 줄씩 적고 3으로 끝난다. 묶음을 끝까지 읽지 못했으면 2로 끝난다(check-attachments.py).
+# shellcheck disable=SC2034
+ATTACHMENT_ROWS="select id || E'\t' || storage_key || E'\t' || size_bytes || E'\t' || sha256 from attachments"
+check_attachments() {
+  local code
+  zstd -dc -- "$1" | python3 -I "$HERE/check-attachments.py" "$2" || {
+    code=("${PIPESTATUS[@]}")
+    [ "${code[0]}" -eq 0 ] && [ "${code[1]}" -eq 3 ] && return 3
+    return 2
+  }
+}
+
+# 완전한 백업은 이름이 시각이고, 첨부 일부가 잘못된 백업은 incomplete-<시각>이다.
+# 이름이 달라서 복원(latest), 점검, 보관 정리가 둘을 섞지 않는다. 이전 버전의 스크립트도 그렇다.
+newest() { find "$BACKUPS" -maxdepth 1 -type d -name "$1" | sort | tail -1; }
+# 마지막 완전한 백업보다 새로운 일부 실패 백업. 없으면 아무것도 적지 않는다.
+newer_incomplete() {
+  local bad good
+  bad=$(newest 'incomplete-*') good=$(newest '2*')
+  if [[ ${bad##*/incomplete-} > ${good##*/} ]]; then echo "$bad"; fi
+}
+# 잘못된 첨부의 목록. 일부 실패한 백업에만 있다.
+FAILED=attachments-failed.tsv
+show_failed() {
+  awk -F'\t' 'NR <= 20 { printf "    첨부 %s번 (%s): %s\n", $1, $2, $3 } END { if (NR > 20) printf "    … 모두 %d개\n", NR }' "$1"
+}

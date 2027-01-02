@@ -358,3 +358,22 @@ describe('직원 대장', () => {
     expect(code(await send('POST', '/locations', place))).toBe('NAME_TAKEN');
   });
 });
+
+it('대장 내보내기 배치 경계에서 순서, BOM, 인용 부호와 수식 방어를 유지한다', async () => {
+  const prefix = 'BULK-' + key;
+  const rows = Array.from({ length: 1001 }, (_, i) => ({
+    assetTag: prefix + '-' + String(i).padStart(4, '0'),
+    type: 'LAPTOP' as const,
+    manufacturer: 'ITOC',
+    model: 'test',
+    notes: i === 500 ? '=1+1' : '한글,"두 줄"\n끝',
+  }));
+  await app.db.insert(assets).values(rows.toReversed());
+  const res = await send('GET', `/assets/export?q=${prefix}`);
+  expect(res.statusCode).toBe(200);
+  expect(res.body.split('\uFEFF')).toHaveLength(2);
+  const data = parseCsv(res.body).slice(1);
+  expect(data.map((r) => r.cells[0])).toEqual(rows.map((r) => r.assetTag));
+  expect(data[500]?.cells.at(-1)).toBe("'=1+1");
+  expect(data[1000]?.cells.at(-1)).toBe(rows[1000]?.notes);
+});

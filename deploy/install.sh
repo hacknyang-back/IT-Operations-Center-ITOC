@@ -11,7 +11,7 @@ MODE=${2:-}
 [ -z "$MODE" ] || [ "$MODE" = --empty ] || die "알 수 없는 옵션: $MODE"
 
 step "1/8 사전 확인"
-for tool in node nginx psql pg_dump openssl curl zstd; do
+for tool in node nginx psql pg_dump openssl curl zstd python3; do
   command -v "$tool" >/dev/null || die "$tool 이(가) 없습니다. scripts/setup-dev.sh를 먼저 실행하세요."
 done
 [ "$(node -p 'process.versions.node.split(".")[0]')" -ge 26 ] || die "Node.js 26 이상이 필요합니다."

@@ -18,7 +18,7 @@ import {
   type updateVlanRequest,
   type vlanFields,
 } from '@itoc/shared';
-import { and, asc, count, desc, eq, ilike, or, type SQL, sql } from 'drizzle-orm';
+import { and, asc, count, desc, eq, gt, ilike, or, type SQL, sql } from 'drizzle-orm';
 import type { FastifyRequest } from 'fastify';
 import type { z } from 'zod';
 import type { Db } from '../../db/client.ts';
@@ -34,7 +34,7 @@ import {
   vlans,
 } from '../../db/schema.ts';
 import { writeAudit } from '../../lib/audit.ts';
-import { toCsv } from '../../lib/csv.ts';
+import { ledgerCsv } from '../../lib/export.ts';
 import { CONSTRAINT_ERRORS, dbError } from '../../lib/db-errors.ts';
 import { AppError } from '../../lib/errors.ts';
 import { changesOf, diff } from '../../lib/history.ts';
@@ -226,7 +226,7 @@ export function ipConditions(f: IpFilter) {
   );
 }
 
-export async function listIps(db: Db, query: IpListQuery) {
+export async function listIps(db: Pick<Db, 'select'>, query: IpListQuery) {
   const where = ipConditions(query);
   const [total] = await db
     .select({ n: count() })
@@ -259,11 +259,22 @@ const CSV_COLUMNS = [
 
 export async function exportIps(db: Db, filter: IpFilter, locale: Locale) {
   const label = LABELS[locale];
-  const rows = await selectIps(db).where(ipConditions(filter)).orderBy(asc(ipAddresses.address));
-  return toCsv([
+  return ledgerCsv(
+    db,
     CSV_COLUMNS.map((c) => label.ipColumn[c]),
-    ...rows.map((r) => CSV_COLUMNS.map((c) => (c === 'status' ? label.ipStatus[r.status] : r[c]))),
-  ]);
+    (tx, after, limit) =>
+      selectIps(tx)
+        .where(
+          and(
+            ipConditions(filter),
+            after === undefined ? undefined : gt(ipAddresses.address, after),
+          ),
+        )
+        .orderBy(ipAddresses.address)
+        .limit(limit),
+    (r) => r.address,
+    (r) => CSV_COLUMNS.map((c) => (c === 'status' ? label.ipStatus[r.status] : r[c])),
+  );
 }
 
 async function subnetRow(db: Reader, id: number) {

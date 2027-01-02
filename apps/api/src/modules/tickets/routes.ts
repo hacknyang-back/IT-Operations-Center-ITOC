@@ -33,6 +33,7 @@ import {
 } from '@itoc/shared';
 import { eq } from 'drizzle-orm';
 import { z } from 'zod';
+import { readSnapshot } from '../../db/client.ts';
 import { categories } from '../../db/schema.ts';
 import { requireSession } from '../../plugins/auth.ts';
 import { employeeDevices } from '../intake/service.ts';
@@ -84,7 +85,7 @@ export const ticketRoutes: FastifyPluginAsyncZod<AttachmentOptions> = async (app
       config: read,
       schema: { querystring: ticketListQuery, response: { 200: listOf(ticketListItem) } },
     },
-    async (req) => listTickets(db, requireSession(req).user, req.query),
+    async (req) => readSnapshot(db, (tx) => listTickets(tx, requireSession(req).user, req.query)),
   );
   app.post(
     '/tickets',
@@ -109,12 +110,13 @@ export const ticketRoutes: FastifyPluginAsyncZod<AttachmentOptions> = async (app
   app.get(
     '/tickets/:id',
     { config: read, schema: { params: idParams, response: { 200: ticketDetail } } },
-    async (req) => getTicket(db, requireSession(req).user, req.params.id),
+    async (req) => readSnapshot(db, (tx) => getTicket(tx, requireSession(req).user, req.params.id)),
   );
   app.get(
     '/tickets/:id/similar',
     { config: work, schema: { params: idParams, response: { 200: z.array(similarTicket) } } },
-    async (req) => similarTickets(db, requireSession(req).user, req.params.id),
+    async (req) =>
+      readSnapshot(db, (tx) => similarTickets(tx, requireSession(req).user, req.params.id)),
   );
   app.patch(
     '/tickets/:id',
@@ -173,7 +175,8 @@ export const ticketRoutes: FastifyPluginAsyncZod<AttachmentOptions> = async (app
       config: work,
       schema: { querystring: feedbackQuery, response: { 200: listOf(feedbackListItem) } },
     },
-    async (req) => feedback.listFeedback(db, requireSession(req).user, req.query),
+    async (req) =>
+      readSnapshot(db, (tx) => feedback.listFeedback(tx, requireSession(req).user, req.query)),
   );
   app.post(
     '/tickets/:id/feedback',

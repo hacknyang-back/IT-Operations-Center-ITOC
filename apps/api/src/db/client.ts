@@ -32,3 +32,25 @@ export function createDb(databaseUrl: string, onIdleError: (err: Error) => void)
   return db;
 }
 export type Db = ReturnType<typeof createDb>;
+
+/**
+ * 한 응답의 권한 검사, 건수와 본문은 같은 시점의 자료를 읽는다.
+ * 빌린 연결에는 pool의 오류 핸들러가 없다. 여기서 받지 않으면 조회 중에 DB가 재시작할 때 프로세스가 죽는다.
+ */
+export async function readSnapshot<T>(db: Db, read: (tx: Pick<Db, 'select'>) => Promise<T>) {
+  const client = await db.$client.connect();
+  let lost: Error | undefined;
+  const onError = (err: Error) => {
+    lost = err;
+  };
+  client.on('error', onError);
+  try {
+    return await drizzle(client, { schema, casing: 'snake_case' }).transaction(read, {
+      isolationLevel: 'repeatable read',
+      accessMode: 'read only',
+    });
+  } finally {
+    client.off('error', onError);
+    client.release(lost); // 끊긴 연결은 돌려주지 않고 버린다.
+  }
+}

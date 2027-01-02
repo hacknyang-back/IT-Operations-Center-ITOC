@@ -4,13 +4,18 @@
 #   itoc_restore_check는 시험용이라 비교한 뒤 지운다. 다른 이름은 남겨 두어 실제 복구에 쓸 수 있다(docs/OPERATIONS.md).
 HERE=$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" && pwd)
 . "$HERE/lib.sh"
+umask 077
 
 [ $# -eq 2 ] || die "사용법: sudo bash restore.sh <백업 폴더|latest> itoc_restore_<이름>"
 [[ $2 =~ ^itoc_restore_[a-z0-9_]+$ ]] || die "복원할 DB 이름은 itoc_restore_로 시작해야 합니다."
 FROM=$1 DB=$2
-[ "$FROM" != latest ] || FROM=$(find "$BACKUPS" -maxdepth 1 -type d -name '2*' | sort | tail -1)
+if [ "$FROM" = latest ]; then
+  FROM=$(newest '2*')
+  newer=$(newer_incomplete)
+  [ -z "$newer" ] || info "latest는 완전한 백업만 고릅니다. 더 새로운 일부 실패 백업이 있습니다: $newer"
+fi
 [ -f "$FROM/db.dump" ] || die "백업이 없습니다: $FROM"
-(cd "$FROM" && sha256sum --check --quiet --strict SHA256SUMS) || die "백업 파일이 손상되었습니다."
+(cd "$FROM" && sha256sum db.dump rows.tsv attachments.tar.zst | cmp -s - SHA256SUMS) || die "백업 파일이 손상되었습니다."
 
 if [ -n "$(db_owner "$DB")" ]; then
   [ "$DB" = itoc_restore_check ] || die "DB $DB 가 이미 있습니다. 다른 이름을 쓰세요."
@@ -21,10 +26,23 @@ create_prod_db "$DB"
 
 report=$BACKUPS/restore-$(date +%Y%m%d-%H%M%S).txt
 rows=$(psql_admin -d "$DB" -c "$ROW_COUNTS")
-files=$(psql_admin -d "$DB" -c 'select storage_key from attachments order by 1')
-listed=$(tar --zstd -tf "$FROM/attachments.tar.zst")
-missing=0
-for key in $files; do grep -qF "$key" <<<"$listed" || missing=$((missing + 1)); done
+manifest=$(mktemp)
+trap 'rm -f "$manifest"' EXIT
+psql_admin -d "$DB" -c "$ATTACHMENT_ROWS" >"$manifest"
+total=$(wc -l <"$manifest")
+# 백업할 때부터 잘못된 것으로 적힌 첨부와, 이번에 새로 찾은 것을 구분한다.
+known='' code=0
+[ ! -f "$FROM/$FAILED" ] || known=$(cat "$FROM/$FAILED")
+wrong=$(check_attachments "$FROM/attachments.tar.zst" "$manifest") || code=$?
+if [ "$code" = 2 ]; then
+  checked="첨부: 불일치 (묶음을 읽지 못함)"
+elif [ "$wrong" != "$known" ]; then
+  checked="첨부: 불일치 (DB ${total}개 중 $(grep -c . <<<"$wrong" || true)개가 잘못됨)"$'\n'$(show_failed - <<<"$wrong")
+elif [ -n "$known" ]; then
+  checked="첨부: 일부 실패한 백업. DB ${total}개 중 $(grep -c . <<<"$known")개는 백업할 때부터 잘못됨"$'\n'$(show_failed - <<<"$known")
+else
+  checked="첨부: DB ${total}개 경로·크기·SHA-256 일치"
+fi
 {
   echo "복원 시험 $(date '+%F %T %Z') · 백업 $(basename "$FROM") → $DB"
   if diff <(printf '%s\n' "$rows") "$FROM/rows.tsv"; then
@@ -32,11 +50,14 @@ for key in $files; do grep -qF "$key" <<<"$listed" || missing=$((missing + 1)); 
   else
     echo "행 수: 불일치"
   fi
-  echo "첨부: DB $(grep -c . <<<"$files" || true)개 중 $missing개가 백업에 없음"
+  echo "$checked"
 } | tee "$report"
 chmod 600 "$report"
 [ "$DB" != itoc_restore_check ] || psql_admin -c "DROP DATABASE $DB"
-if grep -q '불일치' "$report" || [ "$missing" != 0 ]; then die "복원 결과가 백업과 다릅니다: $report"; fi
+# 첨부만 다르면 실제 복구는 이어 간다. 여기서 멈추면 되돌린 DB에 옛 로그인과 끈 계정이 그대로 남는다. 맨 끝에서 실패로 알린다.
+if grep -q '^행 수: 불일치' "$report" || { [ "$DB" = itoc_restore_check ] && grep -q '^첨부: 불일치' "$report"; }; then
+  die "복원 결과가 백업과 다릅니다: $report"
+fi
 
 # 실제로 쓸 DB라면 백업한 뒤에 끊거나 바꾼 접근 권한이 되살아나지 않게 한다.
 if [ "$DB" != itoc_restore_check ]; then
@@ -71,4 +92,9 @@ SQL
     echo "지금 DB를 읽지 못해 꺼 둔 계정과 바뀐 확인코드를 옮기지 못했습니다. 켜기 전에 계정 관리와 비교할 기록을 확인하세요." | tee -a "$report"
   fi
 fi
-echo "✔ 복원 확인: $report"
+if grep -q '^첨부: 불일치' "$report"; then die "DB $DB 는 복원했지만 첨부가 DB와 다릅니다. 위의 첨부를 확인하세요: $report"; fi
+if [ -n "$known" ]; then
+  echo "⚠ DB는 복원 확인. 위의 첨부는 이 백업에 온전히 들어 있지 않습니다: $report"
+else
+  echo "✔ 복원 확인: $report"
+fi

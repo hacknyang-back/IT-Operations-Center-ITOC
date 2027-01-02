@@ -328,3 +328,42 @@ test('사용 중지된 관리 담당자는, 네트워크 장비의 다른 항목
     await setActive(true);
   }
 });
+
+test(
+  '네트워크 복귀 때 알림을 즉시 다시 연결하고 작성 중인 글을 보존한다',
+  LIVE,
+  async ({ browser }) => {
+    const page = await signIn(browser, 'agent02');
+    // 실제 EventSource의 종료를 유도한 뒤 브라우저의 online 신호를 보낸다.
+    await page.addInitScript(() => {
+      const connections: EventSource[] = [];
+      window.EventSource = class extends EventSource {
+        constructor(url: string | URL, options?: EventSourceInit) {
+          super(url, options);
+          connections.push(this);
+          this.addEventListener('ready', () => {
+            document.documentElement.dataset.liveCount = String(connections.length);
+          });
+        }
+      };
+      window.addEventListener('test-disconnect', () => {
+        const last = connections.at(-1);
+        last?.dispatchEvent(new Event('error'));
+        window.dispatchEvent(new Event('online'));
+        // 이미 끊긴 연결에서 뒤늦게 온 오류
+        last?.dispatchEvent(new Event('error'));
+        document.documentElement.dataset.retries = String(connections.length);
+      });
+    });
+    await page.goto('/tickets/new');
+    const html = page.locator('html');
+    await expect(html).toHaveAttribute('data-live-count', '1');
+    await page.getByLabel('제목').fill('연결이 바뀌는 동안 작성');
+    const session = page.waitForResponse((res) => res.url().endsWith('/api/auth/me') && res.ok());
+    await page.evaluate(() => window.dispatchEvent(new Event('test-disconnect')));
+    await expect(html).toHaveAttribute('data-retries', '2');
+    await expect(html).toHaveAttribute('data-live-count', '2');
+    await session;
+    await expect(page.getByLabel('제목')).toHaveValue('연결이 바뀌는 동안 작성');
+  },
+);

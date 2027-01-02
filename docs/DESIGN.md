@@ -674,7 +674,7 @@ employees(직원) ─requester─▶ tickets ◀─ticket_assets─▶ assets �
 | 서비스 | `itoc-api.service` (User=itoc, 127.0.0.1:3000, `Restart=on-failure`, `After=postgresql.service`). 보안 옵션은 `itoc-.service.d/sandbox.conf` 한 곳. 개발 API는 3001 |
 | 로그 | `journalctl -u itoc-api -f`, nginx `/var/log/nginx/itoc_*.log` |
 | HTTPS | `deploy/make-cert.sh`로 사내 CA(사설 IP 대역과 서버 이름으로 제한) + 서버 인증서 생성, CA를 Windows "신뢰할 수 있는 루트"에 설치하는 방법은 `docs/OPERATIONS.md` |
-| 백업 | `itoc-backup.timer` 매일 02:00: `pg_dump -Fc` + 첨부 tar.zst + 같은 스냅샷의 표별 행 수 + sha256 + 14일 보관 |
+| 백업 | `itoc-backup.timer` 매일 02:00: `pg_dump -Fc` + 첨부 tar.zst + 같은 스냅샷의 표별 행 수 + sha256 + 14일 보관. 첨부가 DB와 다르면 DB와 나머지를 `incomplete-<시각>`에 남기고 실패로 끝난다 |
 | 복원 시험 | `restore.sh latest itoc_restore_check` → 행 수·첨부 비교. `itoc_restore_*`가 아닌 DB에는 쓰지 않는다. 실제 복구용이면 로그인을 모두 끊고, 지금 꺼진 계정과 지금의 확인코드를 옮긴다 |
 | 헬스체크 | `GET /api/health` (DB 연결·버전·커밋). 공개 API라 디스크 여유·백업 시각은 `itoc doctor`에서만 보여 준다 |
 | 업그레이드·롤백 | `deploy/upgrade.sh`(백업 → 마이그레이션 → 링크 전환 → 실패 시 자동 롤백), `deploy/rollback.sh` |

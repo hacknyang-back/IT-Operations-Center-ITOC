@@ -119,7 +119,7 @@ export const locationLabel = sql<
 >`nullif(concat_ws(' ', ${locations.building}, ${locations.floor}, ${locations.room}), '')`;
 
 /** 자산에 연결된 IP → 서브넷 → VLAN. 자산 상세에서도 쓴다. */
-export const ipsOfAssets = (db: Db, assetIds: number[]) =>
+export const ipsOfAssets = (db: Pick<Db, 'select'>, assetIds: number[]) =>
   db
     .select({
       assetId: ipAddresses.assetId,
@@ -140,7 +140,11 @@ export const ipsOfAssets = (db: Db, assetIds: number[]) =>
     .where(inArray(ipAddresses.assetId, assetIds))
     .orderBy(ipAddresses.address);
 
-async function linkedAssets(db: Db, user: User, ticketId: number): Promise<TicketAsset[]> {
+async function linkedAssets(
+  db: Pick<Db, 'select'>,
+  user: User,
+  ticketId: number,
+): Promise<TicketAsset[]> {
   const rows = await db
     .select({
       id: assets.id,
@@ -187,7 +191,7 @@ async function linkedAssets(db: Db, user: User, ticketId: number): Promise<Ticke
   }));
 }
 
-export async function getTicket(db: Db, user: User, ticketId: number) {
+export async function getTicket(db: Pick<Db, 'select'>, user: User, ticketId: number) {
   const [ticket] = await db
     .select({
       ...listColumns,
@@ -296,7 +300,7 @@ export async function getTicket(db: Db, user: User, ticketId: number) {
       .leftJoin(users, eq(users.id, attachments.uploaderId))
       .where(eq(attachments.ticketId, ticketId))
       .orderBy(attachments.id),
-    feedback: await feedbackOf(db, ticketId),
+    feedback: await feedbackOf(db, ticketId, user, ticket.assigneeId),
     assets: await linkedAssets(db, user, ticketId),
     workLogs: (
       await db
@@ -324,8 +328,13 @@ export const transitionsFor = (actor: TicketActor, kind: TicketKind, status: Tic
   );
 
 /** 해결된 비슷한 건. 제안일 뿐이며 조회 범위는 목록과 같다. */
-export async function similarTickets(db: Db, user: User, ticketId: number) {
-  const { title, description } = await getTicket(db, user, ticketId);
+export async function similarTickets(db: Pick<Db, 'select'>, user: User, ticketId: number) {
+  const [source] = await db
+    .select({ title: tickets.title, description: tickets.description })
+    .from(tickets)
+    .where(and(eq(tickets.id, ticketId), visibleTickets(user)));
+  if (!source) throw new AppError('NOT_FOUND');
+  const { title, description } = source;
   const score = sql<number>`similarity(${tickets.title}, ${title}) * 2 + similarity(${tickets.description}, ${description})`;
   return db
     .select({
@@ -355,7 +364,7 @@ const countIf = (condition: SQL | undefined) => count(sql`(${condition}) OR NULL
  * 배정할 수 있는 사람과 지금 맡고 있는 건수. 보는 사람이 열 수 있는 요청만 센다.
  * 모두 세면 볼 수 없는 민감 요청이 누구에게 있고 언제 끝났는지 숫자로 드러난다.
  */
-export const listAgents = (db: Db, user: User) =>
+export const listAgents = (db: Pick<Db, 'select'>, user: User) =>
   db
     .select({
       id: users.id,

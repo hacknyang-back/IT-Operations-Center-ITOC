@@ -34,6 +34,8 @@ interface Stream extends Subscriber {
   end(): void;
   gather?: NodeJS.Timeout;
   mustCheck: boolean;
+  checking: boolean;
+  opened: boolean;
 }
 
 export function createLive(databaseUrl: string, log: FastifyBaseLogger) {
@@ -47,28 +49,38 @@ export function createLive(databaseUrl: string, log: FastifyBaseLogger) {
 
   /** 화면이 하나도 없으면 연결하지 않는다. 끊기면 화면도 모두 끊어, 다시 이을 때 전부 새로 읽게 한다. */
   function listen() {
-    listener ??= (async () => {
-      const client = new pg.Client({
-        connectionString: databaseUrl,
-        connectionTimeoutMillis: 3000,
-        keepAlive: true,
-      });
-      const lost = (err?: Error) => {
-        if (!closed) log.warn(err, '실시간 알림용 DB 연결이 끊어졌습니다.');
-        listener = undefined;
-        endAll();
-      };
-      client.once('error', (err) => {
-        lost(err);
-        // 이미 끊긴 연결의 뒤이은 오류로 프로세스가 죽지 않게 한다.
-        client.on('error', () => undefined);
-      });
-      client.on('notification', ({ payload = '' }) => announce(payload));
-      await client.connect();
-      await client.query(`LISTEN ${CHANNEL}`);
-      return client;
+    if (listener) return listener;
+    const client = new pg.Client({
+      connectionString: databaseUrl,
+      connectionTimeoutMillis: 3000,
+      keepAlive: true,
+    });
+    let ready = false;
+    const lost = (err?: Error) => {
+      // 오류와 end가 모두 올 수 있다. 이미 교체된 연결은 새 구독자를 끊지 않는다.
+      if (!ready || listener !== attempt || closed) return;
+      log.warn(err, '실시간 알림용 DB 연결이 끊어졌습니다.');
+      listener = undefined;
+      endAll();
+      if (err) void client.end().catch(() => undefined);
+    };
+    client.on('error', lost);
+    client.once('end', () => lost());
+    client.on('notification', ({ payload = '' }) => {
+      if (listener === attempt) announce(payload);
+    });
+    const attempt = (async () => {
+      try {
+        await client.connect();
+        await client.query(`LISTEN ${CHANNEL}`);
+        ready = true;
+        return client;
+      } catch (error) {
+        await client.end().catch(() => undefined);
+        throw error;
+      }
     })();
-    const attempt = listener;
+    listener = attempt;
     attempt.catch(() => {
       // 접속할 때마다 새로 시도하면 DB가 멈춘 동안 화면 수만큼 연결을 시도한다.
       setTimeout(() => {
@@ -84,27 +96,37 @@ export function createLive(databaseUrl: string, log: FastifyBaseLogger) {
       const guarded = s.guards(topic);
       if (!guarded && !s.wants(topic)) continue;
       s.mustCheck ||= guarded;
+      if (!s.opened) continue;
       s.gather ??= setTimeout(() => void flush(s), GATHER);
     }
   }
 
   async function flush(s: Stream) {
     s.gather = undefined;
-    // 확인하는 사이에 온 변경은 다음 묶음으로 넘어간다.
+    // 재검사 중에는 다음 묶음도 보내지 않는다. 권한 변경 신호가 앞질러질 수 있다.
+    if (s.checking) {
+      s.gather = setTimeout(() => void flush(s), GATHER);
+      return;
+    }
     const check = s.mustCheck;
     s.mustCheck = false;
     if (check && !(await alive(s))) return;
+    if (s.mustCheck || !streams.has(s)) return;
     s.send('event: change\ndata: {}\n\n');
   }
 
   async function alive(s: Stream) {
+    s.checking = true;
     const ok = await s.recheck().catch(() => false);
+    s.checking = false;
     if (!ok) s.end();
-    return ok;
+    return ok && streams.has(s);
   }
 
   const heartbeat = setInterval(() => {
-    for (const s of streams) void alive(s).then((ok) => ok && s.send(': 확인\n\n'));
+    for (const s of streams) {
+      if (s.opened && !s.checking) void alive(s).then((ok) => ok && s.send(': 확인\n\n'));
+    }
   }, HEARTBEAT);
   heartbeat.unref();
 
@@ -123,13 +145,15 @@ export function createLive(databaseUrl: string, log: FastifyBaseLogger) {
     const stream: Stream = {
       ...subscriber,
       mustCheck: false,
+      checking: false,
+      opened: false,
       send: (text) => {
         if (!reply.sent) return; // 아직 열지 않았다. 열리면 화면이 처음부터 새로 읽는다.
         // 받지 못하는 화면에 계속 쌓지 않는다. 끊으면 화면이 다시 이어 새로 읽는다.
         if (raw.writable && !raw.write(text) && raw.writableLength > 64 * 1024) stream.end();
       },
       end: () => {
-        streams.delete(stream);
+        if (!streams.delete(stream)) return;
         clearTimeout(stream.gather);
         // 아직 열지 않은 응답은 아래에서 BUSY로 답한다.
         if (reply.sent) raw.end();
@@ -140,7 +164,7 @@ export function createLive(databaseUrl: string, log: FastifyBaseLogger) {
     try {
       await listen();
     } catch {
-      streams.delete(stream);
+      stream.end();
       throw new AppError('BUSY');
     }
     // 연결을 기다리는 사이에 화면이 닫혔거나 로그아웃했을 수 있다.
@@ -148,6 +172,8 @@ export function createLive(databaseUrl: string, log: FastifyBaseLogger) {
       stream.end();
       throw new AppError('BUSY');
     }
+    stream.opened = true;
+    if (stream.mustCheck) stream.gather = setTimeout(() => void flush(stream), GATHER);
     reply.hijack();
     raw.on('close', stream.end);
     raw.on('error', stream.end);

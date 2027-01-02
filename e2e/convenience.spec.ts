@@ -164,6 +164,13 @@ test(
     await colleague.getByRole('link', { name: '주고받은 이력' }).click();
     await expect(colleague.getByText('어제 저녁에 재시작했습니다.')).toBeVisible();
 
+    // 주고받지도 맡지도 않은 담당자에게는 있다고도 없다고도 하지 않는다.
+    const third = await signIn(browser, 'agent03');
+    await openTicket(third, ticketNo);
+    const seen = panel(third, '동료에게 묻기');
+    await expect(seen.getByText('내가 볼 수 있는 내용이 없습니다.')).toBeVisible();
+    await expect(seen.getByRole('article')).toHaveCount(0);
+
     const body = await employee.evaluate(
       async (no) => (await fetch(`/api/intake/tickets/${no}`)).text(),
       ticketNo,

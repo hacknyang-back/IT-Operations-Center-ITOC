@@ -13,7 +13,7 @@ import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AssetStatusBadge } from '@/components/asset-badge';
 import { EmptyState } from '@/components/empty-state';
-import { FilterSelect, useRowKeys } from '@/components/filters';
+import { FilterSelect, ListSearch, useRowKeys } from '@/components/filters';
 import { Field, FormError } from '@/components/form';
 import { ImportDialog } from '@/components/import-dialog';
 import { Pager } from '@/components/pager';
@@ -76,15 +76,10 @@ function Assets() {
             set({ q: q || undefined });
           }}
         >
-          <Field
-            key={filter.q ?? ''}
+          <ListSearch
             label={t('search', { ns: 'tickets' })}
-            name="q"
-            type="search"
-            defaultValue={filter.q}
-            placeholder={t('assets.searchHint')}
-            maxLength={100}
-            className="col-span-2"
+            query={filter.q}
+            hint={t('assets.searchHint')}
           />
           <FilterSelect
             label={t('assets.type')}

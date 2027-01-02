@@ -15,6 +15,7 @@ import {
   updateAssetRequest,
 } from '@itoc/shared';
 import { z } from 'zod';
+import { readSnapshot } from '../../db/client.ts';
 import { writeAudit } from '../../lib/audit.ts';
 import { csvReply, IMPORT_BODY_LIMIT } from '../../lib/csv-reply.ts';
 import { requireSession } from '../../plugins/auth.ts';
@@ -33,15 +34,16 @@ export const assetRoutes: FastifyPluginAsyncZod = async (app) => {
       config: read,
       schema: { querystring: assetListQuery, response: { 200: listOf(assetListItem) } },
     },
-    async (req) => service.listAssets(db, req.query),
+    async (req) => readSnapshot(db, (tx) => service.listAssets(tx, req.query)),
   );
   app.get(
     '/assets/export',
     { config: read, schema: { querystring: assetFilter } },
     async (req, reply) => {
       const csv = await service.exportAssets(db, req.query, requireSession(req).user.locale);
-      await writeAudit(db, req, { action: 'ASSET_EXPORT', after: req.query });
-      return csvReply(reply, 'assets', csv);
+      return csvReply(reply, 'assets', csv, () =>
+        writeAudit(db, req, { action: 'ASSET_EXPORT', after: req.query }),
+      );
     },
   );
   app.post(

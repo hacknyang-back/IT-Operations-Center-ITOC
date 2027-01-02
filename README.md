@@ -2,7 +2,7 @@
 
 **요청과 자산 기록을 연결해 장애 처리 과정을 추적합니다.**
 
-[다운로드 v1.3.0](https://github.com/hacknyang-back/IT-Operations-Center-ITOC/releases/tag/v1.3.0)　·　Ubuntu · Windows clients　·　[English](README.en.md)
+[다운로드 v1.4.0](https://github.com/hacknyang-back/IT-Operations-Center-ITOC/releases/tag/v1.4.0)　·　Ubuntu · Windows clients　·　[English](README.en.md)
 
 **빠른 시작**　Ubuntu에서 소스를 풀고 scripts/release/build.sh로 패키지를 만든 뒤 deploy/install.sh 안내를 따릅니다.
 
@@ -13,23 +13,22 @@
 <details>
 <summary><strong>설치 파일과 SHA-256</strong></summary>
 
-#### [v1.3.0](https://github.com/hacknyang-back/IT-Operations-Center-ITOC/releases/tag/v1.3.0) · 2026-12-28 UTC
+#### [v1.4.0](https://github.com/hacknyang-back/IT-Operations-Center-ITOC/releases/tag/v1.4.0) · 2027-01-03
 
-- [itoc-1.3.0-source.tar.gz](https://github.com/hacknyang-back/IT-Operations-Center-ITOC/releases/download/v1.3.0/itoc-1.3.0-source.tar.gz)  
-  SHA-256 `eebaf790365f70d5354ea79a596b153bb20ca703f0adc0714fc93d4d99e614b7`
+- [itoc-1.4.0-source.tar.gz](https://github.com/hacknyang-back/IT-Operations-Center-ITOC/releases/download/v1.4.0/itoc-1.4.0-source.tar.gz)
 
-[SHA256SUMS](https://github.com/hacknyang-back/IT-Operations-Center-ITOC/releases/download/v1.3.0/SHA256SUMS)
+[SHA256SUMS](https://github.com/hacknyang-back/IT-Operations-Center-ITOC/releases/download/v1.4.0/SHA256SUMS)
 
-실행 전 받은 파일의 SHA-256을 위 값과 대조하세요.
+실행 전 받은 파일을 SHA256SUMS와 대조하세요(`sha256sum -c SHA256SUMS`).
 
 </details>
 
 <details>
 <summary><strong>검증 결과와 한계 · 개발 기록</strong></summary>
 
-PostgreSQL 단위·API 시험 413건 통과. 1.3.0 발행 검토에서는 새 서버 설치와 부하 시험을 다시 하지 않았습니다.
+PostgreSQL 단위·API 시험 420건, 브라우저 시험 53건 통과. 1.4.0에서는 실제 서버 업그레이드, 보안 점검 15개 분야, 부하 시험을 다시 하지 않았습니다.
 
-[설치·사용](https://github.com/hacknyang-back/IT-Operations-Center-ITOC/blob/d269e2b1887770c48127935eac38e5d4b0e34155/README.md) · [검증](https://github.com/hacknyang-back/IT-Operations-Center-ITOC/blob/d269e2b1887770c48127935eac38e5d4b0e34155/VERIFICATION.md) · [개발 기록](https://github.com/hacknyang-back/IT-Operations-Center-ITOC/blob/d269e2b1887770c48127935eac38e5d4b0e34155/CHANGELOG.md) · [계획·남은 검증](https://github.com/hacknyang-back/IT-Operations-Center-ITOC/blob/d269e2b1887770c48127935eac38e5d4b0e34155/docs/TO_VERIFY.md)
+[설치·사용](https://github.com/hacknyang-back/IT-Operations-Center-ITOC/blob/v1.4.0/README.md) · [검증](https://github.com/hacknyang-back/IT-Operations-Center-ITOC/blob/v1.4.0/VERIFICATION.md) · [개발 기록](https://github.com/hacknyang-back/IT-Operations-Center-ITOC/blob/v1.4.0/CHANGELOG.md) · [계획·남은 검증](https://github.com/hacknyang-back/IT-Operations-Center-ITOC/blob/v1.4.0/docs/TO_VERIFY.md)
 
 </details>
 
@@ -45,7 +44,7 @@ PostgreSQL 단위·API 시험 413건 통과. 1.3.0 발행 검토에서는 새 �
   <p><em>A self-hosted IT operations center for a 200-person company: login-free help requests for employees,<br>
   and one workspace for tickets, assets, IP addresses and reports for the IT team.</em></p>
   <p>
-    <a href="https://github.com/hacknyang-back/IT-Operations-Center-ITOC/releases/tag/v1.3.0"><img src="https://img.shields.io/badge/version-1.3.0-5B5FEF" alt="버전 1.3.0"></a>
+    <a href="https://github.com/hacknyang-back/IT-Operations-Center-ITOC/releases/tag/v1.4.0"><img src="https://img.shields.io/badge/version-1.4.0-5B5FEF" alt="버전 1.4.0"></a>
     <img src="https://img.shields.io/badge/Ubuntu-22.04_LTS-E95420?logo=ubuntu&logoColor=white" alt="Ubuntu 22.04 LTS">
     <img src="https://img.shields.io/badge/Node.js-26-5FA04E?logo=nodedotjs&logoColor=white" alt="Node.js 26">
     <img src="https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black" alt="React 19">
@@ -196,13 +195,13 @@ docs              설계·운영·학습 문서
 
 ```bash
 sudo apt update && sudo apt install -y git
-git clone --branch v1.3.0 https://github.com/hacknyang-back/IT-Operations-Center-ITOC.git ~/itoc
+git clone --branch v1.4.0 https://github.com/hacknyang-back/IT-Operations-Center-ITOC.git ~/itoc
 cd ~/itoc
 sudo bash scripts/setup-dev.sh                 # Node.js, PostgreSQL, nginx 등 준비. 방화벽(ufw)을 켠다
 pnpm install
 pnpm exec playwright install chromium          # PDF 보고서용
-scripts/release/build.sh                       # dist/itoc-1.3.0.tar.gz 생성
-sudo bash deploy/install.sh dist/itoc-1.3.0.tar.gz   # 예시 데이터로 시작. 빈 상태는 끝에 --empty
+scripts/release/build.sh                       # dist/itoc-1.4.0.tar.gz 생성
+sudo bash deploy/install.sh dist/itoc-1.4.0.tar.gz   # 예시 데이터로 시작. 빈 상태는 끝에 --empty
 ```
 
 설치가 끝나면 `https://<서버 IP>`로 접속합니다. 처음 로그인할 아이디는 `admin`이고, 비밀번호는 설치할 때 무작위로 만들어집니다.
@@ -247,9 +246,9 @@ Claude CLI로 이어서 개발하기: `cd ~/itoc && claude`를 실행하고 "PRO
 
 | 검사 | 판정 | 확인한 코드 |
 |---|---|---|
-| 타입 검사, 단위·API 테스트 413개, 브라우저 시험 51개(두 사람이 동시에 쓰는 시험 포함) | PASS | v1.3.0 (2026-12-29) |
-| 설치·업그레이드·롤백·백업·복원 예행(임시 환경) | PASS | v1.3.0 (2026-12-29) |
-| 전체 화면 감사(접근성·폭·언어) | PASS | v1.3.0 (2026-12-29) |
+| 타입 검사, 단위·API 테스트 420개, 브라우저 시험 53개(두 사람이 동시에 쓰는 시험 포함) | PASS | v1.4.0 (2027-01-03) |
+| 설치·업그레이드·롤백·백업·복원 예행(임시 환경) | PASS | v1.4.0 (2027-01-03) |
+| 전체 화면 감사(접근성·폭·언어) | PASS | v1.3.0 (2026-12-29). v1.4.0은 바뀐 화면 다섯 곳만 |
 | 동시 사용자 부하 시험: 10명 10분 | PASS | v1.2.0 (2026-12-25) |
 | 동시 사용자 부하 시험: 30명 5분 | PASS | v1.1.0 (2026-12-23) |
 | 보안 점검 15개 분야 중 10개(정적 분석, 패키지, 비밀정보, ZAP, 권한, 입력, 세션 등) | PASS | v1.3.0 (2026-12-29) |
@@ -263,7 +262,7 @@ AI 보안의 점검 프로그램과 문지기는 우분투와 Windows Server 202
 
 ## 다운로드와 라이선스
 
-- **받기**: [v1.3.0 Release](https://github.com/hacknyang-back/IT-Operations-Center-ITOC/releases/tag/v1.3.0) — 소스 묶음과 SHA-256 체크섬. 설치는 위의 `git clone` 방법을 씁니다.
+- **받기**: [v1.4.0 Release](https://github.com/hacknyang-back/IT-Operations-Center-ITOC/releases/tag/v1.4.0) — 소스 묶음과 SHA-256 체크섬. 설치는 위의 `git clone` 방법을 씁니다.
 - **라이선스**: [Apache License 2.0](LICENSE). 포함된 공통 디자인과 글꼴의 라이선스는 [NOTICE](NOTICE)에 있습니다.
 - **저작권**: Copyright 2026 HackNyang
 

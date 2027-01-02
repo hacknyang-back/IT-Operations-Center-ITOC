@@ -1,6 +1,7 @@
 import type { AddressInfo } from 'node:net';
 import { eq } from 'drizzle-orm';
-import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import pg from 'pg';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { categories, requesterSessionTickets, users } from '../src/db/schema.ts';
 import { rememberTicket } from '../src/modules/intake/access.ts';
 import { insertRequest } from '../src/modules/tickets/service.ts';
@@ -216,4 +217,32 @@ it('서버를 끝낼 때 열린 연결 때문에 기다리지 않는다', async 
   await second.close();
   expect(Date.now() - started).toBeLessThan(3000);
   await res.text();
+});
+
+it('LISTEN이 오류 없이 끝나도 기존 응답을 닫고 다시 연결하면 다음 변경을 한 번 받는다', async () => {
+  const second = buildTestApp();
+  const headers = await sessionHeaders(app.db, (await createUser(app.db)).id);
+  await second.listen({ host: '127.0.0.1', port: 0 });
+  const saved = base;
+  const queries = vi.spyOn(pg.Client.prototype, 'query');
+  try {
+    base = `http://127.0.0.1:${(second.server.address() as AddressInfo).port}`;
+    const stream = await listen('/events', headers);
+    expect(stream.status).toBe(200);
+    const index = queries.mock.calls.findIndex((args) => String(args[0]) === 'LISTEN itoc_changes');
+    const client = queries.mock.contexts[index];
+    if (!(client instanceof pg.Client)) throw new Error('LISTEN 연결 없음');
+    await client.end();
+    await until(() => stream.done, '끊어진 연결을 계속 사용합니다.');
+    const again = await listen('/events', headers);
+    expect(again.status).toBe(200);
+    await newTicket();
+    await until(() => changes(again) > 0, '재연결 후 신호가 없습니다.');
+    await quiet();
+    expect(changes(again)).toBe(1);
+  } finally {
+    queries.mockRestore();
+    base = saved;
+    await second.close();
+  }
 });

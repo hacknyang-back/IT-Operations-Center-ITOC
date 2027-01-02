@@ -52,11 +52,13 @@ mode=$(stat -c '%a %U' "$VAR/attachments")
 if [ "$mode" = "750 itoc" ]; then ok "첨부 폴더 권한"; else ng "첨부 폴더 권한: $mode (750 itoc이어야 함)"; fi
 if [ -z "$(find "$ETC" -type f \( -name '*.env' -o -name '*.key' \) -perm /077)" ]; then ok "비밀 파일은 root만 읽음"; else ng "비밀 파일 권한이 느슨함: $ETC"; fi
 
-if systemctl is-failed --quiet itoc-backup; then ng "마지막 백업이 실패함: journalctl -u itoc-backup -n 30"; fi
-last=$(find "$BACKUPS" -maxdepth 1 -type d -name '2*' | sort | tail -1)
-if [ -z "$last" ]; then ng "백업이 없음"; else
+incomplete=$(newer_incomplete)
+if [ -n "$incomplete" ]; then ng "마지막 백업이 일부 실패함(첨부 $(wc -l <"$incomplete/$FAILED")개): $incomplete/$FAILED"
+elif systemctl is-failed --quiet itoc-backup; then ng "마지막 백업이 실패함: journalctl -u itoc-backup -n 30"; fi
+last=$(newest '2*')
+if [ -z "$last" ]; then ng "완전한 백업이 없음"; else
   hours=$((($(date +%s) - $(stat -c %Y "$last")) / 3600))
-  text="마지막 백업 $(basename "$last") (${hours}시간 전, $(du -sh "$last" | cut -f1))"
+  text="마지막 완전한 백업 $(basename "$last") (${hours}시간 전, $(du -sh "$last" | cut -f1))"
   if [ "$hours" -le 26 ]; then ok "$text"; else ng "$text"; fi
   if [ -z "$(find "$last" -type f -perm /077)" ]; then ok "백업 파일은 root만 읽음"; else ng "백업 파일 권한"; fi
 fi

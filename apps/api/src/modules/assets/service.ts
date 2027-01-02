@@ -16,7 +16,7 @@ import {
   type updateAssetRequest,
   WARRANTY_SOON_DAYS,
 } from '@itoc/shared';
-import { and, asc, count, desc, eq, ilike, isNull, ne, or, type SQL, sql } from 'drizzle-orm';
+import { and, asc, count, desc, eq, gt, ilike, isNull, ne, or, type SQL, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import type { FastifyRequest } from 'fastify';
 import type { z } from 'zod';
@@ -31,7 +31,7 @@ import {
   users,
 } from '../../db/schema.ts';
 import { writeAudit } from '../../lib/audit.ts';
-import { toCsv } from '../../lib/csv.ts';
+import { ledgerCsv } from '../../lib/export.ts';
 import { AppError } from '../../lib/errors.ts';
 import { changesOf, diff } from '../../lib/history.ts';
 import { isDay, readLabel, readTable, runImport, startImport } from '../directory/import.ts';
@@ -102,7 +102,7 @@ const selectAssets = (db: Pick<Db, 'select'>) =>
     .leftJoin(locations, eq(locations.id, assets.locationId))
     .$dynamic();
 
-export async function listAssets(db: Db, query: AssetListQuery) {
+export async function listAssets(db: Pick<Db, 'select'>, query: AssetListQuery) {
   const where = assetConditions(query);
   const [total] = await db
     .select({ n: count() })
@@ -436,10 +436,21 @@ const CSV_COLUMNS = [
 
 export async function exportAssets(db: Db, filter: AssetFilter, locale: Locale) {
   const label = LABELS[locale];
-  const rows = await selectAssets(db).where(assetConditions(filter)).orderBy(assets.assetTag);
-  return toCsv([
+  return ledgerCsv(
+    db,
     CSV_COLUMNS.map((c) => label.assetColumn[c]),
-    ...rows.map((r) => [
+    (tx, after, limit) =>
+      selectAssets(tx)
+        .where(
+          and(
+            assetConditions(filter),
+            after === undefined ? undefined : gt(assets.assetTag, after),
+          ),
+        )
+        .orderBy(assets.assetTag)
+        .limit(limit),
+    (r) => r.assetTag,
+    (r) => [
       r.assetTag,
       label.assetType[r.type],
       r.manufacturer,
@@ -456,8 +467,8 @@ export async function exportAssets(db: Db, filter: AssetFilter, locale: Locale) 
       r.acquiredOn,
       r.warrantyUntil,
       r.notes,
-    ]),
-  ]);
+    ],
+  );
 }
 
 const MAX_LENGTH = {

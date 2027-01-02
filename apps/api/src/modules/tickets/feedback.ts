@@ -38,14 +38,27 @@ const columns = {
   answeredAt: ticketFeedback.answeredAt,
 };
 
-/** 부르는 쪽이 요청을 볼 수 있는지 먼저 확인한다. */
-export const feedbackOf = (db: Db, ticketId: number) =>
+const participants = (id: number) =>
+  or(eq(ticketFeedback.askedBy, id), eq(ticketFeedback.askedTo, id));
+
+/** 재배정된 담당자는 도착한 답을 이어서 처리해야 한다. 그 밖의 담당자는 자기 대화만 본다. */
+export const feedbackOf = (
+  db: Pick<Db, 'select'>,
+  ticketId: number,
+  user: User,
+  assigneeId: number | null,
+) =>
   db
     .select(columns)
     .from(ticketFeedback)
     .innerJoin(asker, eq(asker.id, ticketFeedback.askedBy))
     .innerJoin(answerer, eq(answerer.id, ticketFeedback.askedTo))
-    .where(eq(ticketFeedback.ticketId, ticketId))
+    .where(
+      and(
+        eq(ticketFeedback.ticketId, ticketId),
+        user.role === 'AGENT' && assigneeId !== user.id ? participants(user.id) : undefined,
+      ),
+    )
     .orderBy(ticketFeedback.id);
 
 export function ask(
@@ -139,7 +152,7 @@ export function withdraw(db: Db, req: FastifyRequest, user: User, feedbackId: nu
  * 담당자는 자기가 주고받은 것만 본다. 팀장·관리자는 답한 사람을 골라 남의 것도 본다.
  */
 export function feedbackConditions(user: User, f: FeedbackFilter) {
-  const mine = or(eq(ticketFeedback.askedBy, user.id), eq(ticketFeedback.askedTo, user.id));
+  const mine = participants(user.id);
   const answered = f.answeredBy !== undefined || f.answeredFrom || f.answeredTo;
   return and(
     visibleTickets(user),

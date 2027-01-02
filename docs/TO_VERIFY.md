@@ -1,17 +1,19 @@
 # 사람이 직접 확인할 것
 
-자동 시험으로 확인하지 못했거나, 실제 서버와 사람 손이 있어야 하는 것만 모았다. 2027년 2~3월 실사용 시험 때 위에서부터 확인한다. 기준 버전은 v1.3.0이다.
+자동 시험으로 확인하지 못했거나, 실제 서버와 사람 손이 있어야 하는 것만 모았다. 2027년 2~3월 실사용 시험 때 위에서부터 확인한다. 기준 버전은 v1.4.0이다.
 확인하면 칸에 `x`와 날짜를 적고, 결과는 [VERIFICATION.md](../VERIFICATION.md)에 남긴다. 자동 시험 결과도 거기에 있다.
 
 ## 1. 서버에 올리기
 
-- [ ] **운영 서버를 v1.3.0으로 바로 올리기.** DB에는 테이블과 빈 칸이 추가되고 지우는 것은 없다. nginx 설정도 함께 바뀐다. v1.2.1의 자료로 올리고 되돌리는 예행은 임시 환경에서 통과했다.
+- [ ] **운영 서버를 v1.4.0으로 바로 올리기.** DB에는 테이블과 빈 칸, 인덱스가 추가되고 지우는 것은 없다. nginx 설정도 함께 바뀐다. v1.2.1의 자료로 올리고 되돌리는 예행은 임시 환경에서 통과했다.
   ```bash
-  cd ~/itoc && git fetch --tags && git checkout v1.3.0 && pnpm install && scripts/release/build.sh
-  sudo bash deploy/upgrade.sh dist/itoc-1.3.0.tar.gz
+  cd ~/itoc && git fetch --tags && git checkout v1.4.0 && pnpm install && scripts/release/build.sh
+  sudo bash deploy/upgrade.sh dist/itoc-1.4.0.tar.gz
+  sudo systemctl start itoc-backup   # 새 스크립트로 첨부까지 확인한다
   sudo itoc doctor
   ```
-  기대 결과: `doctor`에 실패가 없고, 화면 아래 버전이 1.3.0이다. 실패하면 이전 버전으로 자동으로 돌아간다.
+  기대 결과: `doctor`에 실패가 없고, 화면 아래 버전이 1.4.0이다. 실패하면 이전 버전으로 자동으로 돌아간다.
+- [ ] 백업이 systemd 서비스로도 첨부를 확인하는지 보기. `sudo journalctl -u itoc-backup -n 20`에 오류가 없고 `/var/backups/itoc/<시각>`이 새로 생긴다. 예행에서는 systemd의 보안 제한 없이 같은 스크립트를 돌렸다.
 - [ ] 올리기 전에 열어 둔 화면은 직원 접수 화면까지 모두 새로고침하기. 하지 않으면 직원 접수, 확인코드 재발급, 알림 "모두 읽음", 부서 이름 바꾸기가 오류로 거부된다.
 - [ ] 임시 비밀번호를 받고 아직 한 번도 로그인하지 않은 계정은 계정 관리에서 임시 비밀번호를 다시 만들기. 전에 나눠 준 것에는 기한이 없다.
 - [ ] 새 Ubuntu 22.04 서버에 [README](../README.md#빠른-설치) 순서대로 처음부터 설치하기. 예행은 임시 폴더에서 했고 방화벽·서비스 등록 같은 root 전용 명령은 흉내만 냈다.

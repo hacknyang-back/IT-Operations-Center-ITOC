@@ -53,7 +53,7 @@ SHIM
 cat >"$W/shim/tar" <<SHIM
 #!/usr/bin/env bash
 $(command -v tar) "\$@" || exit
-case "\$*" in *attachments.tar.zst\ attachments) [ ! -e $W/tar-exit ] || exit "\$(cat $W/tar-exit)" ;; esac
+case "\$*" in *attachments.tar.zst\ --no-recursion*) [ ! -e $W/tar-exit ] || exit "\$(cat $W/tar-exit)" ;; esac
 SHIM
 cat >"$W/shim/df" <<SHIM
 #!/usr/bin/env bash
@@ -150,14 +150,89 @@ say "롤백"
 bash "$ITOC_PREFIX/opt/itoc/current/deploy/rollback.sh"
 [ "$(current)" = "$first" ]
 
-say "복원: 첨부 파일이 빠진 백업을 찾아낸다"
 restore=$ITOC_PREFIX/opt/itoc/current/deploy/restore.sh
-sql -d itoc -c "insert into attachments (ticket_id, original_name, storage_key, mime_type, size_bytes, sha256) select min(id), 'a.txt', 'ab-rehearse', 'text/plain', 1, 'x' from tickets"
-systemctl start itoc-backup
-refused bash "$restore" latest itoc_restore_check
-mkdir "$ITOC_PREFIX/var/lib/itoc/attachments/ab" && echo a >"$ITOC_PREFIX/var/lib/itoc/attachments/ab/ab-rehearse"
+store=$ITOC_PREFIX/var/backups/itoc files=$ITOC_PREFIX/var/lib/itoc/attachments
+# DB와 파일에 첨부를 함께 넣는다.
+attach() {
+  mkdir -p "$files/${1:0:2}" && echo "$2" >"$files/${1:0:2}/$1"
+  sql -d itoc -c "insert into attachments (ticket_id, original_name, storage_key, mime_type, size_bytes, sha256) select min(id), 'a.txt', '$1', 'text/plain', $(stat -c %s "$files/${1:0:2}/$1"), '$(sha256sum <"$files/${1:0:2}/$1" | cut -d' ' -f1)' from tickets"
+}
+count() { find "$store" -mindepth 1 -maxdepth 1 -type d -name "$1" | wc -l; }
+newest() { find "$store" -mindepth 1 -maxdepth 1 -type d -name "$1" | sort | tail -1; }
+# 백업이 3으로 끝나고, 완전한 백업은 늘지 않고, 표준 입력에 적은 첨부만 까닭과 함께 적혀야 한다.
+partly() {
+  local code=0 whole
+  whole=$(count '2*')
+  sleep 1
+  systemctl start itoc-backup || code=$?
+  [ "$code" = 3 ] && [ "$(count '2*')" = "$whole" ]
+  diff <(cut -f2,3 "$(newest 'incomplete-*')/attachments-failed.tsv") -
+}
+
+say "백업 1/5: 모두 정상"
+attach ab-rehearse a
+attach cd-good good
+chmod 2710 "$files/ab" # 저절로 생기는 폴더와 구별되는 권한. 되살린 뒤에도 같아야 한다.
+ab_mode=2710
 sleep 1 && systemctl start itoc-backup
+[ "$(count 'incomplete-*')" = 0 ] && [ ! -e "$(newest '2*')/attachments-failed.tsv" ]
 bash "$restore" latest itoc_restore_check
+
+say "백업 2/5: 첨부가 없어도 DB와 나머지 첨부는 남고, 완전한 백업으로 보이지 않는다"
+mv "$files/ab/ab-rehearse" "$W/kept"
+partly <<<$'ab-rehearse\t없음'
+bad=$(newest 'incomplete-*')
+[ "$(tar --zstd -xOf "$bad/attachments.tar.zst" attachments/cd/cd-good)" = good ]
+bash "$restore" "$bad" itoc_restore_check | tee "$W/restore.txt"
+grep -q '^행 수: 일치' "$W/restore.txt" && grep -q 'ab-rehearse): 없음' "$W/restore.txt" && ! grep -q '✔' "$W/restore.txt"
+bash "$restore" latest itoc_restore_check | tee "$W/restore.txt" # latest는 완전한 백업을 고르고, 더 새로운 것이 있다고 알린다.
+grep -qF "$bad" "$W/restore.txt" && grep -qF "백업 $(basename "$(newest '2*')") " "$W/restore.txt"
+(bash "$ITOC_PREFIX/opt/itoc/current/deploy/itoc" doctor || true) >"$W/doctor.txt" 2>&1
+grep -F '마지막 백업이 일부 실패함(첨부 1개)' "$W/doctor.txt"
+
+say "백업 3/5: 빈 첨부"
+: >"$files/ab/ab-rehearse"
+partly <<<$'ab-rehearse\t비었음'
+
+say "백업 4/5: 크기는 같고 내용이 다른 첨부. 잘못된 것이 여럿이면 모두 적는다"
+echo b >"$files/ab/ab-rehearse"
+partly <<<$'ab-rehearse\t내용이 다름'
+mv "$files/cd/cd-good" "$W/good"
+partly <<<$'ab-rehearse\t내용이 다름\ncd-good\t없음'
+mv "$W/good" "$files/cd/cd-good"
+
+say "보관 정리: 일부 실패가 이어져도 마지막 완전한 백업은 지우지 않는다"
+whole=$(count '2*')
+find "$store" -mindepth 1 -maxdepth 1 -type d -exec touch -d '20 days ago' {} +
+partly <<<$'ab-rehearse\t내용이 다름'
+[ "$(count '2*')" = "$whole" ] && [ "$(count 'incomplete-*')" = 1 ]
+
+say "업그레이드: 일부 실패한 백업이면 멈추고, 사람이 확인한 목록과 같을 때만 진행하고 기록한다"
+variant ddddddd
+refused bash deploy/upgrade.sh "$W/variant/out/ddddddd.tar.gz"
+seen=$(basename "$(newest 'incomplete-*')")
+refused bash deploy/upgrade.sh "$W/variant/out/ddddddd.tar.gz" --accept-incomplete incomplete-20200101-000000
+: >"$files/ab/ab-rehearse"
+sleep 1 && refused bash deploy/upgrade.sh "$W/variant/out/ddddddd.tar.gz" --accept-incomplete "$seen" # 확인한 뒤에 달라졌다
+[ "$(current)" = "$first" ] && [ ! -e "$store/accepted-incomplete.log" ]
+echo b >"$files/ab/ab-rehearse"
+sleep 1 && bash deploy/upgrade.sh "$W/variant/out/ddddddd.tar.gz" --accept-incomplete "$seen"
+[ "$(current)" = ddddddd ] && [ "$(stat -c %a "$store/accepted-incomplete.log")" = 600 ]
+grep -q "$first → ddddddd" "$store/accepted-incomplete.log" && grep -q 'ab-rehearse): 내용이 다름' "$store/accepted-incomplete.log"
+bash "$ITOC_PREFIX/opt/itoc/current/deploy/rollback.sh"
+[ "$(current)" = "$first" ]
+
+say "백업 5/5: 관계없는 파일이 있어도 완전한 백업이 되고, 그 파일은 담지 않는다"
+# docs/OPERATIONS.md의 '백업이 일부 실패했을 때': 폴더째 사라진 첨부를 마지막 완전한 백업에서 되살려도 서비스 그룹이 쓸 수 있다.
+mv "$files/ab" "$W/broken-ab"
+tar -C "$ITOC_PREFIX/var/lib/itoc" --zstd -xpf "$(newest '2*')/attachments.tar.zst" --no-recursion attachments attachments/ab attachments/ab/ab-rehearse
+cmp "$W/kept" "$files/ab/ab-rehearse" && [ "$(stat -c %a "$files/ab")" = "$ab_mode" ]
+touch "$files/.note.swp" "$files/ab/메모 1.txt" && mkdir "$files/lost+found" && mkfifo "$files/ab/pipe" && ln -s /etc/passwd "$files/ab/ab-link"
+sleep 1 && systemctl start itoc-backup
+[ "$(tar --zstd -tf "$(newest '2*')/attachments.tar.zst" | sort | xargs)" = 'attachments/ attachments/ab/ attachments/ab/ab-rehearse attachments/cd/ attachments/cd/cd-good' ]
+[ "$(count '2*')" = 1 ] # 새로 완전한 백업을 만들었으므로 오래된 것을 지웠다.
+bash "$restore" latest itoc_restore_check
+find "$files" \( -name .note.swp -o -name '메모 1.txt' -o -name lost+found -o -name pipe -o -name ab-link \) -delete
 
 say "백업: 담는 동안 첨부가 늘어도 성공하고, tar 오류나 디스크 부족이면 남기지 않는다"
 backups() { find "$ITOC_PREFIX/var/backups/itoc" -mindepth 1 -maxdepth 1 -type d | wc -l; }
@@ -174,6 +249,15 @@ rm "$W/disk-full"
 say "복원: 손상·불일치를 찾아내고, 운영 DB 이름은 거부한다"
 refused bash "$restore" latest itoc
 last=$(ls -d "$ITOC_PREFIX"/var/backups/itoc/2* | tail -1)
+cp -r "$last" "$W/bad-content"
+mkdir -p "$W/wrong/attachments/ab"
+echo b >"$W/wrong/attachments/ab/ab-rehearse"
+tar -C "$W/wrong" --zstd -cf "$W/bad-content/attachments.tar.zst" attachments
+(cd "$W/bad-content" && sha256sum db.dump rows.tsv attachments.tar.zst >SHA256SUMS)
+refused bash "$restore" "$W/bad-content" itoc_restore_check
+# 첨부가 잘못된 옛 백업으로 실제 복구를 해도 DB는 쓸 수 있게 남고(로그인은 끊는다), 실패로 끝난다.
+refused bash "$restore" "$W/bad-content" itoc_restore_old | tee "$W/restore.txt"
+grep -q '모두 끊음' "$W/restore.txt" && sql -c 'DROP DATABASE itoc_restore_old'
 cp -r "$last" "$W/tampered"
 sed -i 's/^public.users\t.*/public.users\t999/' "$W/tampered/rows.tsv"
 refused bash "$restore" "$W/tampered" itoc_restore_check # 해시 불일치

@@ -20,6 +20,7 @@ import {
   vlanFields,
 } from '@itoc/shared';
 import { z } from 'zod';
+import { readSnapshot } from '../../db/client.ts';
 import { writeAudit } from '../../lib/audit.ts';
 import { csvReply } from '../../lib/csv-reply.ts';
 import { requireSession } from '../../plugins/auth.ts';
@@ -93,15 +94,16 @@ export const networkRoutes: FastifyPluginAsyncZod = async (app) => {
   app.get(
     '/ips',
     { config: read, schema: { querystring: ipListQuery, response: { 200: listOf(ipListItem) } } },
-    async (req) => service.listIps(db, req.query),
+    async (req) => readSnapshot(db, (tx) => service.listIps(tx, req.query)),
   );
   app.get(
     '/ips/export',
     { config: read, schema: { querystring: ipFilter } },
     async (req, reply) => {
       const csv = await service.exportIps(db, req.query, requireSession(req).user.locale);
-      await writeAudit(db, req, { action: 'IP_EXPORT', after: req.query });
-      return csvReply(reply, 'ips', csv);
+      return csvReply(reply, 'ips', csv, () =>
+        writeAudit(db, req, { action: 'IP_EXPORT', after: req.query }),
+      );
     },
   );
   app.get(
