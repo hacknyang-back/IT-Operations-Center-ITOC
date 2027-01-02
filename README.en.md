@@ -26,7 +26,7 @@ Before launch, check your file against SHA256SUMS (`sha256sum -c SHA256SUMS`).
 <details>
 <summary><strong>Test results, limitations and development history</strong></summary>
 
-413 unit and API checks passed with PostgreSQL. The 1.3.0 release review did not repeat fresh-server installation or load testing.
+420 unit and API checks and 53 browser checks passed with PostgreSQL. For 1.4.0, a real-server upgrade, the 15-area security run and load testing were not repeated.
 
 [Setup & usage](https://github.com/hacknyang-back/IT-Operations-Center-ITOC/blob/v1.4.0/README.md) · [Tests](https://github.com/hacknyang-back/IT-Operations-Center-ITOC/blob/v1.4.0/VERIFICATION.md) · [History](https://github.com/hacknyang-back/IT-Operations-Center-ITOC/blob/v1.4.0/CHANGELOG.md) · [Roadmap & gaps](https://github.com/hacknyang-back/IT-Operations-Center-ITOC/blob/v1.4.0/docs/TO_VERIFY.md)
 

@@ -26,7 +26,7 @@
 <details>
 <summary><strong>검증 결과와 한계 · 개발 기록</strong></summary>
 
-PostgreSQL 단위·API 시험 413건 통과. 1.3.0 발행 검토에서는 새 서버 설치와 부하 시험을 다시 하지 않았습니다.
+PostgreSQL 단위·API 시험 420건, 브라우저 시험 53건 통과. 1.4.0에서는 실제 서버 업그레이드, 보안 점검 15개 분야, 부하 시험을 다시 하지 않았습니다.
 
 [설치·사용](https://github.com/hacknyang-back/IT-Operations-Center-ITOC/blob/v1.4.0/README.md) · [검증](https://github.com/hacknyang-back/IT-Operations-Center-ITOC/blob/v1.4.0/VERIFICATION.md) · [개발 기록](https://github.com/hacknyang-back/IT-Operations-Center-ITOC/blob/v1.4.0/CHANGELOG.md) · [계획·남은 검증](https://github.com/hacknyang-back/IT-Operations-Center-ITOC/blob/v1.4.0/docs/TO_VERIFY.md)
 
@@ -246,7 +246,7 @@ Claude CLI로 이어서 개발하기: `cd ~/itoc && claude`를 실행하고 "PRO
 
 | 검사 | 판정 | 확인한 코드 |
 |---|---|---|
-| 타입 검사, 단위·API 테스트 413개, 브라우저 시험 51개(두 사람이 동시에 쓰는 시험 포함) | PASS | v1.3.0 (2026-12-29) |
+| 타입 검사, 단위·API 테스트 420개, 브라우저 시험 53개(두 사람이 동시에 쓰는 시험 포함) | PASS | v1.4.0 (2027-01-03) |
 | 설치·업그레이드·롤백·백업·복원 예행(임시 환경) | PASS | v1.4.0 (2027-01-03) |
 | 전체 화면 감사(접근성·폭·언어) | PASS | v1.3.0 (2026-12-29). v1.4.0은 바뀐 화면 다섯 곳만 |
 | 동시 사용자 부하 시험: 10명 10분 | PASS | v1.2.0 (2026-12-25) |
