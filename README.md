@@ -15,11 +15,12 @@
 
 #### [v1.4.0](https://github.com/hacknyang-back/IT-Operations-Center-ITOC/releases/tag/v1.4.0) · 2027-01-03
 
-- [itoc-1.4.0-source.tar.gz](https://github.com/hacknyang-back/IT-Operations-Center-ITOC/releases/download/v1.4.0/itoc-1.4.0-source.tar.gz)
+- [itoc-1.4.0-source.tar.gz](https://github.com/hacknyang-back/IT-Operations-Center-ITOC/releases/download/v1.4.0/itoc-1.4.0-source.tar.gz)  
+  SHA-256 `4835bd53216e8e0d9c2fe9ff0473b53713e3e9605e2949b7f66871f7388a7e38`
 
 [SHA256SUMS](https://github.com/hacknyang-back/IT-Operations-Center-ITOC/releases/download/v1.4.0/SHA256SUMS)
 
-실행 전 받은 파일을 SHA256SUMS와 대조하세요(`sha256sum -c SHA256SUMS`).
+실행 전 받은 파일의 SHA-256을 위 값과 대조하세요.
 
 </details>
 
