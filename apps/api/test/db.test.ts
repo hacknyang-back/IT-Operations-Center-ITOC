@@ -1,6 +1,9 @@
+import { readFileSync } from 'node:fs';
+import { generateDrizzleJson, generateMigration } from 'drizzle-kit/api';
 import pg from 'pg';
 import { describe, expect, it } from 'vitest';
 import { assertResettable } from '../src/db/guard.ts';
+import * as schema from '../src/db/schema.ts';
 import { testAppUrl, testOwnerUrl } from './db-urls.ts';
 
 // 서버 로케일에 따라 메시지가 한국어로 나오므로 SQLSTATE로 비교한다.
@@ -40,6 +43,39 @@ describe('마이그레이션 결과', () => {
     } finally {
       await withClient(testOwnerUrl, (c) => c.query('drop table grant_probe'));
     }
+  });
+});
+
+describe('마이그레이션 기록', () => {
+  const meta = (name: string) =>
+    JSON.parse(
+      readFileSync(new URL(`../../../db/migrations/meta/${name}.json`, import.meta.url), 'utf8'),
+    );
+  const snapshots = meta('_journal').entries.map(({ idx }: { idx: number }) =>
+    meta(`${String(idx).padStart(4, '0')}_snapshot`),
+  );
+  const last = snapshots.at(-1);
+
+  it('마이그레이션마다 스냅샷이 있고 차례로 이어진다', () => {
+    const ids = snapshots.map((s: { id: string }) => s.id);
+    const previous = snapshots.map((s: { prevId: string }) => s.prevId);
+    expect(previous.slice(1)).toEqual(ids.slice(0, -1));
+  });
+
+  it('schema.ts와 마지막 스냅샷이 같아 db:generate가 새 변경을 만들지 않는다', async () => {
+    const now = generateDrizzleJson(schema, last.id, undefined, 'snake_case');
+    expect(await generateMigration(last, now)).toEqual([]);
+  });
+
+  it('스냅샷에 적힌 인덱스가 실제 DB에 모두 있다', async () => {
+    const { rows } = await withClient(testOwnerUrl, (c) =>
+      c.query(`select indexname from pg_indexes where schemaname = 'public'`),
+    );
+    const names = Object.values<{ indexes: object }>(last.tables).flatMap((t) =>
+      Object.keys(t.indexes),
+    );
+    expect(names).toContain('notifications_unread');
+    expect(rows.map((r) => r.indexname)).toEqual(expect.arrayContaining(names));
   });
 });
 

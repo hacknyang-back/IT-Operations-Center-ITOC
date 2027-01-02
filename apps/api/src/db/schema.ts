@@ -276,6 +276,7 @@ export const tickets = pgTable(
     index().on(t.requesterId, t.createdAt),
     index().on(t.createdAt),
     index().on(t.resolvedAt),
+    index('tickets_number_trgm').using('gin', t.ticketNo.op('gin_trgm_ops')),
   ],
 );
 
@@ -644,7 +645,13 @@ export const notifications = pgTable(
     readAt: tstz(),
     createdAt: createdAt(),
   },
-  (t) => [index().on(t.userId, t.createdAt)],
+  (t) => [
+    index().on(t.userId, t.createdAt),
+    index('notifications_latest').on(t.userId, t.id.desc().nullsFirst()),
+    index('notifications_unread')
+      .on(t.userId, t.ticketId)
+      .where(sql`${t.readAt} IS NULL`),
+  ],
 );
 
 export const reportExports = pgTable(
