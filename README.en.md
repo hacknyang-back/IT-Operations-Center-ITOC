@@ -15,11 +15,12 @@ Assign a sample ticket and follow its ownership history. Distinguish endpoint in
 
 #### [v1.4.0](https://github.com/hacknyang-back/IT-Operations-Center-ITOC/releases/tag/v1.4.0) · 2027-01-03
 
-- [itoc-1.4.0-source.tar.gz](https://github.com/hacknyang-back/IT-Operations-Center-ITOC/releases/download/v1.4.0/itoc-1.4.0-source.tar.gz)
+- [itoc-1.4.0-source.tar.gz](https://github.com/hacknyang-back/IT-Operations-Center-ITOC/releases/download/v1.4.0/itoc-1.4.0-source.tar.gz)  
+  SHA-256 `4835bd53216e8e0d9c2fe9ff0473b53713e3e9605e2949b7f66871f7388a7e38`
 
 [SHA256SUMS](https://github.com/hacknyang-back/IT-Operations-Center-ITOC/releases/download/v1.4.0/SHA256SUMS)
 
-Before launch, check your file against SHA256SUMS (`sha256sum -c SHA256SUMS`).
+Before launch, compare your file’s SHA-256 with the matching value above.
 
 </details>
 
