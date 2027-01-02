@@ -14,7 +14,7 @@ Ubuntu 22.04 VM 한 대에 설치한다. 설계는 [DESIGN.md](DESIGN.md) 10절,
 
 ```bash
 sudo apt update && sudo apt install -y git
-git clone --branch v1.2.0 https://github.com/hacknyang-back/IT-Operations-Center-ITOC.git ~/itoc && cd ~/itoc
+git clone --branch v1.4.0 https://github.com/hacknyang-back/IT-Operations-Center-ITOC.git ~/itoc && cd ~/itoc
 sudo bash scripts/setup-dev.sh
 ```
 
@@ -28,8 +28,8 @@ sudo 없이 실행한다. 저장소에 커밋하지 않은 변경이 있으면 �
 ```bash
 pnpm install
 pnpm exec playwright install chromium   # PDF 보고서용. 묶음에 들어간다
-scripts/release/build.sh                # dist/itoc-1.2.0.tar.gz와 dist/SHA256SUMS
-scripts/release/rehearse.sh             # 선택: 임시 폴더에서 설치 전 과정을 예행한다. 2분 안팎
+scripts/release/build.sh                # dist/itoc-1.4.0.tar.gz와 dist/SHA256SUMS
+scripts/release/rehearse.sh             # 선택: 임시 폴더에서 설치 전 과정을 예행한다. 묶음 만들기까지 합쳐 5분 안팎
 ```
 
 Release에 올린 소스 묶음에는 Git 정보가 없어 `build.sh`를 실행할 수 없다. 설치할 때는 위처럼 `git clone`을 쓴다.
@@ -38,8 +38,8 @@ Release에 올린 소스 묶음에는 Git 정보가 없어 `build.sh`를 실행�
 첫 백업, 복원 시험, 점검까지 한 번에 실행한다. 둘 중 하나만 고른다.
 
 ```bash
-sudo bash deploy/install.sh dist/itoc-1.2.0.tar.gz            # 예시 데이터로 시작
-sudo bash deploy/install.sh dist/itoc-1.2.0.tar.gz --empty    # 관리자 계정만 있는 빈 상태로 시작
+sudo bash deploy/install.sh dist/itoc-1.4.0.tar.gz            # 예시 데이터로 시작
+sudo bash deploy/install.sh dist/itoc-1.4.0.tar.gz --empty    # 관리자 계정만 있는 빈 상태로 시작
 ```
 
 > **`pnpm db:reset`은 설치 명령이 아니다.** 개발 DB를 지우고 예시 데이터를 다시 넣는 개발 전용 명령이며, 운영 DB `itoc`에는 실행되지 않는다.
@@ -119,7 +119,7 @@ sudo systemctl start itoc-backup        # 지금 백업
 4. 되살릴 곳이 없으면, 진행 중인 요청은 올린 사람이 화면에서 그 첨부를 지우고 다시 올린다. 이미 종결된 요청은 화면에서 지울 수 없어 일부 실패로 남는다.
 5. 다시 백업해 `<시각>` 폴더가 생겼는지 본다.
 
-업그레이드는 일부 실패한 백업에서 멈춘다. 위의 방법으로 고칠 수 없고, 나온 첨부가 백업에 없어도 된다고 판단했으면 그때 나온 이름을 붙여 다시 실행한다. 백업을 새로 만들어 잘못된 첨부가 그 이름의 목록과 똑같을 때만 진행하고, 누가 언제 무엇을 허락했는지 `/var/backups/itoc/accepted-incomplete.log`에 남긴다.
+업그레이드는 일부 실패한 백업에서 멈춘다(실행 중인 버전이 v1.4.0 이상일 때). 위의 방법으로 고칠 수 없고, 나온 첨부가 백업에 없어도 된다고 판단했으면 그때 나온 이름을 붙여 다시 실행한다. 백업을 새로 만들어 잘못된 첨부가 그 이름의 목록과 똑같을 때만 진행하고, 누가 언제 무엇을 허락했는지 `/var/backups/itoc/accepted-incomplete.log`에 남긴다.
 
 ```bash
 sudo bash deploy/upgrade.sh dist/itoc-<버전>.tar.gz --accept-incomplete incomplete-<시각>
@@ -144,6 +144,8 @@ git fetch --tags && git checkout v<새 버전> && pnpm install && scripts/releas
 sudo bash deploy/upgrade.sh dist/itoc-<버전>.tar.gz   # 백업 → 마이그레이션 → 전환. 실패하면 자동으로 되돌린다
 sudo bash /opt/itoc/current/deploy/rollback.sh        # 바로 전 릴리스로
 ```
+
+v1.3.0 이하에서 올릴 때의 백업은 옛 스크립트가 만들어 첨부의 내용을 확인하지 않는다. 올린 뒤 `sudo systemctl start itoc-backup`을 한 번 실행해 첨부까지 확인한다. 일부 실패가 나오면 전부터 잘못돼 있던 첨부다. [위의 방법](#백업이-일부-실패했을-때)대로 한다.
 
 롤백은 DB를 되돌리지 않는다. 마이그레이션 때문에 이전 릴리스가 동작하지 않으면 아래 절차로 업그레이드 직전 백업을 쓴다.
 이전 릴리스 폴더는 자동으로 지우지 않는다(하나에 약 500MB). 디스크가 부족하면 `current`·`previous`가 가리키지 않는 것을 지운다.
