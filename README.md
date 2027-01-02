@@ -1,3 +1,42 @@
+# HackNyang ITOC · Atlas · 아틀라스
+
+**요청과 자산 기록을 연결해 장애 처리 과정을 추적합니다.**
+
+[다운로드 v1.3.0](https://github.com/hacknyang-back/IT-Operations-Center-ITOC/releases/tag/v1.3.0)　·　Ubuntu · Windows clients　·　[English](README.en.md)
+
+**빠른 시작**　Ubuntu에서 소스를 풀고 scripts/release/build.sh로 패키지를 만든 뒤 deploy/install.sh 안내를 따릅니다.
+
+예시 장비의 요청을 배정하고 담당자와 기록이 바뀌는 과정을 확인하세요. PC 점검과 실행 차단을 구별합니다.
+
+<p align="center"><img src="docs/images/dashboard-ember-light.webp" width="620" alt="HackNyang ITOC · Atlas · 아틀라스 — 요청과 자산 기록을 연결해 장애 처리 과정을 추적합니다."></p>
+
+<details>
+<summary><strong>설치 파일과 SHA-256</strong></summary>
+
+#### [v1.3.0](https://github.com/hacknyang-back/IT-Operations-Center-ITOC/releases/tag/v1.3.0) · 2026-12-28 UTC
+
+- [itoc-1.3.0-source.tar.gz](https://github.com/hacknyang-back/IT-Operations-Center-ITOC/releases/download/v1.3.0/itoc-1.3.0-source.tar.gz)  
+  SHA-256 `eebaf790365f70d5354ea79a596b153bb20ca703f0adc0714fc93d4d99e614b7`
+
+[SHA256SUMS](https://github.com/hacknyang-back/IT-Operations-Center-ITOC/releases/download/v1.3.0/SHA256SUMS)
+
+실행 전 받은 파일의 SHA-256을 위 값과 대조하세요.
+
+</details>
+
+<details>
+<summary><strong>검증 결과와 한계 · 개발 기록</strong></summary>
+
+PostgreSQL 단위·API 시험 413건 통과. 1.3.0 발행 검토에서는 새 서버 설치와 부하 시험을 다시 하지 않았습니다.
+
+[설치·사용](https://github.com/hacknyang-back/IT-Operations-Center-ITOC/blob/d269e2b1887770c48127935eac38e5d4b0e34155/README.md) · [검증](https://github.com/hacknyang-back/IT-Operations-Center-ITOC/blob/d269e2b1887770c48127935eac38e5d4b0e34155/VERIFICATION.md) · [개발 기록](https://github.com/hacknyang-back/IT-Operations-Center-ITOC/blob/d269e2b1887770c48127935eac38e5d4b0e34155/CHANGELOG.md) · [계획·남은 검증](https://github.com/hacknyang-back/IT-Operations-Center-ITOC/blob/d269e2b1887770c48127935eac38e5d4b0e34155/docs/TO_VERIFY.md)
+
+</details>
+
+---
+
+> **상세 사용법과 개발 기록**
+
 <div align="center">
   <img src="docs/brand/atlas.png" width="132" alt="HackNyang ITOC 의 고양이 Atlas(아틀라스): 고글과 헤드셋을 쓰고 전화기와 지구본을 든 모습">
   <h1>HackNyang ITOC · Atlas</h1>
