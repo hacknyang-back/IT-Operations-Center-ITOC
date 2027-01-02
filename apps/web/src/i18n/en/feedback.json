@@ -5,7 +5,7 @@
   "views": "Choose a view",
   "todo": "Asked of me",
   "history": "All exchanges",
-  "empty": "No colleague has been asked.",
+  "empty": "There is nothing here that you can see.",
   "emptyAsk": "Stuck? Ask a colleague.",
   "noTodo": "Nothing is waiting for your answer.",
   "noHistory": "No exchanges yet.",
